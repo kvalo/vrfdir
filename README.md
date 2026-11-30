@@ -19,9 +19,9 @@ a backup to restore a corrupted file from.
 - Python 3.11 or later
 - Linux, one of the BSDs, macOS or Windows
 
-vrfdir is developed on Linux, and its tests are run also on FreeBSD,
-OpenBSD, NetBSD, macOS and Windows. See [Windows](#windows) below for
-the differences there.
+vrfdir is developed on Linux, and its tests are run on Ubuntu,
+Debian, FreeBSD, OpenBSD, NetBSD, macOS and Windows. See
+[Windows](#windows) below for the differences there.
 
 That is all. vrfdir is one file which uses only the Python standard
 library, there is nothing to build or install with pip.

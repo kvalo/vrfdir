@@ -106,6 +106,51 @@ jobs:
       - name: Run unit tests
         run: ./unit
 
+  test-debian:
+    # Debian's own Python and pytest, on the stable and oldstable
+    # releases (bookworm has Python 3.11, the oldest which vrfdir
+    # supports).
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [bookworm, trixie]
+    container:
+      image: debian:${{ matrix.release }}
+      # Without an init process as PID 1, killed processes stay
+      # zombies and the tests think they are still running.
+      options: --init
+    env:
+      # The image has no locale set, the tests need UTF-8.
+      LANG: C.UTF-8
+    steps:
+      - name: Install tools
+        # Without git and ca-certificates, checkout downloads a
+        # tarball instead of cloning, and pip cannot install cmdspecs.
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ca-certificates python3 python3-venv python3-pytest
+      - uses: actions/checkout@v7
+      - name: Install cmdspecs
+        # The system Python is externally managed, so use a venv. It
+        # sees the apt package of pytest.
+        run: |
+          python3 -m venv --system-site-packages /opt/venv
+          /opt/venv/bin/pip install "$CMDSPECS"
+      - name: Add a normal user
+        # The container runs as root, and ./check refuses root: chmod
+        # cannot make a file unreadable for it.
+        run: |
+          useradd -m tester
+          chown -R tester: .
+      - name: Run tests
+        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./check
+      - name: Run unit tests
+        # also when ./check failed, so that both are seen
+        if: ${{ !cancelled() }}
+        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./unit
+
   test-macos:
     runs-on: macos-latest
     steps:

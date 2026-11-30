@@ -45,6 +45,8 @@ checksums), the tests use them to check that.
   workflow and `reuse lint` (REUSE compliance, see License)
 - CI: `.github/workflows/ci.yml` runs `./check`, `./unit` and `./lint`
   on Ubuntu, and `./check` and `./unit` on Python 3.11 to 3.15, on
+  Debian bookworm and trixie (containers with the Python and pytest
+  of Debian, run as a normal user as `./check` refuses root), on
   macOS (`macos-latest`, with GNU coreutils and sed from brew), on
   FreeBSD, OpenBSD and NetBSD (VMs of `cross-platform-actions/action`,
   with GNU coreutils and sed from the packages) and on Windows
@@ -56,12 +58,12 @@ checksums), the tests use them to check that.
   started by hand with
   `gh workflow run ci.yml --ref staging -f coverage=true`, run
   `./coverage --data-file` instead of `./check` and `./unit` on
-  Ubuntu, macOS, the BSDs and Windows (`test-python` and `test-arm`
-  stay as they are). The `coverage` job combines their data. Its
-  report, in the log and in the summary of the job, lists the lines
-  which no system ran. Every line has a test, and the job fails
-  when one is missed (`--fail-under=100`). A missed line needs a
-  test, and code which cannot run anywhere is removed. A
+  Ubuntu, macOS, the BSDs and Windows (`test-python`, `test-arm`
+  and `test-debian` stay as they are). The `coverage` job combines
+  their data. Its report, in the log and in the summary of the job,
+  lists the lines which no system ran. Every line has a test, and
+  the job fails when one is missed (`--fail-under=100`). A missed
+  line needs a test, and code which cannot run anywhere is removed. A
   `# pragma: no cover` with a comment of why is only the last
   resort.
   `COVERAGE_PIP` pins one version of coverage for every job
