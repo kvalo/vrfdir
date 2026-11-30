@@ -22,7 +22,7 @@ permissions:
 
 env:
   # cmdspecs is not in apt or on PyPI, install it from this tag.
-  CMDSPECS: git+https://github.com/kvalo/cmdspecs@v0.35.0
+  CMDSPECS: git+https://github.com/kvalo/cmdspecs@v0.36.0
   # The coverage run, by hand (the input) and once a month (the
   # schedule): the jobs of test, macOS, the BSDs and Windows run
   # ./coverage instead of ./check and ./unit, and the coverage job
