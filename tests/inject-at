@@ -14,9 +14,14 @@
 #   eio-hash        hashing the Nth file fails with EIO
 #   bug-hash        hashing the Nth file fails with a bug in the
 #                   script (RuntimeError)
+#   append-hash     a byte is appended to the Nth file just before
+#                   it is hashed, as if another program wrote it
+#                   while vrfdir read it
 #   enoent-stat     the Nth os.stat() of a name in the data directory
 #                   fails as if the file had just been deleted
 #   eacces-stat     the same, but with EACCES
+#   enoent-open     the Nth open() of a name in the data directory
+#                   fails as if the file had just been deleted
 #   eio-entry       the Nth question if an entry of a directory is a
 #                   directory fails with EIO
 #   eio-fsencode    the Nth os.fsencode() fails with EIO and a file
@@ -35,6 +40,7 @@
 #                   filesystem which cannot lock (fcntl.flock(), and
 #                   msvcrt.locking() on Windows)
 
+import builtins
 import errno
 import hashlib
 import os
@@ -76,9 +82,17 @@ def corrupt_file(fd):
     os.lseek(fd, pos, os.SEEK_SET)
 
 
-# Python itself calls os.stat() with absolute paths, for example to
-# find the translations, and that depends on the machine. Count only
-# the names vrfdir has in the current directory.
+# Append a byte to the file which file_digest() is about to read,
+# through a file of its own. The file object vrfdir opened has the
+# name of the file.
+def append_to_file(f, *args):
+    with open(f.name, 'ab') as g:
+        g.write(b'x')
+
+
+# Python itself calls os.stat() and open() with absolute paths, for
+# example to find the translations, and that depends on the machine.
+# Count only the names vrfdir has in the current directory.
 def is_data_name(path):
     return (isinstance(path, str) and not os.path.isabs(path) and
             not path.startswith('.vrfdir'))
@@ -137,8 +151,8 @@ def always(args):
 
 # KIND: (module, function, action, counted). The action is called
 # with the arguments of the function before it, on the Nth call
-# counted(args) is true for. The signal ones and corrupt-fsync do not
-# stop the function itself.
+# counted(args) is true for. The signal ones, append-hash and
+# corrupt-fsync do not stop the function itself.
 def kinds():
     eio = OSError(errno.EIO, os.strerror(errno.EIO))
     enoent = FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT))
@@ -151,9 +165,12 @@ def kinds():
         'eio-hash': (hashlib, 'file_digest', fail_with(eio), always),
         'bug-hash': (hashlib, 'file_digest',
                      fail_with(RuntimeError('injected bug')), always),
+        'append-hash': (hashlib, 'file_digest', append_to_file, always),
         'enoent-stat': (os, 'stat', fail_with(enoent),
                         lambda args: is_data_name(args[0])),
         'eacces-stat': (os, 'stat', fail_with(eacces),
+                        lambda args: is_data_name(args[0])),
+        'enoent-open': (builtins, 'open', fail_with(enoent),
                         lambda args: is_data_name(args[0])),
         'eio-entry': (os, 'scandir', None, always),
         'eio-fsencode': (os, 'fsencode', fail_with(eio_name), always),

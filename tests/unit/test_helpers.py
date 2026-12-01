@@ -105,6 +105,42 @@ def test_checksum_file_directory(vrfdir, tmp_path):
         vrfdir.checksum_file(str(tmp_path), 'sha256')
 
 
+def test_checksum_and_size(vrfdir, tmp_path):
+    path = tmp_path / 'data'
+    path.write_bytes(b'a')
+
+    assert vrfdir.checksum_and_size(str(path), 'sha256') == (
+        'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb',
+        1)
+
+
+# The file is changed in the middle of the read, after the size was
+# taken from the open file.
+@pytest.mark.parametrize('change', ['append', 'mtime'])
+def test_checksum_and_size_file_changed(vrfdir, tmp_path, monkeypatch,
+                                        change):
+    path = tmp_path / 'data'
+    path.write_bytes(b'a')
+    file_digest = hashlib.file_digest
+
+    def change_file(f, algorithm):
+        if change == 'append':
+            with open(path, 'ab') as g:
+                g.write(b'b')
+        else:
+            mtime = os.stat(path).st_mtime_ns
+            os.utime(path, ns=(mtime, mtime - 10 ** 9))
+
+        return file_digest(f, algorithm)
+
+    monkeypatch.setattr(hashlib, 'file_digest', change_file)
+
+    with pytest.raises(vrfdir.FileChangedError) as e:
+        vrfdir.checksum_and_size(str(path), 'sha256')
+
+    assert vrfdir.error_reason(e.value) == 'it changed while it was read'
+
+
 def test_split_checksum(vrfdir):
     assert vrfdir.split_checksum('sha256:abc') == ('sha256', 'abc')
     assert vrfdir.split_checksum('md5:abc') == ('md5', 'abc')

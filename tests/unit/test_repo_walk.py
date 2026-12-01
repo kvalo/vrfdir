@@ -469,15 +469,15 @@ def test_add_paths_reports_an_unreadable_file_and_adds_the_rest(
     make_file('bad', 'a')
     make_file('good', 'a')
     repo = vrfdir.VrfdirRepo()
-    checksum_file = vrfdir.checksum_file
+    checksum_and_size = vrfdir.checksum_and_size
 
     def fail_for_bad(name, algorithm):
         if name == 'bad':
             raise PermissionError(13, 'Permission denied', name)
 
-        return checksum_file(name, algorithm)
+        return checksum_and_size(name, algorithm)
 
-    monkeypatch.setattr(vrfdir, 'checksum_file', fail_for_bad)
+    monkeypatch.setattr(vrfdir, 'checksum_and_size', fail_for_bad)
 
     errors = add(vrfdir, repo, '.')
 

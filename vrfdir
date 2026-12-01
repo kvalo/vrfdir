@@ -168,6 +168,30 @@ def checksum_file(filename, algorithm):
         return hashlib.file_digest(f, algorithm).hexdigest()
 
 
+# A file which changed while vrfdir read it, an OSError so that the
+# callers handle it like a file which cannot be read.
+class FileChangedError(OSError):
+    pass
+
+
+# The checksum as checksum_file() and the size of the same open file,
+# as (checksum, size). A file which is changed while it is read,
+# also one which is renamed over, would give a size which does not
+# match the checksum: FileChangedError when the size or the
+# modification time differs after the file was read.
+def checksum_and_size(filename, algorithm):
+    with open(filename, 'rb', buffering=0) as f:
+        before = os.fstat(f.fileno())
+        digest = hashlib.file_digest(f, algorithm).hexdigest()
+        after = os.fstat(f.fileno())
+
+    if ((before.st_size, before.st_mtime_ns) !=
+            (after.st_size, after.st_mtime_ns)):
+        raise FileChangedError('it changed while it was read')
+
+    return (digest, before.st_size)
+
+
 # The stored checksum 'sha256:abc...' as ('sha256', 'abc...')
 def split_checksum(checksum):
     (algorithm, digest) = checksum.split(':', 1)
@@ -820,14 +844,12 @@ class VrfdirRepo:
         return buf
 
     def add_file(self, name):
-        statinfo = os.stat(name)
-
-        digest = checksum_file(name, DEFAULT_ALGORITHM)
+        (digest, size) = checksum_and_size(name, DEFAULT_ALGORITHM)
         self.files[name] = {'checksum': '%s:%s' % (DEFAULT_ALGORITHM, digest),
-                            'size': statinfo.st_size}
+                            'size': size}
 
         self.stats['Files'] = self.stats['Files'] + 1
-        self.stats['Size'] = self.stats['Size'] + statinfo.st_size
+        self.stats['Size'] = self.stats['Size'] + size
 
     # Find all regular files below the directory. Symbolic links, also
     # the ones to files, and the junctions of Windows are not followed,
@@ -2300,14 +2322,17 @@ of its own is another repository, its .vrfdir is skipped and its other
 files are added as normal files.
 
 If a file or a directory cannot be read, it is an error and the rest
-of the files are still added. If adding is interrupted, the checksums
+of the files are still added. A file which another program changes
+while it is read is not added and is an error too, add it again when
+it does not change anymore. If adding is interrupted, the checksums
 calculated so far are still saved.
 
 exit codes:
   0    all the files were added
-  3    error: a file or a directory could not be read, a path cannot
-       be added, the repository is missing, cannot be read or cannot
-       be written, or another vrfdir is changing the repository
+  3    error: a file or a directory could not be read, a file changed
+       while it was read, a path cannot be added, the repository is
+       missing, cannot be read or cannot be written, or another
+       vrfdir is changing the repository
   64   wrong command line
   130  interrupted, the checksums calculated so far were saved
 '''
@@ -2346,15 +2371,18 @@ lines are printed but nothing is read or changed, run it first to
 see what refresh would do.
 
 If a file or a directory cannot be read, it is an error, the added
-files there keep their entries and the rest is still refreshed. If
-refresh is interrupted, the changes made so far are saved.
+files there keep their entries and the rest is still refreshed. A
+file which another program changes while it is read keeps its entry
+too and is an error. If refresh is interrupted, the changes made so
+far are saved.
 
 exit codes:
   0    the repository was refreshed, or there was nothing to change
   1    differences: with --dry-run, something would be changed
-  3    error: a file or a directory could not be read, a path has no
-       added files, the repository is missing, cannot be read or
-       cannot be written, or another vrfdir is changing the repository
+  3    error: a file or a directory could not be read, a file changed
+       while it was read, a path has no added files, the repository
+       is missing, cannot be read or cannot be written, or another
+       vrfdir is changing the repository
   64   wrong command line
   130  interrupted, the changes made so far were saved
 '''

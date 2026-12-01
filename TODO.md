@@ -45,15 +45,6 @@ system, is never run and CI stays green.
   a file of its own). A new `test-cases` job needs all test jobs and
   writes the table to the step summary. Update CLAUDE.md.
 
-## add_file(): stat and hash the same open file
-
-add_file() calls os.stat() and then hashes the file. A file which
-changes in between is stored with a size which does not match the
-checksum, and status or check blames the file later. Open the file
-once and take the size with os.fstat() of the same file object.
-tests/inject-at can make the first os.stat() fail, but not change a
-file in between: a new kind of fault for it is needed to test this.
-
 ## store the modification time of every file (manifest version 4)
 
 refresh accepts only what status sees: deleted files, names which
