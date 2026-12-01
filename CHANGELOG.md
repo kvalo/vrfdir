@@ -33,6 +33,13 @@ project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- The commands can be run in any directory below the top directory of
+  the repository, they look for `.vrfdir` in the parent directories
+  like git does. The paths on the command line are relative to the
+  current directory, and the names printed are relative to the top
+  directory, the same as in the top directory. `vrfdir init` refuses
+  to create a repository inside another one. `vrfdir scan` still
+  works in the current directory.
 - `vrfdir --version` (`-V`) also prints the version of Python and the
   system, the same as `vrfdir info --full`, and `--full-version`
   (`-F`) is removed.

@@ -1,0 +1,85 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test the commands in a subdirectory of the repository: they find
+# .vrfdir in a parent directory, the paths on the command line are
+# relative to the current directory and the names printed are
+# relative to the top directory
+#
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+echo no repository in this directory or in the parent directories
+mkdir -p dir/sub
+"$SRCDIR/vrfdir" status 2>&1
+echo "exit value: $?"
+(cd dir/sub && "$SRCDIR/vrfdir" status 2>&1)
+echo "exit value: $?"
+
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+echo bbbb > dir/b
+echo cccc > dir/sub/c
+
+cd dir/sub || exit 1
+
+echo
+echo add in dir/sub
+"$SRCDIR/vrfdir" add --quiet c ../b
+echo "exit value: $?"
+echo vrfdir list
+"$SRCDIR/vrfdir" list
+echo vrfdir status
+"$SRCDIR/vrfdir" status
+echo "exit value: $?"
+echo add ../..
+"$SRCDIR/vrfdir" add --quiet ../..
+echo "exit value: $?"
+echo vrfdir export
+"$SRCDIR/vrfdir" export
+
+echo
+echo the paths outside of the repository are refused
+"$SRCDIR/vrfdir" add --quiet ../../.. 2>&1
+echo "exit value: $?"
+"$SRCDIR/vrfdir" refresh --quiet ../../../x 2>&1
+echo "exit value: $?"
+"$SRCDIR/vrfdir" add --quiet ../../.vrfdir 2>&1
+echo "exit value: $?"
+
+echo
+echo check, refresh and upgrade in dir/sub
+echo CCCC > c
+"$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+echo ccccc > c
+rm ../b
+"$SRCDIR/vrfdir" refresh --quiet --dry-run ..
+echo "exit value: $?"
+"$SRCDIR/vrfdir" refresh --quiet .
+echo "exit value: $?"
+"$SRCDIR/vrfdir" status
+echo "exit value: $?"
+"$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+"$SRCDIR/vrfdir" info | grep '^Files'
+
+echo
+echo init refuses a repository inside the repository
+message=$("$SRCDIR/vrfdir" init 2>&1)
+retval=$?
+# the name of the temporary directory is not the same every time, and
+# on Windows vrfdir prints it as 'C:\...'
+echo "$message" | sed 's#repository in .*[/\\]#repository in .../#'
+echo "exit value: $retval"
+ls -A
+
+echo
+echo scan works in the current directory
+"$SRCDIR/vrfdir" scan
+
+# cleanup
+cd "$DATADIR" || exit 1
+rm -fr .vrfdir a dir

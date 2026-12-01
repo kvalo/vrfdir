@@ -109,14 +109,17 @@ ls .vrfdir
 # full disk when flushing the directory is in tests/specs-unix, Windows
 # does not flush it
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
 
+# before the repository of this directory, init refuses to create one
+# inside it
 echo init: manifest.json does not read back as written
 mkdir init
 (cd init && inject corrupt-fsync 1 3 init)
 ls -A init/.vrfdir
 rm -r init
+
+"$SRCDIR/vrfdir" init
+"$SRCDIR/vrfdir" add --quiet a
 
 echo add: Ctrl-C when the directory is read, the repository is intact
 inject sigint-scandir 1 130 add --quiet .

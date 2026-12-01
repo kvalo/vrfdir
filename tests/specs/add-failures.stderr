@@ -1,4 +1,4 @@
 Error: cannot add no-such-file: it does not exist
-Error: cannot add ../a: it is outside of the current directory
+Error: cannot add ../a: it is outside of the repository
 Error: cannot add .vrfdir/manifest.json: it is inside .vrfdir, the directory of vrfdir itself
 Error: cannot add '': empty file name

@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# the part of tests/specs/parent-repo which needs a POSIX system: the
+# current directory has been removed, so the repository cannot be
+# looked for. Windows cannot remove the current directory of a
+# process.
+#
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+"$SRCDIR/vrfdir" init
+mkdir gone
+echo a removed current directory
+(cd gone && rmdir ../gone && "$SRCDIR/vrfdir" status)
+echo "exit value: $?"
+
+# cleanup
+rm -fr .vrfdir

@@ -46,7 +46,7 @@ add_ok ./dir/.
 echo vrfdir list
 "$SRCDIR/vrfdir" list | sort -k 3
 
-echo the paths outside of the current directory are refused
+echo the paths outside of the repository are refused
 rm -f .vrfdir/manifest.json
 "$SRCDIR/vrfdir" init
 add_refused ..

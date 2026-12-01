@@ -10,13 +10,15 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
-echo aaaa > a
-"$SRCDIR/vrfdir" add --quiet a
-
+# the inner one first, init refuses to create a repository inside
+# another one
 mkdir sub
 echo bbbb > sub/b
 (cd sub && "$SRCDIR/vrfdir" init && "$SRCDIR/vrfdir" add --quiet b)
+
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+"$SRCDIR/vrfdir" add --quiet a
 
 echo vrfdir status
 "$SRCDIR/vrfdir" status

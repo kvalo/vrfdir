@@ -1,0 +1,52 @@
+no repository in this directory or in the parent directories
+Error: no repository in this directory or in its parent directories. Run 'vrfdir init' to create one, or change to the directory which has .vrfdir
+exit value: 3
+Error: no repository in this directory or in its parent directories. Run 'vrfdir init' to create one, or change to the directory which has .vrfdir
+exit value: 3
+
+add in dir/sub
+exit value: 0
+vrfdir list
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            dir/b
+sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            dir/sub/c
+vrfdir status
+? a
+exit value: 1
+add ../..
+exit value: 0
+vrfdir export
+11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  a
+4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  dir/b
+02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  dir/sub/c
+
+the paths outside of the repository are refused
+Error: cannot add ../../..: it is outside of the repository
+exit value: 3
+Error: cannot refresh ../../../x: it is outside of the repository
+exit value: 3
+Error: cannot add .vrfdir: it is inside .vrfdir, the directory of vrfdir itself
+exit value: 3
+
+check, refresh and upgrade in dir/sub
+M dir/sub/c
+1 file(s) modified
+exit value: 2
+D dir/b
+S dir/sub/c
+1 file(s) would be removed, 1 file(s) would be updated
+exit value: 1
+S dir/sub/c
+0 file(s) removed, 1 file(s) updated
+exit value: 0
+D dir/b
+exit value: 1
+exit value: 0
+Files:        3
+
+init refuses a repository inside the repository
+Error: cannot create the repository: this directory is inside the repository in .../data
+exit value: 3
+c
+
+scan works in the current directory
+1 files

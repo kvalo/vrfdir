@@ -71,6 +71,17 @@ vrfdir add: exit value 0
 vrfdir add: names and content are the same
 vrfdir add: modification times are the same
 
+in a subdirectory
+vrfdir init: exit value 3
+vrfdir add --quiet f: exit value 0
+vrfdir status: exit value 0
+vrfdir check --quiet: exit value 2
+vrfdir upgrade --quiet: exit value 0
+vrfdir refresh --quiet --dry-run .: exit value 0
+vrfdir refresh --quiet .: exit value 0
+the commands in a subdirectory: names and content are the same
+the commands in a subdirectory: modification times are the same
+
 a file which cannot be read
 vrfdir add --quiet e: exit value 3
 vrfdir status: exit value 1

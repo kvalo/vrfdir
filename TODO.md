@@ -62,9 +62,6 @@ system, is never run and CI stays green.
   which was corrupted look the same in check, and refresh cannot
   accept the edit. See the item of the modification time below.
 
-- vrfdir only works in the directory which has .vrfdir, it does
-  not look for it in the parent directories like git does.
-
 - check prints "N file(s) deleted or changed, checksums not
   checked" and exits without saying which files. The user has to
   run status to see them, as the message tells.

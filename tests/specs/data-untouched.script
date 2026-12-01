@@ -110,6 +110,20 @@ run refresh --quiet .
 run add --quiet dir
 
 echo
+echo in a subdirectory
+echo ffff > dir/f
+prepare
+cd dir || exit 1
+for cmd in init "add --quiet f" status "check --quiet" "upgrade --quiet" \
+           "refresh --quiet --dry-run ." "refresh --quiet ."; do
+    # shellcheck disable=SC2086
+    "$SRCDIR/vrfdir" $cmd > ../../out 2>&1
+    echo "vrfdir $cmd: exit value $?"
+done
+cd .. || exit 1
+untouched "the commands in a subdirectory"
+
+echo
 echo a file which cannot be read
 echo eeee > e
 prepare

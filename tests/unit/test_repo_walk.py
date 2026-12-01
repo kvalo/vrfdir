@@ -314,10 +314,10 @@ def test_add_paths_ignores_a_link_on_the_command_line(vrfdir, workdir):
 
 @pytest.mark.parametrize('path, reason', [
     ('', "cannot add '': empty file name"),
-    ('..', 'cannot add ..: it is outside of the current directory'),
-    ('../x', 'cannot add ../x: it is outside of the current directory'),
+    ('..', 'cannot add ..: it is outside of the repository'),
+    ('../x', 'cannot add ../x: it is outside of the repository'),
     ('/etc/passwd',
-     'cannot add /etc/passwd: it is outside of the current directory'),
+     'cannot add /etc/passwd: it is outside of the repository'),
     ('.vrfdir',
      'cannot add .vrfdir: it is inside .vrfdir, the directory of vrfdir '
      'itself'),
@@ -468,7 +468,7 @@ def test_refresh_selection(vrfdir, workdir, paths, selected):
     ('di', 'it has no added files'),
     ('new', 'it has no added files'),
     ('', 'empty file name'),
-    ('../x', 'it is outside of the current directory'),
+    ('../x', 'it is outside of the repository'),
     ('.vrfdir/manifest.json', 'it is inside .vrfdir'),
 ])
 def test_refresh_selection_refuses(vrfdir, workdir, path, reason):

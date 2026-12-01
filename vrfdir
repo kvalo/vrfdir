@@ -26,6 +26,9 @@ else:
 # global variables
 logger = None
 
+# the current directory as a name in the repository, see enter_repo()
+cwd_prefix = '.'
+
 # defines
 VRFDIR_DIRECTORY = '.vrfdir'
 VRFDIR_MANIFEST_JSON = 'manifest.json'
@@ -338,10 +341,16 @@ def is_junction(path):
 
 
 # On Windows 'C:x' and, depending on the Python version, '/x' are not
-# absolute paths but they are not below the current directory either.
-def is_outside_path(name):
+# absolute paths but they are not relative to the current directory
+# either.
+def is_absolute_name(name):
     return (os.path.isabs(name) or os.path.splitdrive(name)[0] != '' or
-            name.startswith('/') or name == '..' or name.startswith('../'))
+            name.startswith('/'))
+
+
+def is_outside_path(name):
+    return (is_absolute_name(name) or name == '..' or
+            name.startswith('../'))
 
 
 def refuse_path(verb, name, reason):
@@ -358,11 +367,18 @@ def command_name(path, verb, listings):
     if path == '':
         raise refuse_path(verb, "''", 'empty file name')
 
-    name = path_to_name(path)
+    given = path_to_name(path)
+    name = given
 
+    # the path is relative to the current directory, which can be a
+    # subdirectory of the repository
+    if not is_absolute_name(name):
+        name = path_to_name('%s/%s' % (cwd_prefix, name))
+
+    # the path as the user gave it, a name above the repository would
+    # only confuse
     if is_outside_path(name):
-        raise refuse_path(verb, name, 'it is outside of the current '
-                          'directory')
+        raise refuse_path(verb, given, 'it is outside of the repository')
 
     if not is_native_name(name):
         raise refuse_path(verb, name, 'it is not a valid file name on this '
@@ -1522,6 +1538,47 @@ def lock_repo():
     return lock
 
 
+# The directory of the repository: directory itself or the nearest
+# parent directory which has .vrfdir, like git finds .git. None when
+# there is no repository.
+def find_repo_root(directory):
+    while True:
+        if os.path.lexists(os.path.join(directory, VRFDIR_DIRECTORY)):
+            return directory
+
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return None
+
+        directory = parent
+
+
+# Change to the directory of the repository, the names in it are
+# relative to that. The paths on the command line are relative to the
+# current directory, cwd_prefix is it as a name of the repository.
+# Without a repository nothing is changed and open_repo() tells it.
+def enter_repo():
+    global cwd_prefix
+
+    cwd_prefix = '.'
+
+    try:
+        cwd = os.getcwd()
+        root = find_repo_root(cwd)
+
+        if root is None:
+            return
+
+        os.chdir(root)
+    except OSError as e:
+        logger.error('cannot find the repository of the current '
+                     'directory: %s' % error_reason(e))
+        sys.exit(EXIT_ERROR)
+
+    cwd_prefix = path_to_name(os.path.relpath(cwd, root))
+    logger.debug('repository: %s, current directory: %s', root, cwd_prefix)
+
+
 def open_repo(locked=False):
     try:
         return VrfdirRepo.open(locked)
@@ -1531,9 +1588,10 @@ def open_repo(locked=False):
         # the most common mistake, tell what to do
         if (isinstance(e, FileNotFoundError) and
                 not os.path.lexists(VRFDIR_DIRECTORY)):
-            logger.error('no repository in this directory. Run \'vrfdir '
-                         'init\' to create one, or change to the directory '
-                         'which has %s' % VRFDIR_DIRECTORY)
+            logger.error('no repository in this directory or in its parent '
+                         'directories. Run \'vrfdir init\' to create one, or '
+                         'change to the directory which has %s' %
+                         VRFDIR_DIRECTORY)
         else:
             logger.error('cannot read the repository %s: %s' %
                          (VRFDIR_MANIFEST_PATH, error_reason(e)))
@@ -1565,6 +1623,14 @@ def write_repo(repo, note=None):
 
 def cmd_init(args):
     logger.debug('cmd init %s' % args)
+
+    # enter_repo() has changed to the repository which has this
+    # directory, a repository inside it would have the same files
+    if cwd_prefix != '.':
+        logger.error('cannot create the repository: this directory is '
+                     'inside the repository in %s' %
+                     name_for_message(os.getcwd()))
+        sys.exit(EXIT_ERROR)
 
     if not os.path.isdir(VRFDIR_DIRECTORY):
         # also a dangling symbolic link
@@ -2024,9 +2090,13 @@ the size of every file you add to it, and later tells if any of those
 files were changed, deleted or silently corrupted. It only detects
 the damage, it does not repair anything.
 
-vrfdir works in the current directory, which has to be the top
-directory of the data. The checksums are stored there in
-.vrfdir/manifest.json. A repository from an older vrfdir, which
+The repository is the top directory of the data, the checksums are
+stored there in .vrfdir/manifest.json. The commands can be run in
+the top directory or in any directory below it, like git they look
+for .vrfdir in the current directory and then in its parent
+directories. The paths on the command line are relative to the
+current directory, the names which the commands print are relative
+to the top directory. A repository from an older vrfdir, which
 has .vrfdir/hashes.json instead, is read as it is and converted to
 manifest.json by the next command which saves the repository.
 
@@ -2086,16 +2156,21 @@ exit codes, the same in every command:
 HELP_INIT = '''\
 Create an empty repository, .vrfdir/manifest.json, in the current
 directory. The current directory has to be the top directory of the
-data, all the other commands are run there as well.
+data, the other commands can be run there or in any directory below
+it.
 
 An existing repository is never overwritten, init fails if
 .vrfdir/manifest.json or the old .vrfdir/hashes.json already
-exists.
+exists. init also fails in a directory which is inside another
+repository, a parent directory has .vrfdir. A .vrfdir in a
+subdirectory is ignored by the repository above it, see 'vrfdir add
+--help'.
 
 exit codes:
   0    the repository was created
-  3    error: the repository already exists or it could not be
-       created, or another vrfdir is changing the repository
+  3    error: the repository already exists, the directory is inside
+       another repository or the repository could not be created, or
+       another vrfdir is changing the repository
   64   wrong command line
   130  interrupted
 '''
@@ -2112,8 +2187,8 @@ last time. An added file which has changed is not updated, see
 
 Only regular files are added. A symbolic link given as FILE is
 ignored. Inside a directory a symbolic link to a file is followed, a
-link to a directory is not. The paths have to be inside the current
-directory.
+link to a directory is not. The paths are relative to the current
+directory and have to be inside the repository.
 
 The .vrfdir directories are never added. A subdirectory with a .vrfdir
 of its own is another repository, its .vrfdir is skipped and its other
@@ -2176,7 +2251,7 @@ exit codes:
 '''
 
 HELP_STATUS = '''\
-Show how the current directory differs from the repository. This is
+Show how the data differs from the repository. This is
 the quick check: only the names and the sizes of the files are
 compared, the files are not read. Use 'vrfdir check' to verify the
 checksums.
@@ -2521,6 +2596,10 @@ def run_command():
         logger.setLevel(logging.DEBUG)
 
     logger.debug('filesystem encoding: %s', sys.getfilesystemencoding())
+
+    # scan works in the current directory, it has no repository
+    if args.func is not cmd_scan:
+        enter_repo()
 
     args.func(args)
 
