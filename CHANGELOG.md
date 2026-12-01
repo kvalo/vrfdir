@@ -73,6 +73,12 @@ project adheres to [Semantic Versioning][semver].
   subdirectory are still normal files of both repositories. An old
   entry of such a file is shown by `status` as `C`, and
   `vrfdir refresh .` removes it.
+- The backup `.vrfdir/manifest.json.bak` is replaced only after
+  `manifest.json` is saved. Before, a `manifest.json` which could not
+  be replaced, for example on Windows while another program had it
+  open, left a backup which was already a copy of it, and the version
+  before was lost. When only the backup cannot be saved, the error
+  names the backup and tells that the repository is saved.
 
 ## [0.2.0] - 2026-11-24
 

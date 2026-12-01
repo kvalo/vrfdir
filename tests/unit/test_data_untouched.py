@@ -36,10 +36,10 @@ OS_OPEN_WRITE_FLAGS = {'O_WRONLY', 'O_RDWR', 'O_CREAT', 'O_TRUNC',
 # (function, call) of every place which writes. The path is checked
 # below, it is either one of the files in .vrfdir or os.devnull.
 ALLOWED_WRITES = {
-    # the temporary file of save_file(), then renamed over its name
-    ('save_file',
+    # the temporary file of write_temp(), then renamed over its name
+    ('write_temp',
      "open(tmpname, 'w', encoding='utf-8', newline='\\n')"),
-    ('save_file', 'os.unlink(tmpname)'),
+    ('remove_temp', 'os.unlink(tmpname)'),
     ('replace_file', 'os.replace(src, dst)'),
     # the old name of manifest.json, removed after the conversion
     ('VrfdirRepo.write', 'os.unlink(VRFDIR_LEGACY_PATH)'),
@@ -52,7 +52,9 @@ ALLOWED_WRITES = {
     ('main', "open(os.devnull, 'w')"),
 }
 
-# the arguments of save_file() are paths in .vrfdir
+# the arguments of these are paths in .vrfdir, and only write() of
+# the repository calls them
+SAVE_FUNCTIONS = {'write_temp': 2, 'replace_file': 2, 'remove_temp': 1}
 SAVE_FILE_CALLERS = {'VrfdirRepo.write'}
 
 
@@ -171,31 +173,26 @@ def test_the_scan_finds_writes():
         'os.utime(name)']
 
 
-def test_save_file_writes_only_in_vrfdir(vrfdir):
-    found = 0
+def test_save_functions_write_only_in_vrfdir(vrfdir):
+    found = {name: 0 for name in SAVE_FUNCTIONS}
 
     for (scope, node) in calls(parse()):
-        if dotted(node.func) != 'save_file':
+        name = dotted(node.func)
+        if name not in SAVE_FUNCTIONS:
             continue
 
         assert scope in SAVE_FILE_CALLERS, 'line %d' % node.lineno
 
         # the name of the file and the name of its temporary file
-        for arg in node.args[:2]:
+        for arg in node.args[:SAVE_FUNCTIONS[name]]:
             assert isinstance(arg, ast.Name), 'line %d' % node.lineno
             assert getattr(vrfdir, arg.id).startswith(
                 vrfdir.VRFDIR_DIRECTORY + '/'), arg.id
 
-        found += 1
+        found[name] += 1
 
-    assert found == 2
-
-
-def test_replace_file_is_only_called_by_save_file():
-    found = [(scope, ast.unparse(node)) for (scope, node) in calls(parse())
-             if dotted(node.func) == 'replace_file']
-
-    assert found == [('save_file', 'replace_file(tmpname, filename)')]
+    # the backup and manifest.json
+    assert found == {'write_temp': 2, 'replace_file': 2, 'remove_temp': 3}
 
 
 def test_the_old_manifest_is_in_vrfdir(vrfdir):

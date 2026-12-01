@@ -122,7 +122,7 @@ def test_write_which_does_not_read_back_keeps_the_old_file(
 
     monkeypatch.setattr(vrfdir.os, 'fsync', corrupt)
 
-    with pytest.raises(vrfdir.SaveVerifyError):
+    with pytest.raises(vrfdir.SaveError):
         repo.write()
 
     assert read(vrfdir.VRFDIR_MANIFEST_PATH) == before
@@ -151,7 +151,7 @@ def test_write_with_a_wrong_checksum_keeps_the_old_file(
 
     monkeypatch.setattr(vrfdir, 'manifest_checksum', first_wrong)
 
-    with pytest.raises(vrfdir.SaveVerifyError):
+    with pytest.raises(vrfdir.SaveError):
         repo.write()
 
     assert read(vrfdir.VRFDIR_MANIFEST_PATH) == before
@@ -203,3 +203,63 @@ def test_directory_flush_error_says_the_file_is_saved(vrfdir, workdir,
         vrfdir.VrfdirRepo().write()
 
     assert vrfdir.VrfdirRepo.open().files == {}
+
+
+# Three saves: the backup has the first, manifest.json the second and
+# the repository has the third to save. The rename of dst fails.
+def third_save(vrfdir, monkeypatch, dst):
+    vrfdir.VrfdirRepo().write()
+    repo = vrfdir.VrfdirRepo.open()
+    repo.files['a'] = entry()
+    repo.write()
+    first = read(vrfdir.VRFDIR_BACKUP_PATH)
+    second = read(vrfdir.VRFDIR_MANIFEST_PATH)
+
+    real_replace = vrfdir.os.replace
+
+    # not PermissionError, which is tried again on Windows
+    def replace(src, target):
+        if target == dst:
+            raise OSError(errno.EIO, os.strerror(errno.EIO))
+        real_replace(src, target)
+
+    monkeypatch.setattr(vrfdir.os, 'replace', replace)
+    repo.files['b'] = entry()
+
+    return (repo, first, second)
+
+
+def test_manifest_which_cannot_be_replaced_keeps_the_backup(
+        vrfdir, workdir, monkeypatch):
+    (repo, first, second) = third_save(vrfdir, monkeypatch,
+                                       vrfdir.VRFDIR_MANIFEST_PATH)
+
+    with pytest.raises(vrfdir.SaveError, match='cannot save the '
+                       r'repository \.vrfdir/manifest\.json: '):
+        repo.write()
+
+    # nothing changed, the backup is not a copy of manifest.json
+    assert read(vrfdir.VRFDIR_MANIFEST_PATH) == second
+    assert read(vrfdir.VRFDIR_BACKUP_PATH) == first
+    assert sorted(p.name for p in (workdir / '.vrfdir').iterdir()) == \
+        ['manifest.json', 'manifest.json.bak']
+
+
+def test_backup_which_cannot_be_replaced_is_told(vrfdir, workdir,
+                                                 monkeypatch):
+    (repo, first, second) = third_save(vrfdir, monkeypatch,
+                                       vrfdir.VRFDIR_BACKUP_PATH)
+
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        repo.write()
+
+    # not SaveError, the repository is saved
+    assert type(e.value) is vrfdir.VrfdirError
+    assert str(e.value).startswith(
+        'the repository is saved in .vrfdir/manifest.json but cannot save '
+        'its backup .vrfdir/manifest.json.bak: ')
+
+    assert vrfdir.VrfdirRepo.open().files == {'a': entry(), 'b': entry()}
+    assert read(vrfdir.VRFDIR_BACKUP_PATH) == first
+    assert sorted(p.name for p in (workdir / '.vrfdir').iterdir()) == \
+        ['manifest.json', 'manifest.json.bak']

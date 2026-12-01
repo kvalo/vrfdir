@@ -1,2 +1,2 @@
 Error: cannot save the repository .vrfdir/manifest.json: Access is denied, the added files were not saved
-Error: cannot save the repository .vrfdir/manifest.json: Access is denied, the added files were not saved
+Error: the repository is saved in .vrfdir/manifest.json but cannot save its backup .vrfdir/manifest.json.bak: Access is denied. The backup still has an older version

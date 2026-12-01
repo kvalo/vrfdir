@@ -5,9 +5,10 @@
 # test a manifest.json which another program keeps open. Windows cannot
 # replace a file which is open, vrfdir tries again for a while and then
 # has to report it with the old manifest.json kept as it was. The
-# backup is saved first, so when only manifest.json is open the backup
-# is already its copy. A file which is open only for a moment is in the
-# unit tests.
+# backup is replaced only after manifest.json, so it still has the
+# version before. When only the backup is open, manifest.json is saved
+# and the error names the backup. A file which is open only for a
+# moment is in the unit tests.
 
 # don't 'set -e' on purpose so that we can verify the exit values
 

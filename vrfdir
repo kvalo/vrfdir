@@ -487,16 +487,20 @@ def replace_file(src, dst):
         time.sleep(REPLACE_RETRY_DELAY)
 
 
-# Write to a temporary file first and rename it over the old one, so
-# that an interrupted write never leaves a truncated file behind.
+# A file is saved by writing it to a temporary file first, which the
+# caller then renames over the old one with replace_file(), so that an
+# interrupted write never leaves a truncated file behind.
 #
-# The temporary file is read back before the rename, and verify(text)
-# can check its content further, so that a file which was not written
-# correctly never replaces the old one. After the fsync the data
-# normally comes from the cache of the operating system and not from
-# the disk: this catches a short or garbled write and a bug, not a
-# disk which damages the data later.
-def save_file(filename, tmpname, buf, verify=None):
+# The temporary file is read back, and verify(text) can check its
+# content further, so that a file which was not written correctly
+# never replaces the old one. After the fsync the data normally comes
+# from the cache of the operating system and not from the disk: this
+# catches a short or garbled write and a bug, not a disk which damages
+# the data later. filename is the file which tmpname will replace.
+#
+# Raises SaveError, nothing is saved then. The caller removes tmpname
+# when anything fails.
+def write_temp(filename, tmpname, buf, verify=None):
     logger.debug('writing to %s: %s', filename, buf)
 
     try:
@@ -512,22 +516,27 @@ def save_file(filename, tmpname, buf, verify=None):
         ok = data == buf.encode('utf-8')
         if ok and verify is not None:
             ok = verify(data.decode('utf-8'))
+    except OSError as e:
+        # the backup is the file which failed, not manifest.json
+        reason = error_reason(e)
+        if filename != VRFDIR_MANIFEST_PATH:
+            reason = 'cannot write %s: %s' % (filename, reason)
 
-        if not ok:
-            raise SaveVerifyError('cannot save the repository %s: the data '
-                                  'read back from the new %s differs from '
-                                  'what was written' %
-                                  (VRFDIR_MANIFEST_PATH, filename))
+        raise SaveError('cannot save the repository %s: %s' %
+                        (VRFDIR_MANIFEST_PATH, reason))
 
-        replace_file(tmpname, filename)
-    except BaseException:
-        # don't leave a partial temporary file behind
-        try:
-            os.unlink(tmpname)
-        except OSError:
-            pass
+    if not ok:
+        raise SaveError('cannot save the repository %s: the data read back '
+                        'from the new %s differs from what was written' %
+                        (VRFDIR_MANIFEST_PATH, filename))
 
-        raise
+
+# don't leave a partial or an unused temporary file behind
+def remove_temp(tmpname):
+    try:
+        os.unlink(tmpname)
+    except OSError:
+        pass
 
 
 # A rename is a change of the directory, which has to be flushed too,
@@ -626,8 +635,9 @@ class VrfdirError(Exception):
     pass
 
 
-# a saved file did not read back as it was written, see save_file()
-class SaveVerifyError(VrfdirError):
+# the repository could not be saved and nothing was changed, see
+# VrfdirRepo.write()
+class SaveError(VrfdirError):
     pass
 
 
@@ -1339,9 +1349,7 @@ class VrfdirRepo:
 
         # Nothing changed, keep the backup of the version before. add
         # saves even when there was nothing new to add.
-        if self.raw is not None and buf != self.raw:
-            save_file(VRFDIR_BACKUP_PATH, VRFDIR_BACKUP_TMP_PATH,
-                      self.backup_json())
+        backup = self.raw is not None and buf != self.raw
 
         # The saved file has to be read as the same repository: its
         # checksum is checked by load_json() and has to be the one
@@ -1352,15 +1360,50 @@ class VrfdirRepo:
             except VrfdirError:
                 return False
 
-        save_file(VRFDIR_MANIFEST_PATH, VRFDIR_MANIFEST_TMP_PATH, buf,
-                  checksum_matches)
+        # Both files are written before either one is replaced, and
+        # manifest.json is replaced first. When it cannot be, nothing
+        # has changed and the backup still has the version before the
+        # current one.
+        try:
+            if backup:
+                write_temp(VRFDIR_BACKUP_PATH, VRFDIR_BACKUP_TMP_PATH,
+                           self.backup_json())
+
+            write_temp(VRFDIR_MANIFEST_PATH, VRFDIR_MANIFEST_TMP_PATH, buf,
+                       checksum_matches)
+            replace_file(VRFDIR_MANIFEST_TMP_PATH, VRFDIR_MANIFEST_PATH)
+        except BaseException as e:
+            remove_temp(VRFDIR_BACKUP_TMP_PATH)
+            remove_temp(VRFDIR_MANIFEST_TMP_PATH)
+
+            # from replace_file(), write_temp() raises SaveError
+            if isinstance(e, OSError):
+                raise SaveError('cannot save the repository %s: %s' %
+                                (VRFDIR_MANIFEST_PATH, error_reason(e)))
+
+            raise
 
         # the saved file is the base of the next write
         self.raw = buf
         self.legacy = False
         self.path = VRFDIR_MANIFEST_PATH
 
-        # the renames of the backup and of manifest.json
+        # The repository is saved now, a backup which cannot be
+        # replaced is told after the directory is flushed. It still has
+        # the version before the one which was just replaced.
+        backup_error = None
+        if backup:
+            try:
+                replace_file(VRFDIR_BACKUP_TMP_PATH, VRFDIR_BACKUP_PATH)
+            except BaseException as e:
+                remove_temp(VRFDIR_BACKUP_TMP_PATH)
+
+                if not isinstance(e, OSError):
+                    raise
+
+                backup_error = error_reason(e)
+
+        # the renames of manifest.json and of the backup
         try:
             fsync_directory(VRFDIR_DIRECTORY)
         except OSError as e:
@@ -1381,6 +1424,13 @@ class VrfdirRepo:
                                   'Remove it by hand' %
                                   (VRFDIR_MANIFEST_PATH, VRFDIR_LEGACY_PATH,
                                    error_reason(e)))
+
+        if backup_error is not None:
+            raise VrfdirError('the repository is saved in %s but cannot '
+                              'save its backup %s: %s. The backup still has '
+                              'an older version' %
+                              (VRFDIR_MANIFEST_PATH, VRFDIR_BACKUP_PATH,
+                               backup_error))
 
     def __repr__(self):
         return 'VrfdirRepo(version=%d): %s' % (self.version, repr(self.files))
@@ -1453,7 +1503,7 @@ def unlock(fd):
 # file itself stays, it is empty and only its lock matters.
 #
 # The commands which only read the repository do not take the lock.
-# The rename in save_file() is atomic, they read either the old or the
+# The rename in replace_file() is atomic, they read either the old or the
 # new manifest.json.
 #
 # On a filesystem which cannot lock at all, for example NFS without the
@@ -1642,13 +1692,9 @@ def open_repo(locked=False):
 def write_repo(repo, note=None):
     try:
         repo.write()
-    except (OSError, SaveVerifyError) as e:
+    except SaveError as e:
         # nothing was saved, the old file is still there
-        if isinstance(e, OSError):
-            message = 'cannot save the repository %s: %s' % \
-                (VRFDIR_MANIFEST_PATH, error_reason(e))
-        else:
-            message = '%s' % e
+        message = '%s' % e
 
         if note is not None:
             message = '%s, %s' % (message, note)
@@ -2165,7 +2211,10 @@ manifest.json restores the repository, without the files added,
 refreshed or upgraded in the last save. A new manifest.json is read
 back and its checksum verified before it replaces the old one, a file
 which does not read back as it was written is an error and nothing is
-saved.
+saved. The backup is replaced only after manifest.json, so when
+manifest.json cannot be saved the backup is not changed either. When
+only the backup cannot be replaced, the repository is saved, the
+error tells it (exit code 3) and the backup keeps an older version.
 
 Only one command at a time can change the repository: init, add,
 refresh and upgrade lock .vrfdir/lock, and while one of them runs

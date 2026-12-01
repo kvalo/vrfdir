@@ -70,8 +70,11 @@ inject enoent-stat 4 3 add --quiet a b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 
-# The backup is saved first (the first fsync and rename), then
-# manifest.json (the second ones).
+# The backup is written first (the first fsync), then manifest.json
+# (the second one). Only then manifest.json is renamed over the old
+# one (the first rename) and then the backup (the second one), so
+# that when the new manifest.json is not saved, the backup still has
+# the version before it and not a copy of manifest.json.
 echo add: full disk when saving the backup, nothing is saved
 rm -fr .vrfdir
 "$SRCDIR/vrfdir" init
@@ -83,7 +86,7 @@ echo ls .vrfdir
 ls .vrfdir
 list_backup
 
-echo add: full disk when saving, nothing is saved
+echo add: full disk when saving, nothing is saved, the backup is kept
 inject enospc-fsync 2 3 add --quiet b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list
@@ -105,6 +108,7 @@ echo vrfdir list
 "$SRCDIR/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
+list_backup
 
 # full disk when flushing the directory is in tests/specs-unix, Windows
 # does not flush it
@@ -126,19 +130,26 @@ inject sigint-scandir 1 130 add --quiet .
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 
-echo add: Ctrl-C when saving the backup, manifest.json is not changed
+echo add: Ctrl-C when saving, manifest.json is the old complete file
 inject sigint-replace 1 130 add --quiet b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
+list_backup
 
-echo add: Ctrl-C when saving, manifest.json is the old complete file
+echo add: Ctrl-C when saving the backup, manifest.json is saved
 inject sigint-replace 2 130 add --quiet b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
+list_backup
+
+# only a is added again, for the tests below
+rm -fr .vrfdir
+"$SRCDIR/vrfdir" init
+"$SRCDIR/vrfdir" add --quiet a
 
 echo status: Ctrl-C when the directory is read
 inject sigint-scandir 1 130 status

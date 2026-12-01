@@ -4,13 +4,13 @@ exit value: 1
 add cannot replace a manifest.json which is open
 exit value: 3
 manifest.json unchanged
-manifest.json.bak is a copy of manifest.json
+manifest.json.bak unchanged
 lock
 manifest.json
 manifest.json.bak
 add cannot replace a backup which is open
 exit value: 3
-manifest.json unchanged
+manifest.json changed
 manifest.json.bak unchanged
 lock
 manifest.json

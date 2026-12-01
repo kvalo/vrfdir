@@ -511,7 +511,9 @@ def test_failed_write_keeps_the_old_file(vrfdir, workdir, monkeypatch):
     monkeypatch.setattr(os, 'fsync', fail)
     repo.files['b'] = {'checksum': MD5_A, 'size': 1}
 
-    with pytest.raises(OSError):
+    # the backup is written first, it is the file which fails
+    with pytest.raises(vrfdir.SaveError, match='cannot write '
+                       r'\.vrfdir/manifest\.json\.bak: No space left'):
         repo.write()
 
     # no partial temporary file either
