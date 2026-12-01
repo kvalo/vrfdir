@@ -2259,6 +2259,10 @@ can be named as well. A path which has no added files is an error
 and nothing is changed. The files which are not added are not added,
 use 'vrfdir add' for them.
 
+An older vrfdir could add names which are outside of the repository
+or inside .vrfdir. No path can name them, only 'vrfdir refresh .'
+removes them.
+
 refresh never reads a file which has the same size as before. vrfdir
 cannot tell a change made on purpose from corruption when the size
 is the same, so a file which 'vrfdir check' reports as modified (M)
