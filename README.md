@@ -136,9 +136,11 @@ refuses to print anything while a file still has an MD5 checksum.
 
 ### Good to know
 
-- Only regular files are added. Inside an added directory a symbolic
-  link to a file is followed, a link to a directory is not. A
-  junction of Windows is a link to a directory.
+- Only regular files are added. Symbolic links, also the ones to
+  files, and the other special files (named pipes, sockets, devices)
+  are ignored inside an added directory and never followed, and
+  `vrfdir add` refuses one given on the command line. A junction of
+  Windows is a link too.
 - File names can be any bytes, also ones which are not valid in the
   encoding of your locale.
 - Changing a file on purpose without changing its size looks the same

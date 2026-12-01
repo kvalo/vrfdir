@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # test that a junction, the link to a directory of Windows, is not
-# followed, like a symbolic link to a directory on the other systems
+# followed and is refused on the command line, like a symbolic link to
+# a directory on the other systems
 
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -18,8 +19,10 @@ echo add everything
 "$SRCDIR/vrfdir" add --quiet .
 echo "exit value: $?"
 
-echo the junction given on the command line is ignored
+echo the junction given on the command line is refused
 "$SRCDIR/vrfdir" add --quiet junction
+echo "exit value: $?"
+"$SRCDIR/vrfdir" add --quiet junction/a
 echo "exit value: $?"
 
 echo vrfdir list

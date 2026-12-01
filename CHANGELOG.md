@@ -45,6 +45,14 @@ project adheres to [Semantic Versioning][semver].
   (`-F`) is removed.
 - `vrfdir --version` (`-V`) prints the copyright and the license after
   the version.
+- vrfdir manages only regular files and never follows a symbolic
+  link. Inside a directory a link to a file is now ignored like the
+  other special files, before it was followed and added. `vrfdir add`
+  refuses a link, also a junction of Windows, and a path below a link
+  to a directory, before a link was silently ignored. A link added
+  by an older version is shown by `status` as `C`, and
+  `vrfdir refresh .` removes it. An added file which is replaced
+  with a dangling link is `C` too, not `D`.
 
 ### Fixed
 

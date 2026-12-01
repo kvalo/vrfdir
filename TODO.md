@@ -47,10 +47,6 @@ system, is never run and CI stays green.
 
 ## smaller issues found in the review
 
-- add ignores a symbolic link given on the command line without
-  any message, but a link to a file inside an added directory is
-  followed and added. Decide which one is right.
-
 - An old manifest.json can have paths outside of the repository
   ('../x', absolute paths) or inside .vrfdir. add refuses those
   now, but the old entries stay and status shows them as

@@ -35,9 +35,9 @@ chmod 755 locked
 "$SRCDIR/vrfdir" list
 
 echo the directory can be read again, its deleted file is refreshed
-echo a symbolic link to a directory is not a file, a link to a file is
+echo a symbolic link is not a file, also a link to a file
 mkdir links
-ln -s ../locked/c links/e
+echo eeee > links/e
 "$SRCDIR/vrfdir" add --quiet links
 rm b links/e
 ln -s other b

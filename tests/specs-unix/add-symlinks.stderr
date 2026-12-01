@@ -1,0 +1,8 @@
+Error: cannot add link-to-file: it is a symbolic link
+Error: cannot add link-to-dir: it is a symbolic link
+Error: cannot add dangling: it is a symbolic link
+Error: cannot add link-to-dir/b: link-to-dir is a symbolic link
+Error: cannot add link-to-dir/sub: link-to-dir is a symbolic link
+Error: cannot add link-to-dir/sub/d: link-to-dir is a symbolic link
+Error: cannot add link-to-file: it is a symbolic link
+Error: cannot add link-to-dir/b: link-to-dir is a symbolic link

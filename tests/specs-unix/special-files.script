@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Kalle Valo
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# test that only regular files are handled: a link to a file is
-# followed, a dangling link and a named pipe are not files. The rest is
-# in tests/specs.
+# test that only regular files are handled: a link to a file, a
+# dangling link and a named pipe are ignored. The rest is in
+# tests/specs.
 
 set -e
 

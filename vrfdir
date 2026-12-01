@@ -340,6 +340,31 @@ def is_junction(path):
         return False
 
 
+# The first directory of the name which is a symbolic link or a
+# junction, as (directory, what it is), or None. A file below one is
+# not inside the repository for vrfdir, find_files() does not go
+# there. An error is left to the caller, which looks at the name
+# itself.
+def linked_parent(name):
+    parts = name.split('/')
+
+    for i in range(1, len(parts)):
+        directory = '/'.join(parts[:i])
+
+        try:
+            mode = os.lstat(directory).st_mode
+        except OSError:
+            return None
+
+        if stat.S_ISLNK(mode):
+            return (directory, 'a symbolic link')
+
+        if is_junction(directory):
+            return (directory, 'a junction')
+
+    return None
+
+
 # On Windows 'C:x' and, depending on the Python version, '/x' are not
 # absolute paths but they are not relative to the current directory
 # either.
@@ -794,10 +819,10 @@ class VrfdirRepo:
         self.stats['Files'] = self.stats['Files'] + 1
         self.stats['Size'] = self.stats['Size'] + statinfo.st_size
 
-    # Find all files below the directory. Symbolic links to files are
-    # followed but links to directories, including the junctions of
-    # Windows, are not. Everything which is not a regular file,
-    # including a dangling symbolic link, is ignored.
+    # Find all regular files below the directory. Symbolic links, also
+    # the ones to files, and the junctions of Windows are not followed,
+    # and they and the other special files (named pipes, sockets,
+    # devices) are ignored: vrfdir manages only regular files.
     #
     # What cannot be read is appended to the unreadable list as
     # (name, error message). The list is complete only after all the
@@ -835,7 +860,7 @@ class VrfdirRepo:
                         if entry.is_dir(follow_symlinks=False):
                             if not is_junction(entry):
                                 dirs.append(fullname)
-                        elif entry.is_file():
+                        elif entry.is_file(follow_symlinks=False):
                             yield fullname
                     except OSError as e:
                         unreadable.append(
@@ -860,6 +885,11 @@ class VrfdirRepo:
         for name in paths:
             name = command_name(name, 'add', listings)
 
+            linked = linked_parent(name)
+            if linked:
+                raise refuse(name, '%s is %s' % (name_for_message(linked[0]),
+                                                 linked[1]))
+
             # not os.path.isfile() and the like, they hide why a path
             # cannot be accessed
             try:
@@ -869,9 +899,11 @@ class VrfdirRepo:
             except OSError as e:
                 raise refuse(name, error_reason(e))
 
-            if stat.S_ISLNK(mode) or is_junction(name):
-                # ignore symlinks
-                continue
+            if stat.S_ISLNK(mode):
+                raise refuse(name, 'it is a symbolic link')
+
+            if is_junction(name):
+                raise refuse(name, 'it is a junction')
 
             if stat.S_ISREG(mode):
                 found = [name]
@@ -958,8 +990,9 @@ class VrfdirRepo:
             if fullname not in walk_list:
                 if is_hidden(fullname):
                     continue
-                elif os.path.exists(fullname):
-                    # there's a conflict, it's not a file
+                elif os.path.lexists(fullname):
+                    # there's a conflict, it's not a regular file,
+                    # also a dangling symbolic link
                     conflicted.append(fullname)
                     continue
                 else:
@@ -2185,10 +2218,13 @@ the same command also adds the files which have appeared since the
 last time. An added file which has changed is not updated, see
 'vrfdir refresh'.
 
-Only regular files are added. A symbolic link given as FILE is
-ignored. Inside a directory a symbolic link to a file is followed, a
-link to a directory is not. The paths are relative to the current
-directory and have to be inside the repository.
+Only regular files are added. Symbolic links, also the ones to files,
+and the other special files (named pipes, sockets, devices) are
+ignored inside a directory and never followed. A FILE which is one of
+them, or is below a symbolic link to a directory, is an error and
+nothing is added. A junction of Windows is a link too. The paths are
+relative to the current directory and have to be inside the
+repository.
 
 The .vrfdir directories are never added. A subdirectory with a .vrfdir
 of its own is another repository, its .vrfdir is skipped and its other

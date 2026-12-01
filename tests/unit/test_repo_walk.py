@@ -94,13 +94,14 @@ def test_find_files_skips_the_repository(vrfdir, workdir):
     assert found == ['x']
 
 
-def test_find_files_follows_a_link_to_a_file(vrfdir, workdir):
+def test_find_files_ignores_a_link_to_a_file(vrfdir, workdir):
     make_file('target')
     make_symlink('target', 'link')
 
     found, unreadable = find(vrfdir)
 
-    assert sorted(found) == ['link', 'target']
+    assert found == ['target']
+    assert unreadable == []
 
 
 def test_find_files_does_not_follow_a_link_to_a_directory(vrfdir, workdir):
@@ -186,6 +187,21 @@ def test_walk_repository_classifies_the_files(vrfdir, workdir):
     assert deleted == ['deleted']
     assert unknown == ['unknown']
     assert unreadable == []
+
+
+def test_walk_repository_a_link_is_a_conflict(vrfdir, workdir):
+    make_file('target', 'a')
+    make_symlink('target', 'link')
+    make_symlink('nothing', 'dangling')
+    repo = repo_with(vrfdir, target=1, link=1, dangling=1)
+
+    (ok, different, conflicted, deleted, unknown,
+     unreadable) = repo.walk_repository('.')
+
+    assert ok == ['target']
+    assert sorted(conflicted) == ['dangling', 'link']
+    assert deleted == []
+    assert unknown == []
 
 
 def test_walk_repository_does_not_read_the_content(vrfdir, workdir):
@@ -302,13 +318,45 @@ def test_add_paths_keeps_the_added_files(vrfdir, workdir):
     assert repo.files['x']['checksum'] == 'recorded'
 
 
-def test_add_paths_ignores_a_link_on_the_command_line(vrfdir, workdir):
+@pytest.mark.parametrize('path, reason', [
+    ('link', 'cannot add link: it is a symbolic link'),
+    ('dirlink', 'cannot add dirlink: it is a symbolic link'),
+    ('dangling', 'cannot add dangling: it is a symbolic link'),
+    ('dirlink/a', 'cannot add dirlink/a: dirlink is a symbolic link'),
+    ('dir/sub/dirlink/a',
+     'cannot add dir/sub/dirlink/a: dir/sub/dirlink is a symbolic link'),
+])
+def test_add_paths_refuses_a_link(vrfdir, workdir, path, reason):
     make_file('target', 'a')
+    make_file('dir/a', 'a')
+    os.mkdir('dir/sub')
     make_symlink('target', 'link')
+    make_symlink('dir', 'dirlink')
+    make_symlink('../../dir', 'dir/sub/dirlink')
+    make_symlink('nothing', 'dangling')
     repo = vrfdir.VrfdirRepo()
 
-    add(vrfdir, repo, 'link')
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        add(vrfdir, repo, 'target', path)
 
+    assert str(e.value) == reason
+    assert repo.files == {}
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Windows junctions')
+@pytest.mark.parametrize('path, reason', [
+    ('junction', 'cannot add junction: it is a junction'),
+    ('junction/a', 'cannot add junction/a: junction is a junction'),
+])
+def test_add_paths_refuses_a_junction(vrfdir, workdir, path, reason):
+    make_file('dir/a')
+    make_junction('dir', 'junction')
+    repo = vrfdir.VrfdirRepo()
+
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        add(vrfdir, repo, path)
+
+    assert str(e.value) == reason
     assert repo.files == {}
 
 
@@ -325,6 +373,7 @@ def test_add_paths_ignores_a_link_on_the_command_line(vrfdir, workdir):
      'cannot add .vrfdir/manifest.json: it is inside .vrfdir, the '
      'directory of vrfdir itself'),
     ('missing', 'cannot add missing: it does not exist'),
+    ('missing/x', 'cannot add missing/x: it does not exist'),
 ])
 def test_add_paths_refuses(vrfdir, workdir, path, reason):
     repo = vrfdir.VrfdirRepo()
