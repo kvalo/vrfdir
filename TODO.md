@@ -47,9 +47,6 @@ system, is never run and CI stays green.
 
 ## smaller issues found in the review
 
-- scan reports only the files with an invalid name. A directory
-  with an invalid name is not reported if it has no files.
-
 - write() saves the backup before manifest.json. When manifest.json
   cannot be replaced, for example on Windows while another program
   has it open, the backup is already a copy of the current

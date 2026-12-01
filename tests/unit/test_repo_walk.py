@@ -90,6 +90,22 @@ def test_find_files_in_a_directory(vrfdir, workdir):
     assert unreadable == []
 
 
+def test_find_files_lists_the_directories(vrfdir, workdir):
+    make_file('top')
+    make_file('dir/sub/b')
+    make_file('.vrfdir/manifest.json')
+    os.mkdir('empty-dir')
+
+    unreadable = []
+    directories = []
+    found = list(vrfdir.VrfdirRepo.find_files('.', unreadable, directories))
+
+    assert sorted(found) == ['dir/sub/b', 'top']
+    # not the repository
+    assert sorted(directories) == ['dir', 'dir/sub', 'empty-dir']
+    assert unreadable == []
+
+
 def test_find_files_skips_the_repository(vrfdir, workdir):
     make_file('.vrfdir/manifest.json')
     make_file('.vrfdir/other')

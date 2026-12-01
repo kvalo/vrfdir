@@ -6,6 +6,8 @@ iso8859-1-a-with-diaeresis:\ \304
 vrfdir scan
 E 0/00/000/0000/iso8859-1-a-with-diaeresis: M-D
 \E bad\nM-D
-E dir-M-d/valid
-4 files
+E dir-M-d/
+E dir-M-d/file-M-d
+E empty-M-d/
+5 files
 

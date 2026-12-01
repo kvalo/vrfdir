@@ -828,8 +828,11 @@ class VrfdirRepo:
     # (name, error message). The list is complete only after all the
     # files have been taken from the generator. The caller has to
     # report them, the files below those names are not found.
+    #
+    # The directories below the directory are appended to the
+    # directories list, when one is given, with the same rules.
     @staticmethod
-    def find_files(directory, unreadable):
+    def find_files(directory, unreadable, directories=None):
         dirs = [directory]
 
         while dirs:
@@ -860,6 +863,9 @@ class VrfdirRepo:
                         if entry.is_dir(follow_symlinks=False):
                             if not is_junction(entry):
                                 dirs.append(fullname)
+
+                                if directories is not None:
+                                    directories.append(fullname)
                         elif entry.is_file(follow_symlinks=False):
                             yield fullname
                     except OSError as e:
@@ -1904,19 +1910,25 @@ def cmd_export(args):
 def cmd_scan(args):
     logger.debug('cmd scan %s' % args)
 
-    files = 0
     unreadable = []
+    directories = []
 
-    # walk through the current directory and try find files with invalid
-    # file names
-    for fullname in sorted(VrfdirRepo.find_files('.', unreadable),
-                           key=os.fsencode):
-        files += 1
+    # walk through the current directory and find the files and the
+    # directories with an invalid name
+    files = list(VrfdirRepo.find_files('.', unreadable, directories))
 
-        if not is_valid_name(fullname):
-            print_named('E ', fullname)
+    # Only the last part of the name: a file in a directory with an
+    # invalid name is fixed by renaming the directory. A directory
+    # ends with '/'.
+    invalid = [name for name in files
+               if not is_valid_name(name.rsplit('/', 1)[-1])]
+    invalid += [name + '/' for name in directories
+                if not is_valid_name(name.rsplit('/', 1)[-1])]
 
-    print('%d files' % (files))
+    for name in sorted(invalid, key=os.fsencode):
+        print_named('E ', name)
+
+    print('%d files' % len(files))
 
     if unreadable:
         for (name, message) in unreadable:
@@ -2468,11 +2480,13 @@ exit codes:
 '''
 
 HELP_SCAN = '''\
-Go through all the files below the current directory and print the
-ones whose name is not valid in the encoding of the locale, each on
-its own line after the letter E. The last line is the number of the
-files which were found. A name with a newline is escaped, see
-'vrfdir --help'.
+Go through all the files and the directories below the current
+directory and print the ones whose name is not valid in the encoding
+of the locale, each on its own line after the letter E. A directory
+ends with '/'. A file in such a directory is printed only when its
+own name is not valid either, renaming the directory fixes the rest.
+The last line is the number of the files which were found. A name
+with a newline is escaped, see 'vrfdir --help'.
 
 vrfdir works with such names, but many other programs do not. scan
 does not need a repository and does not change anything.

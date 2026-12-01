@@ -29,6 +29,12 @@ dir_8859=$(printf 'dir-\xe4')
 mkdir "$dir_8859"
 echo 0000000000 > "$dir_8859/valid"
 
+# both the directory and the file in it have an invalid name
+echo 0000000000 > "$dir_8859/$(printf 'file-\xe4')"
+
+# a directory with an invalid name and no files
+mkdir "$(printf 'empty-\xe4')"
+
 # the newline is escaped, so that the name is on one line
 file_newline=$'bad\n\xc4'
 echo 0000000000 > "$file_newline"
@@ -43,4 +49,4 @@ echo vrfdir scan
 echo
 
 # cleanup
-rm -fr .vrfdir 0 "$dir_8859" "$file_newline"
+rm -fr .vrfdir 0 "$dir_8859" "$(printf 'empty-\xe4')" "$file_newline"

@@ -57,6 +57,9 @@ project adheres to [Semantic Versioning][semver].
   with the letters of `status` (`S`, `D` and `C`) before it tells
   that the checksums were not checked. Before, it printed only how
   many there were, and `status` had to be run to see them.
+- `vrfdir scan` reports also a directory with an invalid name, with
+  `/` at the end, also when it has no files. A file is reported only
+  when its own name is invalid, not every file in such a directory.
 
 ### Fixed
 
