@@ -53,6 +53,10 @@ project adheres to [Semantic Versioning][semver].
   by an older version is shown by `status` as `C`, and
   `vrfdir refresh .` removes it. An added file which is replaced
   with a dangling link is `C` too, not `D`.
+- When added files are deleted or changed, `vrfdir check` prints them
+  with the letters of `status` (`S`, `D` and `C`) before it tells
+  that the checksums were not checked. Before, it printed only how
+  many there were, and `status` had to be run to see them.
 
 ### Fixed
 

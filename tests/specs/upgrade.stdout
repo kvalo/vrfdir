@@ -31,7 +31,8 @@ md5:9448a1bf333fadd2a57965ec38487b89  5            b
 sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            dir/c
 sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0            empty
 the changed files are still found by check
-1 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+S b
+1 file(s) deleted or changed, checksums not checked
 exit value: 1
 
 a file which is deleted is not upgraded and the others are

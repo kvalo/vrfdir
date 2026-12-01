@@ -262,10 +262,10 @@ def test_verify_counts_the_differences(vrfdir, workdir):
     os.mkdir('conflict')
     repo = repo_with(vrfdir, ok=1, size=1, conflict=1, deleted=1)
 
-    errors, unreadable = repo.verify()
+    changes, unreadable = repo.verify()
 
     # not the unknown file
-    assert errors == 3
+    assert changes == {'size': 'S', 'conflict': 'C', 'deleted': 'D'}
     assert unreadable == []
 
 

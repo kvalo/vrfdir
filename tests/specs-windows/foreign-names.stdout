@@ -8,7 +8,13 @@ D dir/nul
 D x.
 exit value: 1
 vrfdir check
-6 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+D a:b
+D back\slash
+D bad-\xff-name
+D con.txt
+D dir/nul
+D x.
+6 file(s) deleted or changed, checksums not checked
 exit value: 1
 add another file
 exit value: 0

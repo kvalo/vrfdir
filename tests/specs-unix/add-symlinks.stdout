@@ -29,7 +29,8 @@ an added file is replaced with a link to a file of the same size
 ? dir/sub/d
 C top/c
 exit value: 1
-1 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+C top/c
+1 file(s) deleted or changed, checksums not checked
 exit value: 1
 an added file is replaced with a dangling link
 ? a

@@ -11,5 +11,6 @@ exit value: 0
 exit value: 0
 S a
 exit value: 1
-1 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+S a
+1 file(s) deleted or changed, checksums not checked
 exit value: 1

@@ -8,10 +8,20 @@ C d//b
 ? d/b
 exit value: 1
 vrfdir check
-5 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+C ../outside
+C ./a
+C .vrfdir/manifest.json
+D /no-such-dir/file
+C d//b
+5 file(s) deleted or changed, checksums not checked
 exit value: 1
 no file is hashed
-5 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+C ../outside
+C ./a
+C .vrfdir/manifest.json
+D /no-such-dir/file
+C d//b
+5 file(s) deleted or changed, checksums not checked
 exit value: 70
 vrfdir list
 sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            ../outside

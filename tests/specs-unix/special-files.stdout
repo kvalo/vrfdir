@@ -15,7 +15,9 @@ C dir/b
 C dir/c
 exit value: 1
 vrfdir check
-2 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+C dir/b
+C dir/c
+2 file(s) deleted or changed, checksums not checked
 exit value: 1
 vrfdir add skips them, they are already added
 exit value: 0

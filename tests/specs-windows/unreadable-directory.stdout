@@ -2,6 +2,7 @@ vrfdir status
 S a
 ? dir/sub/b
 vrfdir check --quiet
+S a
 checksums not checked
 vrfdir scan
 2 files

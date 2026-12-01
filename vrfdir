@@ -1037,14 +1037,14 @@ class VrfdirRepo:
     def verify_list(self):
         return self.walk_repository('.')
 
-    # Returns the number of added files which have changed and the
-    # unreadable list of find_files(). Files which are not added are
-    # not errors.
+    # Returns the added files which have changed, see changed_files(),
+    # and the unreadable list of find_files(). Files which are not
+    # added are not errors.
     def verify(self):
         (ok, stats_different, conflicted, deleted, unknown,
          unreadable) = self.verify_list()
-        errors = len(stats_different) + len(conflicted) + len(deleted)
-        return (errors, unreadable)
+        return (changed_files(stats_different, conflicted, deleted),
+                unreadable)
 
     # Check the checksum of each file in repo. Returns the number of the files
     # with a wrong checksum and the number of the files which could
@@ -1692,31 +1692,40 @@ def cmd_init(args):
         write_repo(sf)
 
 
+# The added files which differ, from the lists of walk_repository(),
+# as {name: letter} with the letter which status prints.
+def changed_files(stats_different, conflicted, deleted):
+    changes = {}
+
+    for (letter, names) in (('S', stats_different), ('C', conflicted),
+                            ('D', deleted)):
+        for name in names:
+            changes[name] = letter
+
+    return changes
+
+
+# Print the files of {name: letter} like status does, sorted by the
+# bytes so that the order does not depend on the locale.
+def print_changes(changes):
+    for name in sorted(changes, key=os.fsencode):
+        print_named('%s ' % changes[name], name)
+
+
 def cmd_status(args):
     logger.debug('cmd status %s' % args)
 
     repo = open_repo()
 
-    result = {}
-
     (ok, stats_different, conflicted, deleted, unknown,
      unreadable) = repo.verify_list()
 
-    for fullname in stats_different:
-        result[fullname] = 'S'
-
-    for fullname in conflicted:
-        result[fullname] = 'C'
-
-    for fullname in deleted:
-        result[fullname] = 'D'
+    result = changed_files(stats_different, conflicted, deleted)
 
     for fullname in unknown:
         result[fullname] = '?'
 
-    # sort by the bytes so that the order does not depend on the locale
-    for fullname in sorted(result, key=os.fsencode):
-        print_named('%s ' % result[fullname], fullname)
+    print_changes(result)
 
     # the error is the more important one to tell, the differences
     # above are not all of them
@@ -1802,17 +1811,13 @@ def refresh_repo(args):
 
     # deleted has also the foreign entries, which are not in
     # repo.files and so never selected
-    changes = {}
-    for (letter, names) in (('S', stats_different), ('C', conflicted),
-                            ('D', deleted)):
-        for name in names:
-            if name in selected:
-                changes[name] = letter
+    changes = {name: letter for (name, letter) in
+               changed_files(stats_different, conflicted, deleted).items()
+               if name in selected}
 
     # the lines of the changes and the summary of them
     def report(names, form):
-        for name in sorted(names, key=os.fsencode):
-            print_named('%s ' % changes[name], name)
+        print_changes({name: changes[name] for name in names})
 
         updated = sum(1 for name in names if changes[name] == 'S')
         return form % (len(names) - updated, updated)
@@ -1925,7 +1930,10 @@ def cmd_check(args):
 
     repo = open_repo()
 
-    (errors, unreadable) = repo.verify()
+    (changes, unreadable) = repo.verify()
+
+    # like status, also the ones found when a directory cannot be read
+    print_changes(changes)
 
     # without these it is not known if all the added files exist
     if unreadable:
@@ -1935,9 +1943,9 @@ def cmd_check(args):
         print('checksums not checked')
         sys.exit(EXIT_ERROR)
 
-    if errors > 0:
-        print('%d file(s) deleted or changed, checksums not checked. Run '
-              '\'vrfdir status\' to see them' % (errors))
+    if changes:
+        print('%d file(s) deleted or changed, checksums not checked' %
+              len(changes))
         sys.exit(EXIT_DIFFERENCES)
 
     progress = ProgressMeter('Checking', args.quiet)
@@ -2326,9 +2334,10 @@ the data.
 
 First the names and the sizes are compared, as 'vrfdir status' does.
 If an added file is deleted, its size has changed or it is not a
-regular file anymore, the checksums are not checked at all. Run
-'vrfdir status' to see those files. The files which are not added are
-ignored.
+regular file anymore, the checksums are not checked at all. Those
+files are printed with the letters of 'vrfdir status' (S, D and C),
+and the last line tells how many there are. The files which are not
+added are ignored.
 
 The checksum of manifest.json itself is verified first. If it does
 not match, nothing is checked: the damage is in manifest.json and
@@ -2341,7 +2350,8 @@ a newline is escaped, see 'vrfdir --help'):
 
 A file which cannot be read is an error and the rest of the files are
 still checked. If a directory cannot be read, the checksums are not
-checked at all.
+checked at all. The changed files found elsewhere are still printed,
+as 'vrfdir status' does.
 
 exit codes:
   0    the checksums of all the files match

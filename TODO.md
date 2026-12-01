@@ -47,10 +47,6 @@ system, is never run and CI stays green.
 
 ## smaller issues found in the review
 
-- check prints "N file(s) deleted or changed, checksums not
-  checked" and exits without saying which files. The user has to
-  run status to see them, as the message tells.
-
 - scan reports only the files with an invalid name. A directory
   with an invalid name is not reported if it has no files.
 
