@@ -13,6 +13,9 @@
 #
 # don't 'set -e' on purpose so that we can verify the exit values
 
+# sha256sum -c of some systems cannot read the escaped names, skip then
+"$SRCDIR/tests/skip-if-sha256sum-broken" || exit 0
+
 cd "$DATADIR" || exit 1
 
 printf 'aaaa\n' > a

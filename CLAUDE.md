@@ -127,6 +127,12 @@ of this repository. It is available from
 - Scripts work in `$DATADIR` (temporary directory), call
   `$SRCDIR/vrfdir` and `$SRCDIR/tests/genbackupdata`, and remove
   `.vrfdir` and their data at the end.
+- A test which pipes `vrfdir export` to `sha256sum -c` with a name
+  with a backslash or a newline calls
+  `"$SRCDIR/tests/skip-if-sha256sum-broken" || exit 0` first. It
+  tries sha256sum and skips the test (`$CMDSPECS_SKIP`) only when it
+  cannot read such a line (uutils on Ubuntu 26.04), so a fixed one
+  runs the test again.
 - A file which cannot be read is made with
   `$SRCDIR/tests/unreadable FILE`, and `--undo` gives the right back
   before the cleanup. It uses chmod on a POSIX system and a deny entry

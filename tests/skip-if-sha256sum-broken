@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Skip the running test when sha256sum -c cannot read the names which
+# GNU sha256sum escapes, a backslash and a newline: the sha256sum of
+# uutils coreutils (Ubuntu 26.04) cannot, see TODO.md. It really tries
+# to verify two lines in the format of GNU coreutils, which is the
+# format of vrfdir export, so a fixed sha256sum is not skipped.
+#
+# Call it at the start of a test script which pipes the export to
+# sha256sum -c, before the script creates anything:
+#
+#     "$SRCDIR/tests/skip-if-sha256sum-broken" || exit 0
+#
+# It exits 1 after it wrote the reason to $CMDSPECS_SKIP (so that
+# cmdspecs skips the test), and 0 when the test can run.
+
+set -u
+
+dir=$(mktemp -d) || exit 0
+trap 'rm -rf "$dir"' EXIT
+cd "$dir" || exit 0
+
+# the SHA-256 of the content "x\n" of both files
+sum=73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac
+nl='
+'
+printf 'x\n' > "back\\slash"
+printf 'x\n' > "a${nl}b"
+printf '\\%s  back\\\\slash\n\\%s  a\\nb\n' "$sum" "$sum" > list
+
+if ! sha256sum -c --quiet list > /dev/null 2>&1; then
+    echo "sha256sum -c cannot read an escaped name" > "${CMDSPECS_SKIP:-/dev/null}"
+    exit 1
+fi
