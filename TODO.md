@@ -47,11 +47,6 @@ system, is never run and CI stays green.
 
 ## smaller issues found in the review
 
-- No modification time is stored, only size and checksum. A file
-  which was edited on purpose without changing its size and a file
-  which was corrupted look the same in check, and refresh cannot
-  accept the edit. See the item of the modification time below.
-
 - check prints "N file(s) deleted or changed, checksums not
   checked" and exits without saying which files. The user has to
   run status to see them, as the message tells.
