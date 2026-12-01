@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 Kalle Valo
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# test that only the .vrfdir in the current directory is the
-# repository, a .vrfdir in a subdirectory is a normal directory. This
-# is not described in the help texts, see TODO.md.
+# test that a .vrfdir in a subdirectory, the repository of the
+# subdirectory, is ignored but the data files there are normal files
+# of the outer repository
 #
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -14,17 +14,31 @@ cd "$DATADIR" || exit 1
 echo aaaa > a
 "$SRCDIR/vrfdir" add --quiet a
 
-mkdir -p sub/.vrfdir
-echo inner > sub/.vrfdir/manifest.json
+mkdir sub
+echo bbbb > sub/b
+(cd sub && "$SRCDIR/vrfdir" init && "$SRCDIR/vrfdir" add --quiet b)
 
 echo vrfdir status
 "$SRCDIR/vrfdir" status
 echo "exit value: $?"
 echo vrfdir add
-"$SRCDIR/vrfdir" add --quiet sub
+"$SRCDIR/vrfdir" add --quiet .
+echo "exit value: $?"
+echo vrfdir add sub/.vrfdir/manifest.json
+"$SRCDIR/vrfdir" add --quiet sub/.vrfdir/manifest.json 2>&1
 echo "exit value: $?"
 echo vrfdir list
 "$SRCDIR/vrfdir" list
+
+# the inner repository changes, the outer one does not see it
+echo cccc > sub/c
+(cd sub && "$SRCDIR/vrfdir" add --quiet c)
+echo vrfdir status after the inner add
+"$SRCDIR/vrfdir" status
+echo "exit value: $?"
+echo vrfdir check
+"$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
 echo vrfdir scan
 "$SRCDIR/vrfdir" scan
 

@@ -175,13 +175,16 @@ def is_md5_entry(entry):
     return entry['checksum'].startswith('md5:')
 
 
+# Whether the name is a .vrfdir directory or inside one, at any depth.
+# A .vrfdir in a subdirectory is another repository: the files of its
+# data are normal files of this one too, but its manifest.json, lock
+# and backup change whenever it is used and are not data.
 def is_vrfdir_path(name):
     # the same directory can be spelled as .VRFDIR on these
     if CASE_INSENSITIVE:
         name = name.casefold()
 
-    return (name == VRFDIR_DIRECTORY or
-            name.startswith(VRFDIR_DIRECTORY + '/'))
+    return VRFDIR_DIRECTORY in name.split('/')
 
 
 # Inside vrfdir and in the manifest the separator of a name is always
@@ -806,8 +809,10 @@ class VrfdirRepo:
                     else:
                         fullname = '%s/%s' % (dirpath, entry.name)
 
-                    # ignore .vrfdir directory
-                    if is_vrfdir_path(fullname):
+                    # ignore the .vrfdir directories, also of the
+                    # repositories in the subdirectories. The walk
+                    # does not go into one, the last part is enough.
+                    if is_vrfdir_path(entry.name):
                         continue
 
                     try:
@@ -2109,6 +2114,10 @@ Only regular files are added. A symbolic link given as FILE is
 ignored. Inside a directory a symbolic link to a file is followed, a
 link to a directory is not. The paths have to be inside the current
 directory.
+
+The .vrfdir directories are never added. A subdirectory with a .vrfdir
+of its own is another repository, its .vrfdir is skipped and its other
+files are added as normal files.
 
 If a file or a directory cannot be read, it is an error and the rest
 of the files are still added. If adding is interrupted, the checksums

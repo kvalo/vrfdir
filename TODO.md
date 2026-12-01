@@ -93,15 +93,6 @@ once and take the size with os.fstat() of the same file object.
 tests/inject-at can make the first os.stat() fail, but not change a
 file in between: a new kind of fault for it is needed to test this.
 
-## a .vrfdir in a subdirectory is not ignored
-
-Only the .vrfdir in the current directory is skipped, a
-sub/.vrfdir/manifest.json is a normal file which add adds and status
-shows. That may be wanted (a repository inside the data is just data),
-but the help texts do not say it. Decide, document it in the help
-text of add and test it. tests/specs/vrfdir-in-subdir.script records
-what happens now.
-
 ## store the modification time of every file (manifest version 4)
 
 refresh accepts only what status sees: deleted files, names which

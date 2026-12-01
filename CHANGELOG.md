@@ -44,6 +44,13 @@ project adheres to [Semantic Versioning][semver].
 - A command which reads the repository while another vrfdir saves it
   no longer warns about a stale `.vrfdir/manifest.json.tmp`, the file
   of that save.
+- A `.vrfdir` in a subdirectory, the repository of that directory, is
+  ignored like the one of the repository itself. Before, `add` added
+  its `manifest.json` and the outer repository reported it as changed
+  whenever the inner one was used. The other files of the
+  subdirectory are still normal files of both repositories. An old
+  entry of such a file is shown by `status` as `C`, and
+  `vrfdir refresh .` removes it.
 
 ## [0.2.0] - 2026-11-24
 

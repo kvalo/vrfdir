@@ -110,6 +110,9 @@ def test_is_outside_path_windows(vrfdir, name):
     '.vrfdir',
     '.vrfdir/manifest.json',
     '.vrfdir/a/b',
+    'sub/.vrfdir',
+    'sub/.vrfdir/manifest.json',
+    'a/b/.vrfdir/c/d',
 ])
 def test_is_vrfdir_path(vrfdir, name):
     assert vrfdir.is_vrfdir_path(name)
@@ -120,8 +123,8 @@ def test_is_vrfdir_path(vrfdir, name):
     '.vrfdirx',
     '.vrfdir2/x',
     'vrfdir',
-    'sub/.vrfdir',
-    'sub/.vrfdir/manifest.json',
+    'sub/.vrfdirx/x',
+    'sub/x.vrfdir',
 ])
 def test_is_not_vrfdir_path(vrfdir, name):
     assert not vrfdir.is_vrfdir_path(name)
