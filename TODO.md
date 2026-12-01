@@ -20,6 +20,31 @@ such a line, and the `test-ubuntu-26` job of CI runs the rest. A fixed
 sha256sum runs them again without a change. This is a bug of uutils:
 report it.
 
+## test case coverage in CI
+
+Line coverage shows that every line of vrfdir runs somewhere, but
+nothing shows that every test runs somewhere. A `tests/specs-*`
+directory which `./check` selects for no system, or a test which
+skips itself (`$CMDSPECS_SKIP`, `pytest.mark.skipif`) on every
+system, is never run and CI stays green.
+
+- cmdspecs: add `-j`/`--junit-xml FILE`, one `<testcase>` per test
+  with the directory as `classname`, `<skipped message=reason>` and
+  `<failure>`, written also when tests fail. `pytest --junit-xml`
+  already writes the same format. Release cmdspecs and bump
+  `CMDSPECS` in `ci.yml`.
+- Add `tests/test-cases` (standard library Python): read
+  `<system>-specs.xml` and `<system>-unit.xml` of every job, expect
+  every `tests/specs*/*.script` and the union of the unit tests,
+  print a Markdown table of where each test passed or skipped, and
+  fail when a test passed on no system. Add it to `./lint` and
+  REUSE, and test it with XML fixtures in `tests/data/`.
+- `ci.yml`: each job runs `./check -j results/<sys>-specs.xml` and
+  `./unit --junit-xml results/<sys>-unit.xml` and uploads them (the
+  BSD VMs write in the workspace, the Windows `long-paths` rerun has
+  a file of its own). A new `test-cases` job needs all test jobs and
+  writes the table to the step summary. Update CLAUDE.md.
+
 ## smaller issues found in the review
 
 - add ignores a symbolic link given on the command line without
