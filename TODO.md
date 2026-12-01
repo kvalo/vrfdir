@@ -13,11 +13,12 @@ unescaped (`back\nslash` becomes a name with a newline), and it does
 not accept a line with the marker at all, not even one which it wrote
 itself ("no properly formatted checksum lines found"). So
 `vrfdir export | sha256sum -c` cannot work for a name with a newline
-or a backslash there, whatever vrfdir prints, and `filenames-newline`
-and two `manifest-json-compat` tests fail. This is a bug of uutils, so
-the CI matrix runs on ubuntu-24.04 until it is fixed. Report it to
-uutils, and when a newer version works, make the CI use `ubuntu-latest`
-again.
+or a backslash there, whatever vrfdir prints. `filenames-newline` and
+the three `manifest-json-compat` tests which use it skip themselves
+when `tests/skip-if-sha256sum-broken` finds that sha256sum cannot read
+such a line, and the `test-ubuntu-26` job of CI runs the rest. A fixed
+sha256sum runs them again without a change. This is a bug of uutils:
+report it.
 
 ## smaller issues found in the review
 

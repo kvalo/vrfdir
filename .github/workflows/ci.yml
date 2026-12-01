@@ -72,8 +72,6 @@ jobs:
           if-no-files-found: error
 
   test-python:
-    # Not ubuntu-latest: the sha256sum of uutils on 26.04 cannot read
-    # the names which sha256sum escapes, see TODO.md.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -91,8 +89,24 @@ jobs:
       - name: Run unit tests
         run: ./unit
 
+  test-ubuntu-26:
+    # The sha256sum of uutils on 26.04 cannot read the names which it
+    # escapes, so the tests which need that skip themselves, see
+    # TODO.md.
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Install cmdspecs and pytest
+        run: pip install "$CMDSPECS" pytest
+      - name: Run tests
+        run: ./check
+      - name: Run unit tests
+        run: ./unit
+
   test-arm:
-    # Not ubuntu-latest, see test-python.
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
