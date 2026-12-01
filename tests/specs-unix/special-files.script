@@ -3,12 +3,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # test that only regular files are handled: a link to a file, a
-# dangling link and a named pipe are ignored. The rest is in
-# tests/specs.
+# dangling link, a named pipe and a socket are ignored, and an added
+# file which is replaced with a named pipe or a socket is a conflict,
+# which no command opens. Opening the named pipe would block, the test
+# hangs if one does. The rest is in tests/specs.
+# don't 'set -e' on purpose so that we can verify the exit values
 
-set -e
+cd "$DATADIR" || exit 1
 
-cd "$DATADIR"
+make_socket() {
+    python3 -c 'import socket, sys
+socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$1"
+}
 
 "$SRCDIR/vrfdir" init
 
@@ -17,17 +23,55 @@ echo aaaa > dir/a
 ln -s no-such-file dir/dangling
 ln -s a dir/link-to-a
 mkfifo dir/fifo
+make_socket dir/socket
 
+echo special files in a directory are ignored
 "$SRCDIR/vrfdir" add --quiet .
+echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list | sort
+"$SRCDIR/vrfdir" list
 
 echo vrfdir status
 "$SRCDIR/vrfdir" status
+echo "exit value: $?"
 
 echo vrfdir check
 "$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+
+echo vrfdir scan
+"$SRCDIR/vrfdir" scan
+echo "exit value: $?"
+
+echo added files are replaced with a named pipe and a socket
+echo bbbb > dir/b
+echo cccc > dir/c
+"$SRCDIR/vrfdir" add --quiet dir
+rm dir/b dir/c
+mkfifo dir/b
+make_socket dir/c
+
+echo vrfdir status
+"$SRCDIR/vrfdir" status
+echo "exit value: $?"
+
+echo vrfdir check
+"$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+
+echo vrfdir add skips them, they are already added
+"$SRCDIR/vrfdir" add --quiet .
+echo "exit value: $?"
+
+echo vrfdir refresh removes them
+"$SRCDIR/vrfdir" refresh --quiet .
+echo "exit value: $?"
+
+echo vrfdir list
+"$SRCDIR/vrfdir" list
+"$SRCDIR/vrfdir" status
+echo "exit value: $?"
 
 # cleanup
 rm -fr .vrfdir dir

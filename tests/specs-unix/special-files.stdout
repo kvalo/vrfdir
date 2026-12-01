@@ -1,4 +1,29 @@
+special files in a directory are ignored
+exit value: 0
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            dir/a
 vrfdir status
+exit value: 0
 vrfdir check
+exit value: 0
+vrfdir scan
+1 files
+exit value: 0
+added files are replaced with a named pipe and a socket
+vrfdir status
+C dir/b
+C dir/c
+exit value: 1
+vrfdir check
+2 file(s) deleted or changed, checksums not checked. Run 'vrfdir status' to see them
+exit value: 1
+vrfdir add skips them, they are already added
+exit value: 0
+vrfdir refresh removes them
+C dir/b
+C dir/c
+2 file(s) removed, 0 file(s) updated
+exit value: 0
+vrfdir list
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            dir/a
+exit value: 0

@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # test paths which the add command must refuse, the ones which need a
-# POSIX system: /dev/null, a named pipe, the error texts and a
-# directory without permissions. The rest is in tests/specs.
+# POSIX system: /dev/null, a named pipe, a socket, the error texts and
+# a directory without permissions. The rest is in tests/specs.
 
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -22,12 +22,16 @@ try_add() {
 "$SRCDIR/vrfdir" init
 echo aaaa > a
 mkfifo fifo
+python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind("socket")'
 
 echo absolute path
 try_add /dev/null
 
 echo fifo
 try_add fifo
+
+echo socket
+try_add socket
 
 echo file as a directory
 try_add a/b
@@ -44,4 +48,4 @@ echo vrfdir list
 "$SRCDIR/vrfdir" list
 
 # cleanup
-rm -fr .vrfdir a fifo locked
+rm -fr .vrfdir a fifo socket locked

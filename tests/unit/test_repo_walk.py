@@ -4,6 +4,7 @@
 import argparse
 import logging
 import os
+import socket
 import sys
 
 import pytest
@@ -36,6 +37,11 @@ def make_symlink(target, link):
 
 # A junction is the link to a directory of Windows, Python does not see
 # it as a symbolic link.
+def make_socket(path):
+    with socket.socket(socket.AF_UNIX) as s:
+        s.bind(path)
+
+
 def make_junction(target, link):
     import _winapi
 
@@ -161,6 +167,17 @@ def test_find_files_ignores_a_named_pipe(vrfdir, workdir):
     assert found == ['x']
 
 
+@pytest.mark.skipif(not hasattr(socket, 'AF_UNIX'), reason='no sockets')
+def test_find_files_ignores_a_socket(vrfdir, workdir):
+    make_socket('sock')
+    make_file('x')
+
+    found, unreadable = find(vrfdir)
+
+    assert found == ['x']
+    assert unreadable == []
+
+
 def test_find_files_missing_directory(vrfdir, workdir):
     found, unreadable = find(vrfdir, 'missing')
 
@@ -202,6 +219,22 @@ def test_walk_repository_a_link_is_a_conflict(vrfdir, workdir):
     assert sorted(conflicted) == ['dangling', 'link']
     assert deleted == []
     assert unknown == []
+
+
+@pytest.mark.skipif(not hasattr(os, 'mkfifo') or
+                    not hasattr(socket, 'AF_UNIX'),
+                    reason='no named pipes or sockets')
+def test_walk_repository_a_special_file_is_a_conflict(vrfdir, workdir):
+    # if the walk opened the named pipe, it would block here
+    os.mkfifo('pipe')
+    make_socket('sock')
+    repo = repo_with(vrfdir, pipe=1, sock=1)
+
+    (ok, different, conflicted, deleted, unknown,
+     unreadable) = repo.walk_repository('.')
+
+    assert sorted(conflicted) == ['pipe', 'sock']
+    assert ok == different == deleted == unknown == unreadable == []
 
 
 def test_walk_repository_does_not_read_the_content(vrfdir, workdir):
@@ -393,6 +426,16 @@ def test_add_paths_refuses_a_named_pipe(vrfdir, workdir):
         add(vrfdir, vrfdir.VrfdirRepo(), 'pipe')
 
     assert str(e.value) == 'cannot add pipe: it is not a file or a directory'
+
+
+@pytest.mark.skipif(not hasattr(socket, 'AF_UNIX'), reason='no sockets')
+def test_add_paths_refuses_a_socket(vrfdir, workdir):
+    make_socket('sock')
+
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        add(vrfdir, vrfdir.VrfdirRepo(), 'sock')
+
+    assert str(e.value) == 'cannot add sock: it is not a file or a directory'
 
 
 def test_add_paths_refuses_before_adding_anything(vrfdir, workdir):
