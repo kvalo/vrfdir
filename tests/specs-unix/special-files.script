@@ -60,7 +60,7 @@ echo vrfdir check
 "$SRCDIR/vrfdir" check --quiet
 echo "exit value: $?"
 
-echo vrfdir add skips them, they are already added
+echo vrfdir add refuses, they are not files anymore
 "$SRCDIR/vrfdir" add --quiet .
 echo "exit value: $?"
 

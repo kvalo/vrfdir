@@ -2,4 +2,5 @@ Error: cannot add /dev/null: it is outside of the repository
 Error: cannot add fifo: it is not a file or a directory
 Error: cannot add socket: it is not a file or a directory
 Error: cannot add a/b: Not a directory
+Error: cannot read the directory locked: Permission denied
 Error: cannot add locked/b: Permission denied

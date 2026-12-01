@@ -114,9 +114,11 @@ changes to the repository, `--dry-run` shows first what it would do:
 
 A path limits it to the files below it, for example
 `vrfdir refresh photos`. `refresh` does not add new files, use `add`
-for them. It never reads a file whose size is the same as before:
-vrfdir cannot tell such a change from corruption, so a file which
-`check` reports as modified (`M`) keeps its checksum.
+for them. `add` refuses to add anything while `status` shows a
+`D`, `C` or `S`, so refresh first. `refresh` never reads a file
+whose size is the same as before: vrfdir cannot tell such a change
+from corruption, so a file which `check` reports as modified (`M`)
+keeps its checksum.
 
 ### Repositories of an older vrfdir
 

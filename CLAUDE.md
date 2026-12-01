@@ -221,8 +221,8 @@ commands, signals, fault injection and unreadable files.
   removed. `tests/data/hashes-v0.json` and `tests/data/manifest-v*.json`
   are the real files of those versions, never regenerate them.
 - Exit codes are tested behaviour and mean the same in every
-  command: 0 success, 1 differences (`status`, and `check` and
-  `upgrade` when the names or the sizes differ), 2 corruption
+  command: 0 success, 1 differences (`status`, and `add`, `check`
+  and `upgrade` when the names or the sizes differ), 2 corruption
   (`check`, `upgrade`), 3 error (also a
   missing repository), 64 wrong command line and 130 interrupted.
   Every `sys.exit()` in `vrfdir` uses one of the `EXIT_*` defines,

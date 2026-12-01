@@ -24,6 +24,9 @@ echo aaaa > a
 echo bbbb > b
 echo cccc > locked/c
 echo dddd > locked/d
+# here, add refuses after the files below are deleted
+mkdir links
+echo eeee > links/e
 "$SRCDIR/vrfdir" add --quiet .
 
 echo the added files in a directory which cannot be read keep their entries
@@ -36,9 +39,6 @@ chmod 755 locked
 
 echo the directory can be read again, its deleted file is refreshed
 echo a symbolic link is not a file, also a link to a file
-mkdir links
-echo eeee > links/e
-"$SRCDIR/vrfdir" add --quiet links
 rm b links/e
 ln -s other b
 echo ffffff > other/f

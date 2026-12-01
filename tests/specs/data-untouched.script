@@ -105,6 +105,8 @@ prepare
 run status
 run check --quiet
 run upgrade --quiet
+# refused, dir/b is deleted
+run add --quiet dir
 run refresh --quiet --dry-run .
 run refresh --quiet .
 run add --quiet dir

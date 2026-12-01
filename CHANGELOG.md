@@ -60,6 +60,12 @@ project adheres to [Semantic Versioning][semver].
 - `vrfdir scan` reports also a directory with an invalid name, with
   `/` at the end, also when it has no files. A file is reported only
   when its own name is invalid, not every file in such a directory.
+- `vrfdir add` first compares the added files like `status`, only the
+  names and the sizes. While an added file is deleted, is not a
+  regular file anymore or has a new size, it prints them, adds
+  nothing and exits with 1: run `vrfdir refresh` first. Before, it
+  added the new files and the changes were noticed only by `status`
+  or `check`.
 
 ### Fixed
 

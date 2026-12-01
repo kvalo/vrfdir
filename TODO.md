@@ -70,11 +70,6 @@ edit without reading the file, and refresh could accept it.
 - The same format change can bring the created and last-modified
   fields and `last_checked` of the items below.
 
-## cmd_add: should run verify_files() first
-
-just to make sure that the repo is intact and there's no
-corruption. If there are changes, print an error and bail out
-
 ## cmd_check: add --time-limit
 
 so that it's possible to run check 10 min run every day from cron

@@ -616,6 +616,22 @@ def test_rehash_updates_the_entries(vrfdir, workdir, caplog):
     assert caplog.records[0].getMessage().startswith('cannot refresh gone: ')
 
 
+def test_add_ignores_the_foreign_entries(vrfdir, workdir, monkeypatch):
+    # Only Windows has foreign names, here the entry is put in by hand.
+    # walk_repository() gives it in the deleted list, but it is not a
+    # change which stops add.
+    repo = repo_with(vrfdir, a=1)
+    repo.foreign['x:y'] = {'checksum': MD5_A, 'size': 1}
+    make_file('a')
+    make_file('b')
+
+    monkeypatch.setattr(vrfdir, 'open_repo', lambda locked=False: repo)
+    vrfdir.add_files(argparse.Namespace(files=['b'], quiet=True))
+
+    assert sorted(repo.files) == ['a', 'b']
+    assert repo.foreign == {'x:y': {'checksum': MD5_A, 'size': 1}}
+
+
 def test_refresh_keeps_the_foreign_entries(vrfdir, workdir, monkeypatch):
     # Only Windows has foreign names, here the entry is put in by hand.
     # walk_repository() gives it in the deleted list.

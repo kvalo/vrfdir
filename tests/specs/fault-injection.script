@@ -143,8 +143,14 @@ rm -r init
 "$SRCDIR/vrfdir" init
 "$SRCDIR/vrfdir" add --quiet a
 
-echo add: Ctrl-C when the directory is read, the repository is intact
+# add reads the directory twice, first to compare the added files
+echo add: Ctrl-C when the added files are compared, the repository is intact
 inject sigint-scandir 1 130 add --quiet .
+echo vrfdir list
+"$SRCDIR/vrfdir" list
+
+echo add: Ctrl-C when the directory is read, the repository is intact
+inject sigint-scandir 2 130 add --quiet .
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 
@@ -200,6 +206,11 @@ for cmd in 'status' 'check --quiet' 'scan' 'add --quiet .'; do
     # shellcheck disable=SC2086
     inject eio-entry 1 3 $cmd
 done
+
+# add reads the directory first to compare the added files, then to
+# find the new ones
+echo add: the error comes only when the new files are found
+inject eio-entry 2 3 add --quiet .
 
 # no command catches this, main() has to
 echo an error with a file name which no command handles

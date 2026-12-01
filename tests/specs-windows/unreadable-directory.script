@@ -38,7 +38,11 @@ run status
 run check --quiet
 run scan
 
-# the files elsewhere are still added
+# a stops add, nothing is added, and the error still wins
+run add --quiet .
+
+# without a difference the files elsewhere are still added
+echo aaaa > a
 run add --quiet .
 echo vrfdir list
 "$SRCDIR/vrfdir" list | sort

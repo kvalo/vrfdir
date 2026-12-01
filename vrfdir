@@ -906,8 +906,9 @@ class VrfdirRepo:
                              (name_for_message(fullname), error_reason(e))))
 
     # If path is a directory, add everything within the dir. If it's a
-    # file, add just that.
-    def add_paths(self, paths, progress):
+    # file, add just that. The messages in reported were already
+    # printed, a directory which cannot be read is not told twice.
+    def add_paths(self, paths, progress, reported=()):
         # a dict so that a file given twice is added only once
         add_list = {}
 
@@ -966,7 +967,9 @@ class VrfdirRepo:
 
         # the rest of the files are still added
         for (name, message) in unreadable:
-            logger.error(message)
+            if message not in reported:
+                logger.error(message)
+
             errors += 1
 
         files_added = 0
@@ -1825,12 +1828,38 @@ def cmd_add(args):
 def add_files(args):
     repo = open_repo(locked=True)
 
+    # Like status, only the names and the sizes: an added file which
+    # was deleted or changed has to be refreshed before anything is
+    # added. The foreign entries cannot exist here, they are not
+    # changes.
+    (changes, unreadable) = repo.verify()
+    changes = {name: letter for (name, letter) in changes.items()
+               if name in repo.files}
+
+    # It is not known if the added files below these exist, but alone
+    # they do not stop adding the rest, like in add_paths().
+    reported = set()
+    for (name, message) in unreadable:
+        logger.error(message)
+        reported.add(message)
+
+    if changes:
+        print_changes(changes)
+        print('%d file(s) deleted or changed, nothing added. Run '
+              '\'vrfdir refresh\' to update the repository' % len(changes))
+
+        # the error is the more important one to tell, like in status
+        if unreadable:
+            sys.exit(EXIT_ERROR)
+
+        sys.exit(EXIT_DIFFERENCES)
+
     progress = ProgressMeter('Adding files', args.quiet)
-    errors = 0
+    errors = len(unreadable)
     interrupted = False
 
     try:
-        errors = repo.add_paths(args.files, progress)
+        errors += repo.add_paths(args.files, progress, reported)
     except VrfdirError as e:
         logger.error('%s' % e)
         sys.exit(EXIT_ERROR)
@@ -2269,7 +2298,7 @@ messages show the escaped name, without the backslash in front.
 exit codes, the same in every command:
   0    success, nothing to report
   1    differences: the directory differs from the repository
-       (status, check, upgrade, refresh --dry-run)
+       (status, add, check, upgrade, refresh --dry-run)
   2    corruption: the checksum of a file does not match (check,
        upgrade)
   3    error: vrfdir could not do what was asked
@@ -2309,6 +2338,14 @@ the same command also adds the files which have appeared since the
 last time. An added file which has changed is not updated, see
 'vrfdir refresh'.
 
+Before anything is added, the added files are compared with the
+directory like 'vrfdir status' does, only the names and the sizes
+and without reading the files. If an added file is deleted, is not a
+regular file anymore or has a new size, these are printed like in
+status, with the number of them, and nothing is added: run 'vrfdir
+refresh' first. The entries of names which cannot be files on this
+system, from a repository made on another one, do not count.
+
 Only regular files are added. Symbolic links, also the ones to files,
 and the other special files (named pipes, sockets, devices) are
 ignored inside a directory and never followed. A FILE which is one of
@@ -2329,6 +2366,8 @@ calculated so far are still saved.
 
 exit codes:
   0    all the files were added
+  1    differences: an added file is deleted, is not a regular file
+       anymore or its size has changed, nothing was added
   3    error: a file or a directory could not be read, a file changed
        while it was read, a path cannot be added, the repository is
        missing, cannot be read or cannot be written, or another

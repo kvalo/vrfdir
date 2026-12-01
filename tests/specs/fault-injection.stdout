@@ -60,6 +60,9 @@ manifest.json.bak
 vrfdir list of the backup
 init: manifest.json does not read back as written
 lock
+add: Ctrl-C when the added files are compared, the repository is intact
+vrfdir list
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
 add: Ctrl-C when the directory is read, the repository is intact
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
@@ -94,6 +97,7 @@ checksums not checked
 vrfdir scan
 0 files
 vrfdir add --quiet .
+add: the error comes only when the new files are found
 an error with a file name which no command handles
 add: the filesystem cannot lock, add warns and saves without the lock
 vrfdir list
