@@ -6,7 +6,9 @@
 # vrfdir: outside of the directory, absolute, not normalised and
 # inside .vrfdir. Older versions allowed them. They are differences,
 # vrfdir shows them as conflicts, or as deleted when there is no such
-# file, and check never reads them. The absolute name does not exist,
+# file, and check never reads them. A path cannot name them for
+# refresh, but 'vrfdir refresh .' removes them and leaves the files
+# alone. The absolute name does not exist,
 # /etc/passwd would not be there on Windows.
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -43,6 +45,36 @@ echo "exit value: $?"
 
 echo vrfdir list
 "$SRCDIR/vrfdir" list
+
+# A path cannot name these entries: it is refused, or it is normalised
+# to another name. Only '.' selects them.
+echo vrfdir refresh with the names as paths
+"$SRCDIR/vrfdir" refresh --quiet ../outside
+echo "exit value: $?"
+"$SRCDIR/vrfdir" refresh --quiet .vrfdir/manifest.json
+echo "exit value: $?"
+"$SRCDIR/vrfdir" refresh --quiet ./a
+echo "exit value: $?"
+
+echo vrfdir refresh --dry-run .
+"$SRCDIR/vrfdir" refresh --dry-run .
+echo "exit value: $?"
+
+echo vrfdir refresh .
+"$SRCDIR/vrfdir" refresh --quiet .
+echo "exit value: $?"
+
+echo vrfdir status after refresh
+"$SRCDIR/vrfdir" status
+echo "exit value: $?"
+
+echo vrfdir list after refresh
+"$SRCDIR/vrfdir" list
+echo "exit value: $?"
+
+# refresh only removed the entries, the files are untouched
+echo the files
+cat ../outside a d/b
 
 # cleanup
 rm -fr .vrfdir a d ../outside

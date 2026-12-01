@@ -19,3 +19,33 @@ sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5      
 sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            .vrfdir/manifest.json
 sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            /no-such-dir/file
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            d//b
+vrfdir refresh with the names as paths
+exit value: 3
+exit value: 3
+exit value: 3
+vrfdir refresh --dry-run .
+C ../outside
+C ./a
+C .vrfdir/manifest.json
+D /no-such-dir/file
+C d//b
+5 file(s) would be removed, 0 file(s) would be updated
+exit value: 1
+vrfdir refresh .
+C ../outside
+C ./a
+C .vrfdir/manifest.json
+D /no-such-dir/file
+C d//b
+5 file(s) removed, 0 file(s) updated
+exit value: 0
+vrfdir status after refresh
+? a
+? d/b
+exit value: 1
+vrfdir list after refresh
+exit value: 0
+the files
+cccc
+aaaa
+bbbb

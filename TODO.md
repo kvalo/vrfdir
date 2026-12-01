@@ -47,12 +47,6 @@ system, is never run and CI stays green.
 
 ## smaller issues found in the review
 
-- An old manifest.json can have paths outside of the repository
-  ('../x', absolute paths) or inside .vrfdir. add refuses those
-  now, but the old entries stay and status shows them as
-  conflicts (C) or deleted (D). 'vrfdir refresh .' removes them,
-  but only with '.', a path cannot name them. Test that.
-
 - No modification time is stored, only size and checksum. A file
   which was edited on purpose without changing its size and a file
   which was corrupted look the same in check, and refresh cannot
