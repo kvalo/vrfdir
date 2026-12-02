@@ -1,0 +1,99 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Test vrfdir on a real read-only filesystem (EROFS), which a chmod
+# cannot make, see tests/specs-unix/readonly.script for that. Linux
+# only, needs sudo to mount: a bind mount of a directory which is then
+# remounted read-only. Run by CI, not by ./check which never uses root.
+#
+# Usage: tests/readonly-mount
+
+set -u
+
+SRCDIR=$(cd "$(dirname "$0")/.." && pwd)
+VRFDIR="$SRCDIR/vrfdir"
+
+# so that the output does not depend on the real time or the version
+export VRFDIR_TEST_NOW=1767225600
+export VRFDIR_TEST_WRITER=test
+
+workdir=$(mktemp -d) || exit 1
+mounted=
+failed=0
+
+# shellcheck disable=SC2317 # called by the trap
+cleanup() {
+    cd / || exit 1
+    if [ -n "$mounted" ]; then
+        sudo umount "$workdir/mnt"
+    fi
+    rm -fr "$workdir"
+}
+trap cleanup EXIT
+
+fail() {
+    echo "FAIL: $*" >&2
+    failed=1
+}
+
+# expect EXIT-VALUE COMMAND [ARGS...]: stderr is left in $workdir/err
+expect() {
+    want=$1
+    shift
+    "$VRFDIR" "$@" > "$workdir/out" 2> "$workdir/err"
+    got=$?
+
+    if [ "$got" != "$want" ]; then
+        fail "vrfdir $*: exit value $got, expected $want"
+        cat "$workdir/err" >&2
+    fi
+}
+
+mkdir "$workdir/data" "$workdir/mnt" || exit 1
+cd "$workdir/data" || exit 1
+echo aaaa > a
+"$VRFDIR" init || exit 1
+"$VRFDIR" add --quiet a || exit 1
+
+sudo mount --bind "$workdir/data" "$workdir/mnt" || exit 1
+mounted=1
+sudo mount -o remount,bind,ro "$workdir/mnt" || exit 1
+
+cd "$workdir/mnt" || exit 1
+
+if touch probe 2> /dev/null; then
+    echo "the mount can be written, not testing" >&2
+    exit 1
+fi
+
+for command in status "check --quiet" list export scan info; do
+    # shellcheck disable=SC2086
+    expect 0 $command
+
+    if [ -s "$workdir/err" ]; then
+        fail "vrfdir $command wrote to stderr"
+        cat "$workdir/err" >&2
+    fi
+done
+
+expect 3 add --quiet a
+expect 3 refresh a
+expect 3 upgrade
+expect 3 init
+
+for command in "add --quiet a" "refresh a" upgrade init; do
+    # shellcheck disable=SC2086
+    "$VRFDIR" $command > /dev/null 2> "$workdir/err"
+
+    if ! grep -qx 'Error: cannot change the repository: the filesystem of .vrfdir is read-only' "$workdir/err"; then
+        fail "vrfdir $command: wrong error message"
+        cat "$workdir/err" >&2
+    fi
+done
+
+if [ "$failed" = 0 ]; then
+    echo "readonly-mount: ok"
+fi
+
+exit "$failed"

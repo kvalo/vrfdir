@@ -154,6 +154,10 @@ of this repository. It is available from
   of a directory has an effect only when vrfdir runs with
   `$SRCDIR/tests/unprivileged SCRIPT [ARGS...]`, without the backup
   and restore privileges which the user of the CI runner has enabled.
+- A read-only filesystem (EROFS) needs root to mount, so
+  `tests/readonly-mount` (Linux, sudo, a read-only bind mount) is run
+  by the `test` job of CI and not by `./check`. The rootless
+  `tests/specs-unix/readonly.script` uses chmod and gets EACCES.
 - A repository which another vrfdir is changing is made with
   `$SRCDIR/tests/locked SCRIPT [ARGS...]`, which holds the lock of
   `.vrfdir/lock` while it runs the Python script (`$SRCDIR/vrfdir`

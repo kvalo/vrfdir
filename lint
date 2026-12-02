@@ -13,7 +13,7 @@ flake8 vrfdir tests/genbackupdata tests/benchmark tests/sigint-at tests/inject-a
     tests/unit/*.py
 
 shellcheck check coverage lint unit tests/unreadable \
-    tests/skip-if-sha256sum-broken tests/specs/*.script \
+    tests/skip-if-sha256sum-broken tests/readonly-mount tests/specs/*.script \
     tests/specs-unix/*.script tests/specs-bytenames/*.script \
     tests/specs-linux/*.script \
     tests/specs-macos/*.script tests/specs-windows/*.script \
