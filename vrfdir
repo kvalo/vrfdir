@@ -1377,7 +1377,17 @@ class VrfdirRepo:
     def rehash(self, names, progress, updated):
         failed = 0
 
-        size_total = sum(self.files[name]['size'] for name in names)
+        # The entries have the old sizes, the meter counts the data
+        # which is read. A file which cannot be asked counts with its
+        # old size, the read tells the error.
+        sizes = {}
+        for name in names:
+            try:
+                sizes[name] = os.stat(name).st_size
+            except OSError:
+                sizes[name] = self.files[name]['size']
+
+        size_total = sum(sizes.values())
 
         files_done = 0
         bytes_done = 0
@@ -1386,7 +1396,6 @@ class VrfdirRepo:
             for name in names:
                 progress.update(files_done, len(names), bytes_done,
                                 size_total, unread=bytes_unread)
-                old_size = self.files[name]['size']
 
                 try:
                     self.add_file(name)
@@ -1396,10 +1405,10 @@ class VrfdirRepo:
                     logger.error('cannot refresh %s: %s' %
                                  (name_for_message(name), error_reason(e)))
                     failed = failed + 1
-                    bytes_unread = bytes_unread + old_size
+                    bytes_unread = bytes_unread + sizes[name]
 
                 files_done = files_done + 1
-                bytes_done = bytes_done + old_size
+                bytes_done = bytes_done + sizes[name]
 
             progress.update(files_done, len(names), bytes_done, size_total,
                             done=True, unread=bytes_unread)

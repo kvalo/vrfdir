@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import argparse
+import io
 import logging
 import os
 import socket
@@ -669,3 +670,21 @@ def test_refresh_keeps_the_foreign_entries(vrfdir, workdir, monkeypatch):
     assert repo.foreign == {'x:y': {'checksum': MD5_A, 'size': 1}}
     with open('.vrfdir/manifest.json') as f:
         assert '"x:y"' in f.read()
+
+
+# The meter of refresh counts the new sizes, which are read, not the
+# old ones of the entries. A missing file counts with its old size.
+def test_rehash_meter_counts_the_new_sizes(vrfdir, workdir):
+    class Terminal(io.StringIO):
+        def isatty(self):
+            return True
+
+    make_file('grown', 'x' * 10)
+    repo = repo_with(vrfdir, grown=1, gone=3)
+    stream = Terminal()
+
+    repo.rehash(['grown', 'gone'], vrfdir.ProgressMeter('Refreshing', False,
+                                                        stream), [])
+
+    assert stream.getvalue().split('\r')[-1].startswith(
+        'Refreshing: 100% (2/2 files, 13 B of 13 B')
