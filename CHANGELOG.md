@@ -14,11 +14,24 @@ project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- `vrfdir check --time-limit TIME` (`-l`) stops the check after TIME
+  (`90`, `90s`, `10m`, `2h`, `1h30m`), so that a repository which
+  takes long to read can be checked in parts, for example every day
+  from cron. The files are checked in the order of their last check,
+  the oldest first, so every run goes on where the last one stopped.
+  The last line tells how many files were not checked, and the exit
+  code is the one of the files which were checked. check keeps the
+  time of the last check of each file in `.vrfdir/state.json`
+  (FORMAT.md), which is not precious: a missing or damaged file is a
+  warning, and a failure to save it, also on a read-only filesystem,
+  is only a warning too. check takes the lock for the moment it saves
+  the file.
 - `vrfdir init`, `add` and `upgrade` lock the repository with
   `.vrfdir/lock`. While one of them runs, another one fails with an
   error and nothing is lost: before, two `add` commands at the same
   time could drop the files the other one added. The commands which
-  only read the repository do not wait for the lock. A filesystem
+  only read the repository do not wait for the lock, except `check`
+  for the moment it saves its times, see below. A filesystem
   which cannot lock gives a warning and the command works without
   the lock.
 - `status`, `check`, `list`, `export`, `scan` and `info` work on a

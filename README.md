@@ -96,6 +96,14 @@ times, `check` reads every file and compares the checksum:
     Checking: 100% (3/3 files, 12 B of 12 B, 12 B/s, 0:01)
     1 file(s) modified
 
+A repository which takes too long to read in one go can be checked in
+parts, for example from cron every night. `--time-limit` stops after
+the given time and the next run goes on with the files checked longest
+ago, so all of them get their turn:
+
+    $ vrfdir check --time-limit 10m
+    time limit reached: 4071 file(s) not checked
+
 `vrfdir --help` lists all the commands and `vrfdir COMMAND --help`
 describes a command, its output and its exit codes.
 
@@ -180,7 +188,9 @@ refuses to print anything while a file still has an MD5 checksum.
 
 `status`, `check`, `list`, `export`, `scan` and `info` work on a
 read-only filesystem, for example a backup disk mounted read-only, a
-snapshot or an image of an archive: they write nothing. `init`, `add`,
+snapshot or an image of an archive: they write nothing, except that
+`check` tries to save the time of the check of each file in
+`.vrfdir/state.json` and only warns when it cannot. `init`, `add`,
 `refresh` and `upgrade` need a filesystem which can be written, and
 fail with an error on a read-only one.
 

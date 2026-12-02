@@ -47,6 +47,13 @@ VRFDIR_BACKUP_TMP_PATH = VRFDIR_BACKUP_PATH + '.tmp'
 # RepoLock. It is empty and never removed.
 VRFDIR_LOCK_PATH = '%s/%s' % (VRFDIR_DIRECTORY, 'lock')
 
+# What check keeps between its runs, see RepoState. It is not precious:
+# when it is missing or damaged, nothing is lost but the order in which
+# --time-limit checks the files.
+VRFDIR_STATE_PATH = '%s/%s' % (VRFDIR_DIRECTORY, 'state.json')
+VRFDIR_STATE_TMP_PATH = VRFDIR_STATE_PATH + '.tmp'
+STATE_VERSION = 1
+
 # The release of vrfdir, following Semantic Versioning. It has nothing to
 # do with MANIFEST_VERSION. '+git' marks a version which is not
 # released, see CHANGELOG.md.
@@ -675,7 +682,13 @@ def replace_file(src, dst):
 #
 # Raises SaveError, nothing is saved then. The caller removes tmpname
 # when anything fails.
-def write_temp(filename, tmpname, buf, verify=None):
+def write_temp(filename, tmpname, buf, verify=None, what=None):
+    if what is None:
+        what = 'the repository %s' % VRFDIR_MANIFEST_PATH
+        backup = filename != VRFDIR_MANIFEST_PATH
+    else:
+        backup = False
+
     logger.debug('writing to %s: %s', filename, buf)
 
     try:
@@ -698,16 +711,15 @@ def write_temp(filename, tmpname, buf, verify=None):
         if isinstance(e, LinkError):
             # the temporary file is the link, not the file it replaces
             reason = '%s is a symbolic link' % tmpname
-        elif filename != VRFDIR_MANIFEST_PATH:
+        elif backup:
             reason = 'cannot write %s: %s' % (filename, reason)
 
-        raise SaveError('cannot save the repository %s: %s' %
-                        (VRFDIR_MANIFEST_PATH, reason))
+        raise SaveError('cannot save %s: %s' % (what, reason))
 
     if not ok:
-        raise SaveError('cannot save the repository %s: the data read back '
-                        'from the new %s differs from what was written' %
-                        (VRFDIR_MANIFEST_PATH, filename))
+        raise SaveError('cannot save %s: the data read back from the new '
+                        '%s differs from what was written' %
+                        (what, filename))
 
 
 # don't leave a partial or an unused temporary file behind
@@ -751,6 +763,28 @@ def fsync_directory(path):
             raise
     finally:
         os.close(fd)
+
+
+# The value of --time-limit as the seconds: a number, or numbers with
+# the units d, h, m and s, as in 1h30m. Raises ArgumentTypeError.
+TIME_LIMIT_RE = re.compile('(?:([0-9]+)d)?(?:([0-9]+)h)?(?:([0-9]+)m)?'
+                           '(?:([0-9]+)s)?')
+
+
+def time_limit(text):
+    if re.fullmatch('[0-9]+', text):
+        return int(text)
+
+    match = TIME_LIMIT_RE.fullmatch(text)
+
+    if not text or match is None:
+        raise argparse.ArgumentTypeError(
+            'invalid time %a, use a number of seconds or numbers with '
+            'the units d, h, m and s, for example 90, 10m or 1h30m' % text)
+
+    (days, hours, minutes, seconds) = (int(v or 0) for v in match.groups())
+
+    return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
 
 
 class ProgressMeter:
@@ -865,6 +899,10 @@ class Interrupted(Exception):
 # SIGINT which was ignored when vrfdir was started stays ignored.
 class DeferredSigint:
 
+    # saved is what the message of an interrupt says was saved
+    def __init__(self, saved='the repository was saved'):
+        self.saved = saved
+
     def __enter__(self):
         self.received = False
         self.previous = signal.getsignal(signal.SIGINT)
@@ -885,7 +923,7 @@ class DeferredSigint:
             return
 
         if exc_type is None:
-            logger.error('interrupted, the repository was saved')
+            logger.error('interrupted, %s' % self.saved)
             raise Interrupted()
 
         if issubclass(exc_type, VrfdirError):
@@ -1467,7 +1505,24 @@ class VrfdirRepo:
     # tells nothing of corruption. The last is how many of the files
     # with a wrong checksum have a new modification time, see
     # mtime_changed(), and were most likely edited.
-    def check(self, progress):
+    #
+    # The files are checked in the order of their names, or with a
+    # limit (the seconds the check may take) the ones checked longest
+    # ago first, so that the next run goes on where this one stopped.
+    # state has the times of the earlier checks, a file which was not
+    # checked is as old as its add. The limit is tested between the
+    # files, so a file is never left half read and at least one is
+    # checked. The time of every file whose checksum was calculated
+    # is put in checked (key as in RepoState: time). The last returned
+    # value is the number of the files which were not checked because
+    # of the limit.
+    def check(self, progress, checked=None, limit=None, state=None):
+        if checked is None:
+            checked = {}
+
+        if state is None:
+            state = RepoState()
+
         modified = 0
         failed = 0
         resized = 0
@@ -1481,9 +1536,25 @@ class VrfdirRepo:
         bytes_checked = 0
         bytes_unread = 0
 
-        # in the order of the bytes of the names, as the other commands
-        # print them
-        for name in sorted(self.files, key=os.fsencode):
+        if limit is None:
+            # in the order of the bytes of the names, as the other
+            # commands print them
+            names = sorted(self.files, key=os.fsencode)
+            deadline = None
+        else:
+            def age(name):
+                last = max(state.checked(name_to_json(name)) or '',
+                           self.files[name].get('added', ''))
+                return (last, os.fsencode(name))
+
+            names = sorted(self.files, key=age)
+            deadline = time.monotonic() + limit
+
+        for name in names:
+            if (deadline is not None and files_checked > 0 and
+                    time.monotonic() >= deadline):
+                break
+
             progress.update(files_checked, files_total, bytes_checked,
                             size_total, unread=bytes_unread)
             (algorithm, expected) = split_checksum(
@@ -1505,14 +1576,17 @@ class VrfdirRepo:
                     progress.interrupt()
                     print_named('S ', name)
                     resized = resized + 1
-                elif digest != expected:
-                    # modified file
-                    progress.interrupt()
-                    print_named('M ', name)
-                    modified = modified + 1
+                else:
+                    checked[name_to_json(name)] = format_time(now())
 
-                    if mtime_changed(self.files[name], mtime):
-                        edited = edited + 1
+                    if digest != expected:
+                        # modified file
+                        progress.interrupt()
+                        print_named('M ', name)
+                        modified = modified + 1
+
+                        if mtime_changed(self.files[name], mtime):
+                            edited = edited + 1
 
             files_checked = files_checked + 1
             bytes_checked = bytes_checked + self.files[name]['size']
@@ -1520,7 +1594,8 @@ class VrfdirRepo:
         progress.update(files_checked, files_total, bytes_checked,
                         size_total, done=True, unread=bytes_unread)
 
-        return (modified, failed, resized, edited)
+        return (modified, failed, resized, edited,
+                files_total - files_checked)
 
     # Replace the MD5 checksum of the files in names, which have one,
     # with the SHA-256 checksum. The checksums cannot be converted, the
@@ -2090,6 +2165,185 @@ def lock_repo():
     return lock
 
 
+# What check remembers between its runs, kept in .vrfdir/state.json
+# and described in FORMAT.md: for each file the time it was checked
+# last, which --time-limit uses to check the files checked longest
+# ago first. It is not in manifest.json, so that check does not change
+# the manifest and its backup, and it is not precious: a file which is
+# missing or damaged is told and the files count as not checked since
+# they were added.
+#
+# The keys of files are names as in a file, see name_to_json(). The
+# keys which this vrfdir does not know are kept when the file is
+# written, so that a newer vrfdir does not lose its data.
+class RepoState:
+
+    def __init__(self):
+        self.extra = {}
+        self.files = {}
+
+    # The time of the last check of the file of key, or None
+    def checked(self, key):
+        return self.files.get(key, {}).get('checked')
+
+    # Raises ValueError with the reason when buf is not a valid file
+    @staticmethod
+    def parse(buf):
+        try:
+            j = json.loads(buf)
+        except (ValueError, RecursionError):
+            raise ValueError('it is not valid JSON')
+
+        if not isinstance(j, dict):
+            raise ValueError('it is not an object')
+
+        # bool is an int in Python
+        if type(j.get('version')) is not int:
+            raise ValueError('the version is missing')
+
+        if j['version'] != STATE_VERSION:
+            raise ValueError('it has format version %d but this vrfdir '
+                             'knows only version %d' %
+                             (j['version'], STATE_VERSION))
+
+        if not isinstance(j.get('files'), dict):
+            raise ValueError('the list of the files is missing')
+
+        state = RepoState()
+        state.extra = {k: v for (k, v) in j.items()
+                       if k not in ('version', 'files')}
+
+        for (key, attributes) in j['files'].items():
+            if not isinstance(attributes, dict):
+                raise ValueError('invalid entry of %s' % foreign_name(key))
+
+            if 'checked' in attributes and (
+                    not isinstance(attributes['checked'], str) or
+                    not TIME_RE.fullmatch(attributes['checked'])):
+                raise ValueError('invalid time of the check of %s' %
+                                 foreign_name(key))
+
+            state.files[key] = attributes
+
+        return state
+
+    # The content of the file with the entries of the keys in names:
+    # the object on the first line, then the files one per line, sorted
+    # by the bytes of the name, like manifest.json.
+    def dump_json(self, keys):
+        a = {'version': STATE_VERSION}
+        a.update(self.extra)
+
+        lines = [VrfdirRepo.json_text(a)[:-1] + ', "files": {']
+
+        keys = sorted((k for k in self.files if k in keys),
+                      key=lambda k: k.encode('utf-8', 'surrogateescape'))
+        for (i, key) in enumerate(keys):
+            line = '%s: %s' % (VrfdirRepo.json_text(key),
+                               VrfdirRepo.json_text(self.files[key]))
+            if i < len(keys) - 1:
+                line = line + ','
+            lines.append(line)
+
+        lines.append('}}')
+
+        return '\n'.join(lines) + '\n'
+
+
+# Read the state, never fails: what is wrong with the file is a
+# warning (a debug message when warn is False) and the result has no
+# times. Without the file the files count as not checked since they
+# were added.
+def load_state(warn=True):
+    problem = None
+
+    try:
+        with open(VRFDIR_STATE_PATH, 'r', encoding='utf-8') as f:
+            buf = f.read()
+
+        logger.debug('read from %s: %s', VRFDIR_STATE_PATH, buf)
+
+        return RepoState.parse(buf)
+    except FileNotFoundError:
+        logger.debug('no %s' % VRFDIR_STATE_PATH)
+    except UnicodeDecodeError:
+        problem = ('the file %s is damaged: it is not a text file' %
+                   VRFDIR_STATE_PATH)
+    except OSError as e:
+        problem = 'cannot read %s: %s' % (VRFDIR_STATE_PATH, error_reason(e))
+    except ValueError as e:
+        problem = 'the file %s is damaged: %s' % (VRFDIR_STATE_PATH, e)
+
+    if problem is not None:
+        message = '%s. The files count as not checked since they were added'
+        if warn:
+            logger.warning(message % problem)
+        else:
+            logger.debug(message % problem)
+
+    return RepoState()
+
+
+# Add the times in checked (key: time) to the state in the file, under
+# the lock, so that two checks do not lose each other's times. Raises
+# VrfdirError.
+def write_state(repo, checked):
+    with RepoLock():
+        state = load_state(warn=False)
+
+        for (key, time_checked) in checked.items():
+            attributes = state.files.setdefault(key, {})
+            if attributes.get('checked', '') < time_checked:
+                attributes['checked'] = time_checked
+
+        # a file which is not in the repository anymore is dropped
+        keys = {name_to_json(name) for name in repo.files}
+        keys.update(repo.foreign)
+
+        buf = state.dump_json(keys)
+
+        try:
+            write_temp(VRFDIR_STATE_PATH, VRFDIR_STATE_TMP_PATH, buf,
+                       what=VRFDIR_STATE_PATH)
+            replace_file(VRFDIR_STATE_TMP_PATH, VRFDIR_STATE_PATH)
+        except BaseException as e:
+            remove_temp(VRFDIR_STATE_TMP_PATH)
+
+            # from replace_file(), write_temp() raises SaveError
+            if isinstance(e, OSError):
+                raise SaveError('cannot save %s: %s' %
+                                (VRFDIR_STATE_PATH, error_reason(e)))
+
+            raise
+
+        try:
+            fsync_directory(VRFDIR_DIRECTORY)
+        except OSError as e:
+            raise VrfdirError('%s is saved but cannot flush the directory '
+                              '%s to the disk: %s' %
+                              (VRFDIR_STATE_PATH, VRFDIR_DIRECTORY,
+                               error_reason(e)))
+
+
+# Save the times of the checks of check, which is not a change of the
+# repository: a failure, also of a filesystem which is read-only, is
+# only a warning and the exit value of the command is not changed.
+# Ctrl-C while it is saved is told after the save, like write_repo().
+def save_state(repo, checked):
+    if not checked:
+        return
+
+    try:
+        with DeferredSigint('the times of the checks were saved'):
+            write_state(repo, checked)
+    except VrfdirError as e:
+        logger.warning('%s. The times of the checks are not saved' % e)
+
+        if e.interrupted:
+            logger.error('interrupted')
+            raise Interrupted()
+
+
 # The directory of the repository: directory itself or the nearest
 # parent directory which has .vrfdir, like git finds .git. None when
 # there is no repository.
@@ -2575,12 +2829,19 @@ def cmd_check(args):
 
     progress = ProgressMeter('Checking', args.quiet)
 
+    state = load_state()
+    checked = {}
+
     try:
-        (modified, failed, resized, edited) = repo.check(progress)
+        (modified, failed, resized, edited, left) = repo.check(
+            progress, checked, args.time_limit, state)
     except KeyboardInterrupt:
-        # main() handles this
+        # the files checked so far count, main() handles the rest
         progress.interrupt()
+        save_state(repo, checked)
         raise
+
+    save_state(repo, checked)
 
     if modified > 0:
         print('%d file(s) modified' % (modified))
@@ -2595,6 +2856,9 @@ def cmd_check(args):
 
     if failed > 0:
         print('%d file(s) could not be checked' % (failed))
+
+    if left > 0:
+        print('time limit reached: %d file(s) not checked' % left)
 
     # corruption is the more important one to tell
     if modified > 0:
@@ -2863,8 +3127,10 @@ also when the save failed and its error was told.
 Only one command at a time can change the repository: init, add,
 refresh and upgrade lock .vrfdir/lock, and while one of them runs
 another one fails with an error (exit code 3). The other commands
-only read the repository and can be run at any time. The lock is
-released when the command ends, also when it crashes or is killed,
+only read the repository and can be run at any time. Only check
+takes the lock for a moment at its end, to save the times of its
+checks in .vrfdir/state.json, and when it cannot it only warns. The
+lock is released when the command ends, also when it crashes or is killed,
 so it never has to be removed by hand.
 
 A repository from an older vrfdir has the MD5 checksum of the files
@@ -3151,8 +3417,28 @@ is an error too. If a directory cannot be read, the checksums are not
 checked at all. The changed files found elsewhere are still printed,
 as 'vrfdir status' does.
 
-It works on a read-only filesystem (a disk mounted read-only, a
-snapshot, an optical disc) and changes nothing.
+--time-limit TIME stops the check after TIME, so that it can be run
+every day from cron on a repository which takes longer to read. TIME
+is a number of seconds, or numbers with the units d, h, m and s: 90,
+90s, 10m, 2h or 1h30m. The limit is tested after each file, so the
+check can take longer by the time to read one file, and at least one
+file is always checked. The files are checked in the order of the
+time of their last check, the oldest first, and one which was never
+checked counts as checked when it was added, so every run goes on where
+the last one stopped and all the files get their turn. Without the
+limit all the files are checked, in the order of their names. When
+the limit stops the check, the last line tells how many files were not
+checked. That is not an error: the exit code is the one of the files
+which were checked.
+
+The time of the last check of each file is kept in .vrfdir/state.json
+(see FORMAT.md), which check saves at its end, also after Ctrl-C. It
+is not precious: when it is missing or damaged a warning tells it and
+the files count as not checked since they were added. When it cannot
+be saved, for example on a read-only filesystem, check only warns and
+the exit code is not changed. Apart from that file check changes
+nothing and works on a read-only filesystem (a disk mounted
+read-only, a snapshot, an optical disc).
 
 exit codes:
   0    the checksums of all the files match
@@ -3438,6 +3724,11 @@ def build_parser():
         help='verify the checksums of all added files')
     parser_check.add_argument('-q', '--quiet', action='store_true',
                               help='do not show the progress meter')
+    parser_check.add_argument('-l', '--time-limit', type=time_limit,
+                              metavar='TIME',
+                              help='stop after TIME (90s, 10m, 2h, 1h30m), '
+                              'checking the files checked longest ago '
+                              'first')
     parser_check.set_defaults(func=cmd_check)
 
     parser_list = subparsers.add_parser(

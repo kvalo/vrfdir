@@ -24,6 +24,9 @@ vrfdir status: modification times are the same
 vrfdir check: exit value 0
 vrfdir check: names and content are the same
 vrfdir check: modification times are the same
+vrfdir check: exit value 0
+vrfdir check: names and content are the same
+vrfdir check: modification times are the same
 vrfdir upgrade: exit value 0
 vrfdir upgrade: names and content are the same
 vrfdir upgrade: modification times are the same

@@ -83,29 +83,6 @@ check needs something which is right on those too, or has to trust
 the inode only where it is known to be unique. Until then a loop is
 not handled, which is the same as what find and many other tools do.
 
-## cmd_check: add --time-limit
-
-so that it's possible to run check 10 min run every day from cron
-
-should choose files randomly, should add --random or is it implicit?
-
-Start from the files checked longest ago. The time of the last check
-of each file does not go into manifest.json: check would then save
-the manifest every time, the backup `manifest.json.bak` would be the
-version from just before the last check and not from before the last
-add or refresh, and check would no longer only read. Store it in a
-file of its own, for example `.vrfdir/checked.json`, which check
-saves under the lock at the end, also after Ctrl-C. It is not
-precious: when it is missing or damaged, the files count as never
-checked, and the time of the add (`added` in manifest.json) counts as
-a check. A failure to save it is a warning, also on a read-only
-filesystem, where check has to keep working and only does not save
-the times (the files then count as never checked, or as checked at the
-time of their add). `tests/unit/test_data_untouched.py` fails when a
-command which only reads reaches a function which writes, so the save
-has to be a function of its own and is then allowed there with this
-reason.
-
 ## add standard python packaging
 
 vrfdir is a single script without an extension, so it cannot be

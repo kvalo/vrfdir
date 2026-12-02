@@ -127,6 +127,39 @@ line:
 `tests/unit/test_manifest_json.py` checks that this example is what
 vrfdir writes and calculates.
 
+## state.json
+
+`.vrfdir/state.json` is what `vrfdir check` remembers between its runs:
+the time of the last check of each file, so that `--time-limit` can
+check the files checked longest ago first. It is not precious and is
+not covered by the checksum of `manifest.json`: a program which reads
+it ignores a file which is missing or which it cannot use, and then
+every file counts as last checked when it was added (`added`). It is
+a JSON object (RFC 8259) in UTF-8, written like `manifest.json` with
+the object on the first line and one file per line, sorted by the
+bytes of the name:
+
+    state.json                      a JSON object
+    |-- version    1                int, the format version
+    `-- files                       name -> object
+        `-- "<name>"                a name as in manifest.json
+            `-- checked  "2026-01-01T00:00:00Z"   optional
+
+- `version` is 1. A file of another version is not used.
+- `checked` is the time when the checksum of the file was last
+  calculated, in the form of `added` of `manifest.json`: UTC, ISO
+  8601, `YYYY-MM-DDThh:mm:ssZ`, so two of them compare as text. A
+  file has no `checked` when it has not been checked.
+- A file which is not in `manifest.json` has no meaning. check drops
+  it when it writes the file.
+- A key which the reader does not know, at the top or in the object
+  of a file, is not an error. A program which writes the file keeps
+  it, so that attributes can be added to the file objects without a
+  new version.
+
+check writes the file under the lock `.vrfdir/lock`, after it read
+the file again and took the newer `checked` of each file.
+
 ## Older versions
 
 vrfdir reads them and the next save converts the file to version 4.

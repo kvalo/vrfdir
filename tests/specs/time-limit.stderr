@@ -1,0 +1,22 @@
+Warning: the file .vrfdir/state.json is damaged: it is not valid JSON. The files count as not checked since they were added
+Warning: the file .vrfdir/state.json is damaged: it has format version 2 but this vrfdir knows only version 1. The files count as not checked since they were added
+Warning: the file .vrfdir/state.json is damaged: invalid time of the check of a. The files count as not checked since they were added
+Warning: cannot save .vrfdir/state.json: No space left on device. The times of the checks are not saved
+Error: interrupted
+Error: interrupted, the times of the checks were saved
+Error: argument -l/--time-limit: expected one argument
+Run 'vrfdir check --help' for the instructions.
+Error: argument -l/--time-limit: invalid time 'abc', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.
+Error: argument -l/--time-limit: invalid time '-1', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.
+Error: argument -l/--time-limit: invalid time '1.5', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.
+Error: argument -l/--time-limit: invalid time '', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.
+Error: argument -l/--time-limit: invalid time '5x', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.
+Error: argument -l/--time-limit: invalid time '1m1h', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.
+Error: unrecognized arguments: --time-limit 5
+Run 'vrfdir --help' for the instructions.

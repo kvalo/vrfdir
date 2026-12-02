@@ -83,6 +83,7 @@ run info
 run scan
 run status
 run check --quiet
+run check --quiet --time-limit 0s
 run upgrade --quiet
 run refresh --quiet --dry-run .
 run refresh --quiet .

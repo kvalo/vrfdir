@@ -1,0 +1,166 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test check --time-limit and .vrfdir/state.json, where check keeps the
+# time of the last check of each file. A limit of 0 checks exactly one
+# file, the one checked longest ago, so that the test does not depend
+# on how fast the machine is. VRFDIR_TEST_NOW is the time of each run.
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# 2026-01-01T00:00:00Z, the start of the run of ./check, and a day
+DAY0=1767225600
+DAY=86400
+
+# run EXPECTED-EXIT DAYS vrfdir-arguments
+run() {
+    expected=$1
+    days=$2
+    shift 2
+    echo "vrfdir $* (day $days)"
+    VRFDIR_TEST_NOW=$((DAY0 + days * DAY)) "$SRCDIR/vrfdir" "$@"
+    retval=$?
+
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+"$SRCDIR/vrfdir" init
+for f in a b c d; do
+    echo "$f$f$f$f" > $f
+done
+TZ=UTC0 touch -t 202601010000 a b c d
+"$SRCDIR/vrfdir" add --quiet a b c d
+
+echo
+echo a check without the limit is still all the files and records them
+ls .vrfdir
+run 0 1 check --quiet
+cat .vrfdir/state.json
+
+echo
+echo with the limit one file is checked, the one checked longest ago
+run 0 2 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+
+echo
+echo the next run goes on with the next one
+run 0 3 check --quiet -l 0
+run 0 4 check --quiet --time-limit 0
+run 0 5 check --quiet --time-limit 0
+cat .vrfdir/state.json
+
+echo
+echo a limit which is not reached checks everything
+run 0 6 check --quiet --time-limit 1h30m
+cat .vrfdir/state.json
+
+echo
+echo the corruption which the limit does not reach is found later
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" c
+run 0 7 check --quiet --time-limit 0s
+run 0 8 check --quiet --time-limit 0s
+run 2 9 check --quiet --time-limit 1d
+
+echo
+echo a file which was added after the last check of the others is the last
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
+echo eeee > e
+TZ=UTC0 touch -t 202601010000 e
+VRFDIR_TEST_NOW=$((DAY0 + 10 * DAY)) "$SRCDIR/vrfdir" add --quiet e
+run 0 11 check --quiet --time-limit 0s
+run 0 12 check --quiet --time-limit 0s
+run 0 13 check --quiet --time-limit 0s
+run 0 14 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+echo the fifth is e, the one with the newest add
+run 0 15 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+
+echo
+echo a file which is not added anymore is dropped from the state
+rm e
+run 1 16 check --quiet --time-limit 0s
+VRFDIR_TEST_NOW=$((DAY0 + 16 * DAY)) "$SRCDIR/vrfdir" refresh --quiet e
+run 0 17 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+
+echo
+echo the state is damaged or has the wrong version: a warning and no times
+echo '{' > .vrfdir/state.json
+run 0 18 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+echo '{"version": 2, "files": {}}' > .vrfdir/state.json
+run 0 19 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+echo '{"version": 1, "files": {"a": {"checked": "yesterday"}}}' \
+    > .vrfdir/state.json
+run 0 20 check --quiet --time-limit 0s
+
+echo
+echo the keys which are not known are kept
+echo '{"version": 1, "x": [1], "files": {"a": {"checked": "2026-01-01T00:00:00Z", "y": null}, "zz": {}}}' \
+    > .vrfdir/state.json
+run 0 21 check --quiet --time-limit 0s
+cat .vrfdir/state.json
+
+echo
+echo check does not change manifest.json and its backup
+cp .vrfdir/manifest.json before.json
+cp .vrfdir/manifest.json.bak before.json.bak
+run 0 22 check --quiet --time-limit 0s
+cmp before.json .vrfdir/manifest.json && cmp before.json.bak .vrfdir/manifest.json.bak && echo the same
+rm before.json before.json.bak
+
+echo
+echo a state which cannot be saved is a warning, the exit value is the same
+rm .vrfdir/state.json
+"$SRCDIR/tests/inject-at" enospc-fsync 1 "$SRCDIR/vrfdir" check --quiet \
+    --time-limit 0s
+echo "exit value: $?"
+ls .vrfdir
+
+echo
+echo Ctrl-C saves what was checked
+"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+cat .vrfdir/state.json
+
+echo
+echo Ctrl-C while the state is saved does not stop the save
+rm .vrfdir/state.json
+"$SRCDIR/tests/inject-at" sigint-replace 1 "$SRCDIR/vrfdir" check --quiet \
+    --time-limit 0s
+echo "exit value: $?"
+cat .vrfdir/state.json
+
+echo
+echo the wrong values
+# usage ARGS...
+usage() {
+    echo "vrfdir $*"
+    "$SRCDIR/vrfdir" "$@" > stdout.txt 2> stderr.txt
+    retval=$?
+    if [ $retval != 64 ]; then
+        echo Wrong exit value: $retval
+    fi
+    cat stdout.txt
+    # the usage line depends on the version of Python
+    grep -v '^usage:' stderr.txt >&2
+    rm stdout.txt stderr.txt
+}
+
+usage check --time-limit
+usage check --time-limit abc
+usage check --time-limit -1
+usage check --time-limit 1.5
+usage check --time-limit ''
+usage check --time-limit 5x
+usage check --time-limit 1m1h
+usage status --time-limit 5
+
+# cleanup
+rm -fr .vrfdir a b c d e

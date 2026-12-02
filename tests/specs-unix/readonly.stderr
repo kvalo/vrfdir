@@ -1,5 +1,6 @@
 Warning: .vrfdir/manifest.json.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again
 Warning: .vrfdir/manifest.json.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again
+Warning: cannot lock the repository .vrfdir/lock: Permission denied. The times of the checks are not saved
 Warning: .vrfdir/manifest.json.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again
 Warning: .vrfdir/manifest.json.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again
 Warning: .vrfdir/manifest.json.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again

@@ -363,7 +363,7 @@ def test_check_finds_the_modified_files(vrfdir, workdir, capsys):
     repo = repo_with(vrfdir, good=1, bad=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (1, 0, 0, 0)
+    assert repo.check(progress) == (1, 0, 0, 0, 0)
     assert capsys.readouterr().out == 'M bad\n'
 
 
@@ -377,7 +377,7 @@ def test_check_reads_the_files_in_the_order_of_the_names(vrfdir, workdir,
     repo = repo_with(vrfdir, c=1, a=1, b=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (3, 0, 0, 0)
+    assert repo.check(progress) == (3, 0, 0, 0, 0)
     assert capsys.readouterr().out == 'M a\nM b\nM c\n'
 
 
@@ -398,7 +398,7 @@ def test_check_counts_the_edited_files(vrfdir, workdir, capsys):
     repo.files['old'] = {'checksum': SHA256_A, 'size': 1}
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (3, 0, 0, 1)
+    assert repo.check(progress) == (3, 0, 0, 1, 0)
     assert capsys.readouterr().out == 'M corrupt\nM edited\nM old\n'
 
 
@@ -408,7 +408,7 @@ def test_check_tells_a_changed_size(vrfdir, workdir, capsys):
     repo = repo_with(vrfdir, good=1, grown=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (0, 0, 1, 0)
+    assert repo.check(progress) == (0, 0, 1, 0, 0)
     assert capsys.readouterr().out == 'S grown\n'
 
 
@@ -420,7 +420,7 @@ def test_check_reports_what_it_cannot_read(vrfdir, workdir, capsys,
     repo = repo_with(vrfdir, dir=1, good=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (0, 1, 0, 0)
+    assert repo.check(progress) == (0, 1, 0, 0, 0)
     assert capsys.readouterr().out == ''
     assert [r.levelno for r in caplog.records] == [logging.ERROR]
     assert caplog.records[0].getMessage().startswith('cannot read dir: ')
@@ -429,7 +429,9 @@ def test_check_reports_what_it_cannot_read(vrfdir, workdir, capsys,
 def test_check_with_nothing_added(vrfdir, workdir, capsys):
     repo = vrfdir.VrfdirRepo()
 
-    assert repo.check(vrfdir.ProgressMeter('Checking', True)) == (0, 0, 0, 0)
+    progress = vrfdir.ProgressMeter('Checking', True)
+
+    assert repo.check(progress) == (0, 0, 0, 0, 0)
     assert capsys.readouterr().out == ''
 
 

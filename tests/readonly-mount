@@ -67,7 +67,7 @@ if touch probe 2> /dev/null; then
     exit 1
 fi
 
-for command in status "check --quiet" list export scan info; do
+for command in status list export scan info; do
     # shellcheck disable=SC2086
     expect 0 $command
 
@@ -76,6 +76,13 @@ for command in status "check --quiet" list export scan info; do
         cat "$workdir/err" >&2
     fi
 done
+
+# check cannot save the times of its checks, which is only a warning
+expect 0 check --quiet
+if [ "$(cat "$workdir/err")" != 'Warning: cannot change the repository: the filesystem of .vrfdir is read-only. The times of the checks are not saved' ]; then
+    fail "vrfdir check: wrong warning"
+    cat "$workdir/err" >&2
+fi
 
 expect 3 add --quiet a
 expect 3 refresh a

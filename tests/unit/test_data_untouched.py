@@ -59,7 +59,7 @@ ALLOWED_WRITES = {
 # the arguments of these are paths in .vrfdir, and only write() of
 # the repository calls them
 SAVE_FUNCTIONS = {'write_temp': 2, 'replace_file': 2, 'remove_temp': 1}
-SAVE_FILE_CALLERS = {'VrfdirRepo.write_files'}
+SAVE_FILE_CALLERS = {'VrfdirRepo.write_files', 'write_state'}
 
 
 def parse():
@@ -195,8 +195,8 @@ def test_save_functions_write_only_in_vrfdir(vrfdir):
 
         found[name] += 1
 
-    # the backup and manifest.json
-    assert found == {'write_temp': 2, 'replace_file': 2, 'remove_temp': 3}
+    # the backup, manifest.json and state.json
+    assert found == {'write_temp': 3, 'replace_file': 3, 'remove_temp': 4}
 
 
 def test_the_old_manifest_is_in_vrfdir(vrfdir):
@@ -210,12 +210,17 @@ def test_the_lock_is_in_vrfdir(vrfdir):
 
 # The commands which only read the repository. They have to work on
 # a read-only filesystem, so no function they call may write, not
-# even the ones which warn when they fail. The save of a future
-# --time-limit state must be a function of its own which check calls
-# and which is allowed here with a reason, and a failure of it is a
-# warning only.
+# even the ones which warn when they fail. The exceptions are
+# functions of their own which are not followed, with the reason.
 READ_ONLY_COMMANDS = ['cmd_status', 'cmd_check', 'cmd_list', 'cmd_export',
                       'cmd_scan', 'cmd_info']
+
+ALLOWED_TO_WRITE = {
+    # the times of the checks in .vrfdir/state.json, which is not
+    # precious. A failure of it, also on a read-only filesystem, is a
+    # warning and check still does its work and has its exit value.
+    'save_state': ['cmd_check'],
+}
 
 
 def call_graph(tree):
@@ -264,15 +269,19 @@ def call_graph(tree):
     return graph, writers
 
 
-def reaches_a_writer(graph, writers, start):
+def reaches_a_writer(graph, writers, start, allowed=None):
     seen = set()
     todo = [start]
+    allowed = ALLOWED_TO_WRITE if allowed is None else allowed
 
     while todo:
         scope = todo.pop()
         if scope in seen:
             continue
         seen.add(scope)
+
+        if start in allowed.get(scope, ()):
+            continue
 
         if scope in writers:
             return scope
@@ -309,3 +318,34 @@ def test_the_graph_finds_a_write_through_a_method():
 
     assert reaches_a_writer(graph, writers, 'cmd_a') == 'R.flush'
     assert reaches_a_writer(graph, writers, 'cmd_b') is None
+
+
+def test_the_allowed_writers_exist_and_are_called_by_their_commands():
+    # an entry which is not true anymore would hide a write
+    graph, writers = call_graph(parse())
+
+    for (function, commands) in ALLOWED_TO_WRITE.items():
+        assert function in graph, function
+
+        for command in commands:
+            assert command in READ_ONLY_COMMANDS
+            assert function in graph[command], (function, command)
+
+            # without the exception the command does reach a writer
+            assert reaches_a_writer(graph, writers, command, {}) is not None
+
+
+def test_an_allowed_writer_is_not_followed_for_other_commands():
+    tree = ast.parse(
+        'def cmd_a():\n'
+        '    save()\n'
+        'def cmd_b():\n'
+        '    save()\n'
+        'def save():\n'
+        '    os.replace("a", "b")\n')
+
+    graph, writers = call_graph(tree)
+
+    allowed = {'save': ['cmd_a']}
+    assert reaches_a_writer(graph, writers, 'cmd_a', allowed) is None
+    assert reaches_a_writer(graph, writers, 'cmd_b', allowed) == 'save'
