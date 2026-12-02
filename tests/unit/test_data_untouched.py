@@ -206,3 +206,106 @@ def test_the_old_manifest_is_in_vrfdir(vrfdir):
 
 def test_the_lock_is_in_vrfdir(vrfdir):
     assert vrfdir.VRFDIR_LOCK_PATH.startswith(vrfdir.VRFDIR_DIRECTORY + '/')
+
+
+# The commands which only read the repository. They have to work on
+# a read-only filesystem, so no function they call may write, not
+# even the ones which warn when they fail. The save of a future
+# --time-limit state must be a function of its own which check calls
+# and which is allowed here with a reason, and a failure of it is a
+# warning only.
+READ_ONLY_COMMANDS = ['cmd_status', 'cmd_check', 'cmd_list', 'cmd_export',
+                      'cmd_scan', 'cmd_info']
+
+
+def call_graph(tree):
+    """Return ({function: names it calls}, {names of the writers}).
+
+    A function is the qualified name of calls(). A call of a name is
+    matched with the functions of the module and a call of an attribute
+    (repo.write()) with the methods of that name, so that a method
+    which has the name of something else is never missed."""
+    functions = {}
+    for (scope, node) in calls(tree):
+        functions.setdefault(scope, set())
+
+    module_level = {scope for scope in functions if '.' not in scope}
+    methods = {}
+    for scope in functions:
+        if '.' in scope:
+            methods.setdefault(scope.rsplit('.', 1)[1], set()).add(scope)
+
+    graph = {scope: set() for scope in functions}
+    for (scope, node) in calls(tree):
+        if isinstance(node.func, ast.Name):
+            if node.func.id in module_level:
+                graph[scope].add(node.func.id)
+        elif isinstance(node.func, ast.Attribute):
+            found = methods.get(node.func.attr, set())
+
+            # The method of an attribute (sys.stderr.write(),
+            # self.stream.write()) is one of an object of the library,
+            # not of the repository. Only a name or the result of a
+            # call (repo.write(), self.write()) is matched.
+            if isinstance(node.func.value, ast.Attribute):
+                found = set()
+
+            # self.write() is a method of the class of the caller
+            if (isinstance(node.func.value, ast.Name) and
+                    node.func.value.id == 'self' and '.' in scope):
+                own = {m for m in found
+                       if m.rsplit('.', 1)[0] == scope.rsplit('.', 1)[0]}
+                found = own or found
+
+            graph[scope].update(found)
+
+    writers = {scope for (scope, _) in writes(tree)}
+
+    return graph, writers
+
+
+def reaches_a_writer(graph, writers, start):
+    seen = set()
+    todo = [start]
+
+    while todo:
+        scope = todo.pop()
+        if scope in seen:
+            continue
+        seen.add(scope)
+
+        if scope in writers:
+            return scope
+
+        todo.extend(graph.get(scope, ()))
+
+    return None
+
+
+def test_commands_which_only_read_do_not_write():
+    graph, writers = call_graph(parse())
+
+    for command in READ_ONLY_COMMANDS:
+        assert command in graph, command
+        assert reaches_a_writer(graph, writers, command) is None, command
+
+
+def test_the_graph_finds_a_write_through_a_method():
+    # a test which never finds a path would pass whatever vrfdir does
+    tree = ast.parse(
+        'def cmd_a(repo):\n'
+        '    repo.save()\n'
+        'def cmd_b():\n'
+        '    helper()\n'
+        'def helper():\n'
+        '    pass\n'
+        'class R:\n'
+        '    def save(self):\n'
+        '        self.flush()\n'
+        '    def flush(self):\n'
+        '        os.replace("a", "b")\n')
+
+    graph, writers = call_graph(tree)
+
+    assert reaches_a_writer(graph, writers, 'cmd_a') == 'R.flush'
+    assert reaches_a_writer(graph, writers, 'cmd_b') is None
