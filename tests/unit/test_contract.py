@@ -217,6 +217,15 @@ def test_main_failed_access(vrfdir, main):
     assert messages == ['cannot access x: Permission denied']
 
 
+# the name goes through name_for_message(), it stays on one line
+@pytest.mark.parametrize('filename', ['a\nb', b'a\nb'])
+def test_main_failed_access_name_for_message(vrfdir, main, filename):
+    code, messages = main(PermissionError(13, 'Permission denied',
+                                          filename))
+
+    assert messages == ['cannot access a\\nb: Permission denied']
+
+
 def test_main_a_bug_is_not_exit_code_1(vrfdir, main):
     code, messages = main(ZeroDivisionError('bug'))
 

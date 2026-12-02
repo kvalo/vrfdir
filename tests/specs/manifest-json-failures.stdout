@@ -21,6 +21,7 @@ version is not a number
 deep nesting
 no permission
 manifest.json missing
+hashes.json without permission
 no command
 unknown command
 unknown option

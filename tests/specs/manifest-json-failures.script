@@ -136,6 +136,15 @@ echo manifest.json missing
 rm -f .vrfdir/manifest.json
 check_status
 
+# the old file is read when there is no manifest.json, the message
+# names the file which cannot be read
+echo hashes.json without permission
+echo '[{"version": 0, "files": {}}]' > .vrfdir/hashes.json
+"$SRCDIR/tests/unreadable" .vrfdir/hashes.json
+check_status
+"$SRCDIR/tests/unreadable" --undo .vrfdir/hashes.json
+rm .vrfdir/hashes.json
+
 # a wrong command line must not look like corruption, which is 2
 check_usage() {
     "$SRCDIR/vrfdir" "$@" 2> /dev/null

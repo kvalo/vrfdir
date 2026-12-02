@@ -1778,8 +1778,15 @@ def open_repo(locked=False):
                          'change to the directory which has %s' %
                          VRFDIR_DIRECTORY)
         else:
+            # The old hashes.json is read only when manifest.json does
+            # not exist, and when it does not exist either, the
+            # missing file is manifest.json. A read has no file name.
+            path = e.filename
+            if isinstance(e, FileNotFoundError) or not path:
+                path = VRFDIR_MANIFEST_PATH
+
             logger.error('cannot read the repository %s: %s' %
-                         (VRFDIR_MANIFEST_PATH, error_reason(e)))
+                         (path, error_reason(e)))
 
     sys.exit(EXIT_ERROR)
 
@@ -2987,8 +2994,9 @@ def main():
         if e.filename is None:
             logger.error('cannot write the output: %s' % error_reason(e))
         else:
-            logger.error('cannot access %s: %s' % (e.filename,
-                                                   error_reason(e)))
+            logger.error('cannot access %s: %s' %
+                         (name_for_message(os.fsdecode(e.filename)),
+                          error_reason(e)))
 
         discard_stdout()
         sys.exit(EXIT_ERROR)
