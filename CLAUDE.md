@@ -43,19 +43,24 @@ checksums), the tests use them to check that.
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
   workflow and `reuse lint` (REUSE compliance, see License)
-- CI: `.github/workflows/ci.yml` runs `./check`, `./unit` and `./lint`
-  on Ubuntu, and `./check` and `./unit` on Python 3.11 to 3.15, on
-  Ubuntu 26.04 (its uutils `sha256sum` cannot read escaped names, so
-  the tests which need that skip themselves), on Debian bookworm and
-  trixie (containers with the Python and pytest of Debian, run as a
-  normal user as `./check` refuses root), on
-  macOS (`macos-latest`, with GNU coreutils and sed from brew), on
-  FreeBSD, OpenBSD and NetBSD (VMs of `cross-platform-actions/action`,
-  with GNU coreutils and sed from the packages) and on Windows
-  (`windows-latest` and `windows-11-arm`, in the Git Bash of Git for
-  Windows). The Windows jobs run `./check -t long-paths` again with
-  the long paths of Windows disabled.
-  It installs `cmdspecs` from a pinned tag, bump the tag when needed
+- CI: `.github/workflows/ci.yml`. A push to any branch runs only
+  the Linux jobs (`test` with `./check` and `./unit`, `lint` with
+  `./lint`, `readonly-mount`), about 2 minutes, and cancels the run
+  of the push before it. A push to `main` and a tag also run macOS,
+  FreeBSD, OpenBSD, NetBSD and Windows (`windows-latest` and
+  `windows-11-arm`, in the Git Bash of Git for Windows, which run
+  `./check -t long-paths` again with the long paths disabled), with
+  GNU coreutils and sed from brew or the packages. A run started by
+  hand (`gh workflow run ci.yml --ref staging`) and the monthly run
+  have every job: also `./check` and `./unit` on Python 3.11 to
+  3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read escaped
+  names, so the tests which need that skip themselves), on Linux
+  ARM and on Debian bookworm and trixie (containers with the Python
+  and pytest of Debian, run as a normal user as `./check` refuses
+  root). Start a run by hand when a change touches code or tests
+  which are only for one system (`tests/specs-windows/` and the
+  like), and before a release. It installs `cmdspecs` from a pinned
+  tag, bump the tag when needed
 - Coverage on every system: the monthly run of `ci.yml`, and a run
   started by hand with
   `gh workflow run ci.yml --ref staging -f coverage=true`, run
@@ -402,7 +407,8 @@ like `v0.1.0`.
    so it has to pass on all of them. If the commit changes afterwards,
    e.g. by amending, CI has to pass again and the tag must point at
    the new hash.
-   Also start the coverage run of the commit with
+   A push to `staging` runs only the Linux jobs, so start the run
+   of the commit with every system with
    `gh workflow run ci.yml --ref staging -f coverage=true`, check
    with `gh run list --workflow ci.yml --event workflow_dispatch
    --json headSha,databaseId` that its `headSha` is the release
