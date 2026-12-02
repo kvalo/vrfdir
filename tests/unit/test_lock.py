@@ -112,6 +112,18 @@ def test_lock_without_locking_warns(vrfdir, workdir, monkeypatch, caplog):
         'cannot lock the repository .vrfdir/lock: ')
 
 
+def test_lock_on_a_read_only_filesystem(vrfdir, workdir, monkeypatch):
+    def read_only(path, flags, mode=0o777):
+        raise OSError(errno.EROFS, os.strerror(errno.EROFS))
+
+    monkeypatch.setattr(os, 'open', read_only)
+
+    with pytest.raises(vrfdir.VrfdirError, match='^cannot change the '
+                       'repository: the filesystem of .vrfdir is '
+                       'read-only$'):
+        vrfdir.RepoLock().acquire()
+
+
 @pytest.mark.parametrize('kind', ['missing', 'file'])
 def test_lock_without_repository_directory(vrfdir, tmp_path, monkeypatch,
                                            kind):

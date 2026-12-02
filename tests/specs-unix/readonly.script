@@ -1,0 +1,62 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that the commands which only read work when nothing can be
+# written, and that the commands which change the repository fail
+# with an error, not a stacktrace. A directory which cannot be written
+# gives EACCES, a read-only filesystem EROFS, which is tested in CI
+# only (see tests/readonly-mount).
+#
+# Note: this does not work as root, which can write anyway.
+
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+run() {
+    expected=$1
+    shift
+    echo "vrfdir $*"
+    "$SRCDIR/vrfdir" "$@"
+    retval=$?
+
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+"$SRCDIR/vrfdir" init
+mkdir dir
+echo aaaa > a
+echo bbbb > dir/b
+TZ=UTC0 touch -t 202601010000 a dir/b
+"$SRCDIR/vrfdir" add --quiet a dir
+
+# a stale file of an interrupted save is only a warning
+echo stale > .vrfdir/manifest.json.tmp
+
+chmod -R a-w .
+
+run 0 status
+run 0 check --quiet
+run 0 list
+run 0 export
+run 0 scan
+run 0 info
+
+echo
+echo the repository is not changed
+ls -A .vrfdir
+cat .vrfdir/manifest.json.tmp
+
+echo
+echo the commands which change it fail
+run 3 add --quiet dir
+run 3 refresh a
+run 3 upgrade
+run 3 init
+
+# cleanup
+chmod -R u+w .
+rm -fr .vrfdir a dir

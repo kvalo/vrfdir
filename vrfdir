@@ -2007,6 +2007,13 @@ class RepoLock:
                 self.acquired = True
                 return
 
+            # the lock is the first write of every command which
+            # changes the repository
+            if e.errno == errno.EROFS:
+                raise VrfdirError('cannot change the repository: the '
+                                  'filesystem of %s is read-only' %
+                                  VRFDIR_DIRECTORY)
+
             # O_NOFOLLOW fails with another errno on each system
             reason = ('it is a symbolic link'
                       if os.path.islink(VRFDIR_LOCK_PATH) else error_reason(e))
@@ -2915,6 +2922,9 @@ repository, a parent directory has .vrfdir. A .vrfdir in a
 subdirectory is ignored by the repository above it, see 'vrfdir add
 --help'.
 
+The repository has to be on a filesystem which can be written, a
+read-only one is an error.
+
 exit codes:
   0    the repository was created
   3    error: the repository already exists, the directory is inside
@@ -2961,6 +2971,9 @@ of the files are still added. A file which another program changes
 while it is read is not added and is an error too, add it again when
 it does not change anymore. If adding is interrupted, the checksums
 calculated so far are still saved.
+
+The repository has to be on a filesystem which can be written, a
+read-only one is an error.
 
 exit codes:
   0    all the files were added
@@ -3035,6 +3048,9 @@ file which another program changes while it is read keeps its entry
 too and is an error. If refresh is interrupted, the changes made so
 far are saved.
 
+The repository has to be on a filesystem which can be written, a
+read-only one is an error.
+
 exit codes:
   0    the repository was refreshed, or there was nothing to change
   1    differences: with --dry-run, something would be changed, also
@@ -3078,6 +3094,9 @@ cannot exist here.
 A directory which cannot be read is an error. The differences found
 elsewhere are still printed, but nothing is printed of the added
 files below that directory as it is not known if they exist.
+
+It works on a read-only filesystem (a disk mounted read-only, a
+snapshot, an optical disc) and changes nothing.
 
 exit codes:
   0    no differences
@@ -3132,6 +3151,9 @@ is an error too. If a directory cannot be read, the checksums are not
 checked at all. The changed files found elsewhere are still printed,
 as 'vrfdir status' does.
 
+It works on a read-only filesystem (a disk mounted read-only, a
+snapshot, an optical disc) and changes nothing.
+
 exit codes:
   0    the checksums of all the files match
   1    differences: a file is deleted, its size has changed or it is
@@ -3153,6 +3175,9 @@ older vrfdir). The files are not read, the output is what was stored
 when they were added. A name with a newline is escaped, see 'vrfdir
 --help'.
 
+It works on a read-only filesystem (a disk mounted read-only, a
+snapshot, an optical disc) and changes nothing.
+
 exit codes:
   0    the files were printed
   3    error, for example the repository is missing or cannot be
@@ -3172,6 +3197,9 @@ be verified without vrfdir:
 
 Nothing is printed if some of the files still have an MD5 checksum,
 which an older vrfdir stored. Run 'vrfdir upgrade' first.
+
+It works on a read-only filesystem (a disk mounted read-only, a
+snapshot, an optical disc) and changes nothing.
 
 exit codes:
   0    the files were printed
@@ -3205,6 +3233,9 @@ another program changes while it is read is an error.
 When more than one of the exit codes below applies, a file whose
 content has changed (2) comes before an error (3), and an error
 before a deleted file or a new size (1).
+
+The repository has to be on a filesystem which can be written, a
+read-only one is an error.
 
 exit codes:
   0    the repository is up to date
@@ -3263,6 +3294,9 @@ With --machine-readable these are the last lines, as env.vrfdir,
 env.python, env.system, env.fs_encoding, env.locale_encoding and
 env.case_insensitive.
 
+It works on a read-only filesystem (a disk mounted read-only, a
+snapshot, an optical disc) and changes nothing.
+
 exit codes:
   0    the information was printed
   3    error, for example the repository is missing or cannot be
@@ -3285,6 +3319,9 @@ does not need a repository and does not change anything.
 
 A directory which cannot be read is an error, the rest is still
 scanned.
+
+It works on a read-only filesystem (a disk mounted read-only, a
+snapshot, an optical disc) and changes nothing.
 
 exit codes:
   0    the scan was done, also when such names were found

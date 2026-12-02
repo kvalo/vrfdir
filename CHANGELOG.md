@@ -21,6 +21,10 @@ project adheres to [Semantic Versioning][semver].
   only read the repository do not wait for the lock. A filesystem
   which cannot lock gives a warning and the command works without
   the lock.
+- `status`, `check`, `list`, `export`, `scan` and `info` work on a
+  read-only filesystem. `add`, `refresh` and `upgrade` fail there
+  with the error `cannot change the repository: the filesystem of
+  .vrfdir is read-only`.
 - `vrfdir refresh FILE...` updates the repository for the added files
   which were deleted or changed on purpose: a deleted file, or a name
   which is not a regular file anymore, is removed, and a file whose

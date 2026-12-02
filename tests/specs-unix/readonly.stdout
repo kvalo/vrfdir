@@ -1,0 +1,35 @@
+vrfdir status
+vrfdir check --quiet
+vrfdir list
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            dir/b
+vrfdir export
+11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  a
+4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  dir/b
+vrfdir scan
+2 files
+vrfdir info
+Format:       version 4
+Manifest:     sha256:fda12ea4ae180db9f1ce94cafae759345b9f2b5e1e2bbfcb85593636a2e2b588
+Created:      2026-01-01 00:00:00 UTC by vrfdir test (format version 4)
+Modified:     2026-01-01 00:00:00 UTC by vrfdir test
+Files:        2
+Total size:   10 B
+Checksums:    2 sha256, 0 md5
+
+Largest files:
+        5 B  a
+        5 B  dir/b
+
+the repository is not changed
+lock
+manifest.json
+manifest.json.bak
+manifest.json.tmp
+stale
+
+the commands which change it fail
+vrfdir add --quiet dir
+vrfdir refresh a
+vrfdir upgrade
+vrfdir init

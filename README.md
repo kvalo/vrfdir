@@ -176,6 +176,14 @@ refuses to print anything while a file still has an MD5 checksum.
   stored next to the files, so they do not protect against somebody
   modifying both on purpose.
 
+### Read-only filesystems
+
+`status`, `check`, `list`, `export`, `scan` and `info` work on a
+read-only filesystem, for example a backup disk mounted read-only, a
+snapshot or an image of an archive: they write nothing. `init`, `add`,
+`refresh` and `upgrade` need a filesystem which can be written, and
+fail with an error on a read-only one.
+
 ### Reporting a bug
 
 Please report bugs on the [Issues page][issues] of the project in
