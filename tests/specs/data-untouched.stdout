@@ -67,6 +67,12 @@ vrfdir refresh: modification times are the same
 vrfdir refresh: exit value 0
 vrfdir refresh: names and content are the same
 vrfdir refresh: modification times are the same
+vrfdir refresh: exit value 1
+vrfdir refresh: names and content are the same
+vrfdir refresh: modification times are the same
+vrfdir refresh: exit value 0
+vrfdir refresh: names and content are the same
+vrfdir refresh: modification times are the same
 
 a deleted and a new file
 vrfdir status: exit value 1

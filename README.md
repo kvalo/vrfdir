@@ -134,9 +134,15 @@ seconds.
 
 The time is only a hint: a copy without the times (`cp`, or `rsync`
 without `-t`) gives every file a new one, and `refresh` would then
-also accept a file which the copy damaged. After such a copy run
-`vrfdir check` first, it reports a damaged file as modified (`M`)
-also when its time is new.
+also accept a file which the copy damaged. After such a copy use
+`--times-only` (`-t`). It stores only the new times, without reading
+the files, and never accepts new content, so `check` still reports
+a file which the copy damaged as modified (`M`):
+
+    $ vrfdir refresh --times-only .
+    T photos/a.jpg
+    T photos/b.jpg
+    2 file(s) got a new modification time
 
 ### Repositories of an older vrfdir
 

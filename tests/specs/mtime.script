@@ -80,6 +80,35 @@ run status
 settime 202601010000 d
 
 echo
+echo a copy without the times, which damaged c, and b has a new size
+settime 202601060000 a b c d
+printf 'zzzz\n' | "$SRCDIR/tests/corrupt" c
+echo bigger > b
+# in .vrfdir, which the commands ignore
+saved=.vrfdir/manifest.before
+cp .vrfdir/manifest.json $saved
+run status
+echo refresh --times-only --dry-run reads and changes nothing
+run refresh --quiet --times-only --dry-run .
+cmp $saved .vrfdir/manifest.json && echo "manifest.json is the same"
+echo refresh --times-only only stores the times, never reads the files
+run refresh --quiet -t .
+run status
+grep -o '"c": {[^}]*}' $saved | sed 's/"mtime": [0-9]*, //'
+grep -o '"c": {[^}]*}' .vrfdir/manifest.json | sed 's/"mtime": [0-9]*, //'
+grep -o '"c": {[^}]*}' .vrfdir/manifest.json | grep -o '"mtime": [0-9]*'
+echo nothing has a new time anymore, nothing is saved
+cp .vrfdir/manifest.json $saved
+run refresh --quiet --times-only a d
+cmp $saved .vrfdir/manifest.json && echo "manifest.json is the same"
+rm $saved
+echo the normal refresh for b, it does not read c
+run refresh --quiet .
+echo the damaged file is still modified, it does not look like an edit
+run check --quiet
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
+
+echo
 echo a file without the time, from an older version, is never T
 rm -fr .vrfdir a b c
 mkdir .vrfdir

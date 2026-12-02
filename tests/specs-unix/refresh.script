@@ -34,6 +34,7 @@ rm a locked/d
 chmod 000 locked
 run refresh --quiet --dry-run .
 run refresh --quiet .
+run refresh --quiet --times-only .
 chmod 755 locked
 "$SRCDIR/vrfdir" list
 

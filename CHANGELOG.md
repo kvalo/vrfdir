@@ -46,8 +46,11 @@ project adheres to [Semantic Versioning][semver].
   file again and accepts its new content, so an edit which keeps the
   size can be accepted now. A file with the same time is still never
   read, and corruption, which does not change the time, is never
-  accepted. After a copy without the times, run `check` before
-  `refresh`.
+  accepted.
+- `vrfdir refresh --times-only` (`-t`) stores only the new
+  modification time of the files with `T`, without reading them, for
+  example after a copy without the times. The checksums stay, so a
+  file which the copy damaged is still reported by `check`.
 
 ### Changed
 

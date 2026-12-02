@@ -1437,6 +1437,12 @@ class VrfdirRepo:
     def verify_list(self):
         return self.walk_repository('.')
 
+    # Store the modification time of the file of name, the rest of the
+    # entry stays. The keys stay in the order they are written.
+    def set_mtime(self, name, mtime):
+        entry = dict(self.files[name], mtime=mtime)
+        self.files[name] = {k: entry[k] for k in ENTRY_KEYS if k in entry}
+
     # The names in ok of walk_repository() whose modification time has
     # changed, the size is the same
     def touched(self, ok):
@@ -2363,6 +2369,10 @@ def refresh_repo(args):
                              repo.touched(ok)).items()
                if name in selected}
 
+    if args.times_only:
+        refresh_times(args, repo, ok, changes, unreadable)
+        return
+
     # A new size or a new modification time, these are read again
     def is_update(name):
         return changes[name] in ('S', 'T')
@@ -2424,6 +2434,41 @@ def refresh_repo(args):
 
     if failed > 0 or unreadable:
         sys.exit(EXIT_ERROR)
+
+
+# refresh --times-only: store the new modification time of the files
+# with T of changes, the selected ones of refresh_repo(), from the stat
+# of the walk in ok. Nothing is read, the checksum, the size and the
+# time of the add stay: a file which was damaged with a new time still
+# has the wrong checksum at the next check. The other changes stay as
+# they are.
+def refresh_times(args, repo, ok, changes, unreadable):
+    touched = [name for name in changes if changes[name] == 'T']
+    others = len(changes) - len(touched)
+
+    if args.dry_run:
+        print_changes({name: 'T' for name in touched})
+        print('%d file(s) would get a new modification time' % len(touched))
+    else:
+        for name in touched:
+            repo.set_mtime(name, ok[name])
+
+        if touched:
+            write_repo(repo, 'the new modification times were not saved')
+
+        # only now, nothing was changed if the save failed
+        print_changes({name: 'T' for name in touched})
+        print('%d file(s) got a new modification time' % len(touched))
+
+    if others > 0:
+        print('%d other file(s) are deleted or changed, refresh them '
+              'without --times-only' % others)
+
+    if unreadable:
+        sys.exit(EXIT_ERROR)
+
+    if args.dry_run and touched:
+        sys.exit(EXIT_DIFFERENCES)
 
 
 def cmd_list(args):
@@ -2589,9 +2634,7 @@ def upgrade_repo(args):
     stamped = 0
     for (name, mtime) in ok.items():
         if 'mtime' not in repo.files[name]:
-            entry = dict(repo.files[name], mtime=mtime)
-            repo.files[name] = {k: entry[k] for k in ENTRY_KEYS
-                                if k in entry}
+            repo.set_mtime(name, mtime)
             stamped = stamped + 1
 
     # The files below a directory which cannot be read are in none of
@@ -2964,9 +3007,19 @@ the new content then.
 
 The time is only a hint. A copy of the data without the times (cp, or
 rsync without -t) gives every file a new time, and refresh would then
-also accept a file which the copy damaged. After such a copy, run
-'vrfdir check' first: a file which it reports as modified is damaged
-if it was not edited.
+also accept a file which the copy damaged. After such a copy use
+--times-only instead.
+
+With --times-only only the files with T are refreshed, and only their
+modification time: refresh stores the time each file has now, without
+reading it, as fast as 'vrfdir status'. The checksum, the size and
+the time of the add stay, so new content is never accepted, and a
+file which the copy damaged is still reported as modified (M) by the
+next 'vrfdir check'. A file which was edited before then looks like
+corruption too. The files with S, C or D are not changed, the last
+line tells how many of them there are. The lines are the same as
+without the option, and the summary tells how many files got a new
+modification time.
 
 Every change is printed on its own line with the letter above, after
 the changes are saved (a name with a newline is escaped, see 'vrfdir
@@ -2984,7 +3037,8 @@ far are saved.
 
 exit codes:
   0    the repository was refreshed, or there was nothing to change
-  1    differences: with --dry-run, something would be changed
+  1    differences: with --dry-run, something would be changed, also
+       with --times-only
   3    error: a file or a directory could not be read, a file changed
        while it was read, a path has no added files, the repository
        is missing, cannot be read or cannot be written, or another
@@ -3004,7 +3058,8 @@ Every file which differs is printed on its own line after a letter
 
   S  the size of the file has changed
   T  the modification time of the file has changed, the size is the
-     same: the file was most likely edited or touched
+     same: the file was most likely edited or touched, or copied
+     without the times (see 'vrfdir refresh --help', --times-only)
   D  the file is deleted
   C  conflict, the name is not a regular file anymore
   ?  the file is not added
@@ -3327,6 +3382,10 @@ def build_parser():
     parser_refresh.add_argument('-n', '--dry-run', action='store_true',
                                 help='only print what would be changed, '
                                 'change nothing')
+    parser_refresh.add_argument('-t', '--times-only', action='store_true',
+                                help='only store the new modification time '
+                                'of the files with T, never read them or '
+                                'accept new content')
     parser_refresh.add_argument('files', metavar='FILE', nargs='+',
                                 help='added file to refresh, or a directory '
                                 'to refresh all added files below it')

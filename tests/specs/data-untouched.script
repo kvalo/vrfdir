@@ -106,11 +106,14 @@ run status
 run check --quiet
 # refused, a has a new time
 run add --quiet dir
+run refresh --quiet --times-only --dry-run .
+run refresh --quiet --times-only .
+touch -t 199901020000 a
 run refresh --quiet --dry-run .
 run refresh --quiet .
 # back to the time of the other files for the rest
 touch -t 200001010000 a
-"$SRCDIR/vrfdir" refresh --quiet . > ../out 2>&1
+"$SRCDIR/vrfdir" refresh --quiet --times-only . > ../out 2>&1
 
 echo
 echo a deleted and a new file

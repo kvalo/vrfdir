@@ -746,6 +746,23 @@ def test_rehash_of_a_file_with_a_new_time(vrfdir, workdir):
     assert repo.touched(repo.walk_repository('.')[0]) == []
 
 
+# refresh --times-only and upgrade store only the time, the rest of the
+# entry stays and the keys keep the order in which they are written
+def test_set_mtime_keeps_the_rest_of_the_entry(vrfdir):
+    repo = vrfdir.VrfdirRepo()
+    repo.files['a'] = {'checksum': SHA256_A, 'size': 1,
+                       'added': '2026-01-01T00:00:00Z'}
+    repo.files['b'] = added(MD5_A, 1)
+
+    repo.set_mtime('a', 5)
+    repo.set_mtime('b', -5)
+
+    assert list(repo.files['a'].items()) == [
+        ('checksum', SHA256_A), ('size', 1), ('mtime', 5),
+        ('added', '2026-01-01T00:00:00Z')]
+    assert repo.files['b'] == dict(added(MD5_A, 1), mtime=-5)
+
+
 def test_add_ignores_the_foreign_entries(vrfdir, workdir, monkeypatch):
     # Only Windows has foreign names, here the entry is put in by hand.
     # walk_repository() gives it in the deleted list, but it is not a
@@ -771,7 +788,7 @@ def test_refresh_keeps_the_foreign_entries(vrfdir, workdir, monkeypatch):
 
     monkeypatch.setattr(vrfdir, 'open_repo', lambda locked=False: repo)
     vrfdir.refresh_repo(argparse.Namespace(files=['.'], quiet=True,
-                                           dry_run=False))
+                                           dry_run=False, times_only=False))
 
     assert sorted(repo.files) == ['a']
     assert repo.foreign == {'x:y': {'checksum': MD5_A, 'size': 1}}
