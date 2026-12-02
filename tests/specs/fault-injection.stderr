@@ -12,8 +12,8 @@ Error: cannot save the repository .vrfdir/manifest.json: the data read back from
 Error: cannot save the repository .vrfdir/manifest.json: the data read back from the new .vrfdir/manifest.json differs from what was written
 Error: interrupted
 Error: interrupted, the files added so far were saved
-Error: interrupted
-Error: interrupted
+Error: interrupted, the repository was saved
+Error: interrupted, the repository was saved
 Error: interrupted
 Error: internal error, this is a bug in vrfdir
 Error: internal error, this is a bug in vrfdir

@@ -700,7 +700,9 @@ class ProgressMeter:
 
 # The message of this is printed to the user as it is.
 class VrfdirError(Exception):
-    pass
+
+    # Ctrl-C was pressed while the error happened, see DeferredSigint
+    interrupted = False
 
 
 # the repository could not be saved and nothing was changed, see
@@ -713,6 +715,41 @@ class SaveError(VrfdirError):
 # told the user. main() ends the process with exit_interrupted().
 class Interrupted(Exception):
     pass
+
+
+# Ctrl-C while the repository is saved would stop the save between its
+# steps, for example after the new manifest.json and before its backup.
+# The signal is held until the save is done, then the command ends as
+# interrupted. When the save fails, its error is marked as interrupted:
+# the error is told and the command still ends as interrupted. A
+# SIGINT which was ignored when vrfdir was started stays ignored.
+class DeferredSigint:
+
+    def __enter__(self):
+        self.received = False
+        self.previous = signal.getsignal(signal.SIGINT)
+
+        if self.previous is not signal.SIG_IGN:
+            signal.signal(signal.SIGINT, self.handler)
+
+        return self
+
+    def handler(self, signum, frame):
+        self.received = True
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if self.previous is not signal.SIG_IGN:
+            signal.signal(signal.SIGINT, self.previous)
+
+        if not self.received:
+            return
+
+        if exc_type is None:
+            logger.error('interrupted, the repository was saved')
+            raise Interrupted()
+
+        if issubclass(exc_type, VrfdirError):
+            exc_value.interrupted = True
 
 
 # the repository file exists but its content cannot be used
@@ -1438,6 +1475,11 @@ class VrfdirRepo:
         return old.dump_json()
 
     def write(self):
+        with DeferredSigint():
+            self.write_files()
+
+    # write() without the hold of Ctrl-C
+    def write_files(self):
         # an old repository is converted here
         self.version = MANIFEST_VERSION
 
@@ -1491,12 +1533,8 @@ class VrfdirRepo:
         if backup:
             try:
                 replace_file(VRFDIR_BACKUP_TMP_PATH, VRFDIR_BACKUP_PATH)
-            except BaseException as e:
+            except OSError as e:
                 remove_temp(VRFDIR_BACKUP_TMP_PATH)
-
-                if not isinstance(e, OSError):
-                    raise
-
                 backup_error = error_reason(e)
 
         # the renames of manifest.json and of the backup
@@ -1795,17 +1833,20 @@ def open_repo(locked=False):
 def write_repo(repo, note=None):
     try:
         repo.write()
-    except SaveError as e:
-        # nothing was saved, the old file is still there
+    except VrfdirError as e:
         message = '%s' % e
 
-        if note is not None:
+        # nothing was saved, the old file is still there
+        if isinstance(e, SaveError) and note is not None:
             message = '%s, %s' % (message, note)
 
         logger.error(message)
-        sys.exit(EXIT_ERROR)
-    except VrfdirError as e:
-        logger.error('%s' % e)
+
+        # Ctrl-C during the save, a shell has to stop its script too
+        if e.interrupted:
+            logger.error('interrupted')
+            raise Interrupted()
+
         sys.exit(EXIT_ERROR)
 
 
@@ -2379,6 +2420,9 @@ saved. The backup is replaced only after manifest.json, so when
 manifest.json cannot be saved the backup is not changed either. When
 only the backup cannot be replaced, the repository is saved, the
 error tells it (exit code 3) and the backup keeps an older version.
+Ctrl-C does not stop a save: it is finished first, both files are
+replaced, and then the command ends as interrupted (exit code 130),
+also when the save failed and its error was told.
 
 Only one command at a time can change the repository: init, add,
 refresh and upgrade lock .vrfdir/lock, and while one of them runs

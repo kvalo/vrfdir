@@ -4,6 +4,7 @@
 import errno
 import json
 import os
+import signal
 import stat
 import sys
 
@@ -263,3 +264,111 @@ def test_backup_which_cannot_be_replaced_is_told(vrfdir, workdir,
     assert read(vrfdir.VRFDIR_BACKUP_PATH) == first
     assert sorted(p.name for p in (workdir / '.vrfdir').iterdir()) == \
         ['manifest.json', 'manifest.json.bak']
+
+
+# Ctrl-C while saving: the save is finished and then the command ends
+# as interrupted. The handler of SIGINT is the same afterwards.
+def test_sigint_while_saving_finishes_the_save(vrfdir, workdir,
+                                               monkeypatch):
+    replace = os.replace
+    before = signal.getsignal(signal.SIGINT)
+
+    def interrupted_replace(*args):
+        signal.raise_signal(signal.SIGINT)
+        return replace(*args)
+
+    monkeypatch.setattr(vrfdir.os, 'replace', interrupted_replace)
+
+    with pytest.raises(vrfdir.Interrupted):
+        vrfdir.VrfdirRepo().write()
+
+    assert (workdir / vrfdir.VRFDIR_MANIFEST_PATH).exists()
+    assert not (workdir / vrfdir.VRFDIR_MANIFEST_TMP_PATH).exists()
+    assert signal.getsignal(signal.SIGINT) is before
+
+
+# A save which fails is told, not the interrupt.
+def test_sigint_while_a_failed_save_tells_the_failure(
+        vrfdir, workdir, monkeypatch):
+    def failed_replace(*args):
+        signal.raise_signal(signal.SIGINT)
+        raise OSError(errno.EIO, os.strerror(errno.EIO))
+
+    monkeypatch.setattr(vrfdir.os, 'replace', failed_replace)
+
+    with pytest.raises(vrfdir.SaveError):
+        vrfdir.VrfdirRepo().write()
+
+
+# A SIGINT which was ignored when vrfdir was started stays ignored.
+def test_ignored_sigint_stays_ignored(vrfdir, workdir, monkeypatch):
+    previous = signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+    try:
+        with vrfdir.DeferredSigint():
+            assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+            signal.raise_signal(signal.SIGINT)
+
+        assert signal.getsignal(signal.SIGINT) is signal.SIG_IGN
+    finally:
+        signal.signal(signal.SIGINT, previous)
+
+
+# Ctrl-C and then the backup cannot be replaced: the repository is
+# saved, the error is told and the command still ends as interrupted,
+# so that a shell stops its script.
+def test_sigint_and_a_failed_backup_is_interrupted(vrfdir, workdir,
+                                                   monkeypatch, caplog):
+    (repo, first, second) = third_save(vrfdir, monkeypatch,
+                                       vrfdir.VRFDIR_BACKUP_PATH)
+    replace = vrfdir.os.replace
+
+    def interrupted_replace(src, dst):
+        signal.raise_signal(signal.SIGINT)
+        return replace(src, dst)
+
+    monkeypatch.setattr(vrfdir.os, 'replace', interrupted_replace)
+
+    with pytest.raises(vrfdir.Interrupted):
+        vrfdir.write_repo(repo, 'the added files were not saved')
+
+    assert vrfdir.VrfdirRepo.open().files == {'a': entry(), 'b': entry()}
+    messages = [r.getMessage() for r in caplog.records]
+    assert messages[0].startswith(
+        'the repository is saved in .vrfdir/manifest.json but cannot save '
+        'its backup .vrfdir/manifest.json.bak: ')
+    assert messages[1:] == ['interrupted']
+
+
+# The same when nothing could be saved, with the note of the command.
+def test_sigint_and_a_failed_save_is_interrupted(vrfdir, workdir,
+                                                 monkeypatch, caplog):
+    (repo, first, second) = third_save(vrfdir, monkeypatch,
+                                       vrfdir.VRFDIR_MANIFEST_PATH)
+    replace = vrfdir.os.replace
+
+    def interrupted_replace(src, dst):
+        signal.raise_signal(signal.SIGINT)
+        return replace(src, dst)
+
+    monkeypatch.setattr(vrfdir.os, 'replace', interrupted_replace)
+
+    with pytest.raises(vrfdir.Interrupted):
+        vrfdir.write_repo(repo, 'the added files were not saved')
+
+    assert read(vrfdir.VRFDIR_MANIFEST_PATH) == second
+    messages = [r.getMessage() for r in caplog.records]
+    assert messages[0].endswith(', the added files were not saved')
+    assert messages[1:] == ['interrupted']
+
+
+# Without Ctrl-C a failed save is an error, exit code 3.
+def test_failed_save_without_sigint_is_an_error(vrfdir, workdir,
+                                                monkeypatch):
+    (repo, first, second) = third_save(vrfdir, monkeypatch,
+                                       vrfdir.VRFDIR_MANIFEST_PATH)
+
+    with pytest.raises(SystemExit) as e:
+        vrfdir.write_repo(repo)
+
+    assert e.value.code == vrfdir.EXIT_ERROR

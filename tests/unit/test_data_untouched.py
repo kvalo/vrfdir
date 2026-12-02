@@ -43,7 +43,7 @@ ALLOWED_WRITES = {
     ('remove_temp', 'os.unlink(tmpname)'),
     ('replace_file', 'os.replace(src, dst)'),
     # the old name of manifest.json, removed after the conversion
-    ('VrfdirRepo.write', 'os.unlink(VRFDIR_LEGACY_PATH)'),
+    ('VrfdirRepo.write_files', 'os.unlink(VRFDIR_LEGACY_PATH)'),
     ('cmd_init', 'os.makedirs(VRFDIR_DIRECTORY, exist_ok=True)'),
     # the empty file of the lock, never written to
     ('RepoLock.acquire',
@@ -56,7 +56,7 @@ ALLOWED_WRITES = {
 # the arguments of these are paths in .vrfdir, and only write() of
 # the repository calls them
 SAVE_FUNCTIONS = {'write_temp': 2, 'replace_file': 2, 'remove_temp': 1}
-SAVE_FILE_CALLERS = {'VrfdirRepo.write'}
+SAVE_FILE_CALLERS = {'VrfdirRepo.write_files'}
 
 
 def parse():

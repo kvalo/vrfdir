@@ -154,7 +154,10 @@ inject sigint-scandir 2 130 add --quiet .
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 
-echo add: Ctrl-C when saving, manifest.json is the old complete file
+# Ctrl-C is held while the repository is saved, so that it is never
+# half saved: manifest.json and its backup are both replaced, there
+# are no temporary files, and then vrfdir ends as interrupted
+echo add: Ctrl-C when saving manifest.json, the save is finished first
 inject sigint-replace 1 130 add --quiet b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list
@@ -162,7 +165,12 @@ echo ls .vrfdir
 ls .vrfdir
 list_backup
 
-echo add: Ctrl-C when saving the backup, manifest.json is saved
+# only a is added again, b and c are added below
+rm -fr .vrfdir
+"$SRCDIR/vrfdir" init
+"$SRCDIR/vrfdir" add --quiet a
+
+echo add: Ctrl-C when saving the backup, the save is finished first
 inject sigint-replace 2 130 add --quiet b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list

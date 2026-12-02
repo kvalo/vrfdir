@@ -66,15 +66,7 @@ sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5      
 add: Ctrl-C when the directory is read, the repository is intact
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
-add: Ctrl-C when saving, manifest.json is the old complete file
-vrfdir list
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
-ls .vrfdir
-lock
-manifest.json
-manifest.json.bak
-vrfdir list of the backup
-add: Ctrl-C when saving the backup, manifest.json is saved
+add: Ctrl-C when saving manifest.json, the save is finished first
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            b
@@ -84,6 +76,18 @@ lock
 manifest.json
 manifest.json.bak
 vrfdir list of the backup
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
+add: Ctrl-C when saving the backup, the save is finished first
+vrfdir list
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            b
+sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            c
+ls .vrfdir
+lock
+manifest.json
+manifest.json.bak
+vrfdir list of the backup
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
 status: Ctrl-C when the directory is read
 a bug in check
 a bug in add
