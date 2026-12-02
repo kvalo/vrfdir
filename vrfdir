@@ -261,7 +261,9 @@ class LinkError(OSError):
 # the link, and a link which is put in .vrfdir is not written through.
 def open_nofollow(path, flags):
     try:
-        return os.open(path, flags | NOFOLLOW)
+        # os.open() defaults to 0o777, open() itself uses 0o666 (the
+        # umask is applied), so a new file is not executable
+        return os.open(path, flags | NOFOLLOW, 0o666)
     except OSError as e:
         if os.path.islink(path):
             raise LinkError(e.errno, 'it is a symbolic link', path)

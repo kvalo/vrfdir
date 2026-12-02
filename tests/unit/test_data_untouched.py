@@ -42,7 +42,7 @@ ALLOWED_WRITES = {
      "open(tmpname, 'w', encoding='utf-8', newline='\\n', "
      "opener=open_nofollow)"),
     # the opener of open(), it writes only for the open() of write_temp()
-    ('open_nofollow', 'os.open(path, flags | NOFOLLOW)'),
+    ('open_nofollow', 'os.open(path, flags | NOFOLLOW, 438)'),
     ('remove_temp', 'os.unlink(tmpname)'),
     ('replace_file', 'os.replace(src, dst)'),
     # the old name of manifest.json, removed after the conversion

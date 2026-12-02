@@ -268,3 +268,17 @@ def test_environment_info(vrfdir):
     # nothing personal
     for value in values.values():
         assert os.path.expanduser('~') not in value
+
+
+@pytest.mark.skipif(sys.platform == 'win32', reason='no execute bits')
+def test_write_temp_file_is_not_executable(vrfdir, tmp_path):
+    old = os.umask(0o002)
+    try:
+        path = str(tmp_path / 'file.tmp')
+        vrfdir.write_temp(str(tmp_path / 'file'), path, 'text\n',
+                          what='file')
+    finally:
+        os.umask(old)
+
+    mode = os.stat(path).st_mode
+    assert mode & 0o777 == 0o664
