@@ -590,7 +590,7 @@ def write_temp(filename, tmpname, buf, verify=None):
                   opener=open_nofollow) as f:
             f.write(buf)
             f.flush()
-            os.fsync(f.fileno())
+            flush_to_disk(f.fileno())
 
         with open(tmpname, 'rb') as f:
             data = f.read()
@@ -624,6 +624,23 @@ def remove_temp(tmpname):
         pass
 
 
+# fsync() of the open file fd. On macOS fsync() writes the data only
+# to the disk, which can still keep it in its cache and lose it in a
+# power cut, F_FULLFSYNC flushes that cache too. A filesystem which
+# cannot do it has had the fsync(), which is all there is then.
+def flush_to_disk(fd):
+    os.fsync(fd)
+
+    if sys.platform != 'darwin':
+        return
+
+    try:
+        fcntl.fcntl(fd, fcntl.F_FULLFSYNC)
+    except OSError as e:
+        if e.errno not in (errno.ENOTSUP, errno.EINVAL):
+            raise
+
+
 # A rename is a change of the directory, which has to be flushed too,
 # or after a power cut the directory can still have the old file.
 # Windows cannot open a directory for this, there it is skipped.
@@ -633,7 +650,7 @@ def fsync_directory(path):
 
     fd = os.open(path, os.O_RDONLY)
     try:
-        os.fsync(fd)
+        flush_to_disk(fd)
     except OSError as e:
         # the filesystem cannot flush a directory
         if e.errno != errno.EINVAL:

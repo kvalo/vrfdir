@@ -372,3 +372,64 @@ def test_failed_save_without_sigint_is_an_error(vrfdir, workdir,
         vrfdir.write_repo(repo)
 
     assert e.value.code == vrfdir.EXIT_ERROR
+
+
+@pytest.mark.skipif(sys.platform != 'darwin', reason='F_FULLFSYNC of macOS')
+def test_flush_to_disk_uses_full_fsync(vrfdir, tmp_path, monkeypatch):
+    import fcntl
+
+    real_fcntl = fcntl.fcntl
+    commands = []
+
+    def counted(fd, command, *args):
+        commands.append(command)
+        return real_fcntl(fd, command, *args)
+
+    monkeypatch.setattr(fcntl, 'fcntl', counted)
+
+    with open(tmp_path / 'file', 'w') as f:
+        vrfdir.flush_to_disk(f.fileno())
+
+    assert commands == [fcntl.F_FULLFSYNC]
+
+
+# a filesystem which cannot do it has had the fsync(), other errors are
+# errors of the disk
+@pytest.mark.skipif(sys.platform != 'darwin', reason='F_FULLFSYNC of macOS')
+@pytest.mark.parametrize('error, raised', [
+    (errno.ENOTSUP, False),
+    (errno.EINVAL, False),
+    (errno.EIO, True),
+])
+def test_flush_to_disk_full_fsync_errors(vrfdir, tmp_path, monkeypatch,
+                                         error, raised):
+    import fcntl
+
+    def failing(*args):
+        raise OSError(error, os.strerror(error))
+
+    monkeypatch.setattr(fcntl, 'fcntl', failing)
+
+    with open(tmp_path / 'file', 'w') as f:
+        if raised:
+            with pytest.raises(OSError):
+                vrfdir.flush_to_disk(f.fileno())
+        else:
+            vrfdir.flush_to_disk(f.fileno())
+
+
+def test_flush_to_disk_fsyncs(vrfdir, tmp_path, monkeypatch):
+    fsync = os.fsync
+    calls = []
+
+    def counted(fd):
+        calls.append(fd)
+        return fsync(fd)
+
+    monkeypatch.setattr(vrfdir.os, 'fsync', counted)
+
+    with open(tmp_path / 'file', 'w') as f:
+        vrfdir.flush_to_disk(f.fileno())
+        fd = f.fileno()
+
+    assert calls == [fd]
