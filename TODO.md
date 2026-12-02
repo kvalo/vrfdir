@@ -101,23 +101,6 @@ checked, and the time of the add (`added` in manifest.json) counts as
 a check. A failure to save it is a warning. See also the item of a
 read-only filesystem below.
 
-## add syslog support
-
-Make it possible to send logs to syslog, could be enabled like with
-'--syslog'. For example, this would be useful with cron. But on the
-other hand we would like to get errors also stderr/stdout, so that
-cron can send mails about those. So maybe levels above warning to
-stdout and debug etc to syslog?
-
-- <file:///usr/share/doc/python-doc/html/library/syslog.html>
-- <http://stackoverflow.com/questions/3968669/how-to-configure-logging-to-syslog-in-python>
-
-## add manpage
-
-The only documentation of the commands is README.md and the help
-texts. Add vrfdir(1) which describes the commands, the options and
-the exit codes.
-
 ## add standard python packaging
 
 vrfdir is a single script without an extension, so it cannot be
