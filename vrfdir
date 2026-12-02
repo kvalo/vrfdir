@@ -1238,7 +1238,10 @@ class VrfdirRepo:
         files_checked = 0
         bytes_checked = 0
         bytes_unread = 0
-        for name in self.files:
+
+        # in the order of the bytes of the names, as the other commands
+        # print them
+        for name in sorted(self.files, key=os.fsencode):
             progress.update(files_checked, files_total, bytes_checked,
                             size_total, unread=bytes_unread)
             (algorithm, expected) = split_checksum(
@@ -2288,7 +2291,9 @@ def upgrade_repo(args):
     for (name, message) in unreadable:
         logger.error(message)
 
-    names = [name for name in ok if is_md5_entry(repo.files[name])]
+    # in the order of the bytes of the names, as check reads them
+    names = sorted((name for name in ok if is_md5_entry(repo.files[name])),
+                   key=os.fsencode)
     md5_files = sum(1 for name in repo.files
                     if is_md5_entry(repo.files[name]))
 

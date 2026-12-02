@@ -295,6 +295,20 @@ def test_check_finds_the_modified_files(vrfdir, workdir, capsys):
     assert capsys.readouterr().out == 'M bad\n'
 
 
+# in the order of the bytes of the names, not in the order of the
+# entries
+def test_check_reads_the_files_in_the_order_of_the_names(vrfdir, workdir,
+                                                         capsys):
+    for name in ('c', 'a', 'b'):
+        make_file(name, 'b')
+
+    repo = repo_with(vrfdir, c=1, a=1, b=1)
+    progress = vrfdir.ProgressMeter('Checking', True)
+
+    assert repo.check(progress) == (3, 0, 0)
+    assert capsys.readouterr().out == 'M a\nM b\nM c\n'
+
+
 # The size was compared before check() and the file grew after that.
 # It is a difference, not corruption.
 def test_check_tells_a_changed_size(vrfdir, workdir, capsys):
