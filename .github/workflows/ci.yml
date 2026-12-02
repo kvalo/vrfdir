@@ -40,6 +40,13 @@ env:
   COVERAGE: ${{ github.event_name == 'schedule' || inputs.coverage == true }}
   COVERAGE_PIP: coverage==7.17.5
 
+# What runs when. A push to any branch runs only the Linux jobs
+# (test, lint, readonly-mount), which takes about 2 minutes. The
+# other systems (macOS, the BSDs, Windows) run on a push to main and
+# on a tag. The Python versions, Debian, Ubuntu 26.04 and ARM only
+# run in the monthly run. A run started by hand
+# (gh workflow run ci.yml --ref staging) and the monthly run
+# have every job, and -f coverage=true measures the coverage too.
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -106,6 +113,7 @@ jobs:
         run: ./tests/readonly-mount
 
   test-python:
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -124,6 +132,7 @@ jobs:
         run: ./unit
 
   test-ubuntu-26:
+    if: ${{ github.event_name != 'push' }}
     # The sha256sum of uutils on 26.04 cannot read the names which it
     # escapes, so the tests which need that skip themselves, see
     # TODO.md.
@@ -141,6 +150,7 @@ jobs:
         run: ./unit
 
   test-arm:
+    if: ${{ github.event_name != 'push' }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
@@ -155,6 +165,7 @@ jobs:
         run: ./unit
 
   test-debian:
+    if: ${{ github.event_name != 'push' }}
     # Debian's own Python and pytest, on the stable and oldstable
     # releases (bookworm has Python 3.11, the oldest which vrfdir
     # supports).
@@ -200,6 +211,8 @@ jobs:
         run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./unit
 
   test-macos:
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/') }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -236,6 +249,8 @@ jobs:
           if-no-files-found: error
 
   test-freebsd:
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/') }}
     # GitHub has no BSD runners, the tests run in a VM.
     runs-on: ubuntu-24.04
     steps:
@@ -294,6 +309,8 @@ jobs:
           if-no-files-found: error
 
   test-openbsd:
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/') }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
     steps:
@@ -345,6 +362,8 @@ jobs:
           if-no-files-found: error
 
   test-netbsd:
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/') }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
     steps:
@@ -395,6 +414,8 @@ jobs:
           if-no-files-found: error
 
   test-windows:
+    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/') }}
     strategy:
       fail-fast: false
       matrix:
