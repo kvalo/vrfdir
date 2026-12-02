@@ -1108,20 +1108,25 @@ class VrfdirRepo:
             progress.update(files_checked, self.stats['Files'],
                             bytes_checked, self.stats['Size'],
                             unread=bytes_unread)
+            (algorithm, expected) = split_checksum(
+                self.files[name]['checksum'])
+
+            # only the read, a failed write of the output is not a
+            # file which cannot be read
             try:
-                (algorithm, expected) = split_checksum(
-                    self.files[name]['checksum'])
-                if checksum_file(name, algorithm) != expected:
-                    # modified file
-                    progress.interrupt()
-                    print_named('M ', name)
-                    modified = modified + 1
+                digest = checksum_file(name, algorithm)
             except OSError as e:
                 progress.interrupt()
                 logger.error('cannot read %s: %s' %
                              (name_for_message(name), error_reason(e)))
                 failed = failed + 1
                 bytes_unread = bytes_unread + self.files[name]['size']
+            else:
+                if digest != expected:
+                    # modified file
+                    progress.interrupt()
+                    print_named('M ', name)
+                    modified = modified + 1
 
             files_checked = files_checked + 1
             bytes_checked = bytes_checked + self.files[name]['size']
@@ -1161,13 +1166,21 @@ class VrfdirRepo:
             progress.update(files_checked, len(names), bytes_checked,
                             size_total, unread=bytes_unread)
             entry = self.files[name]
+
+            # only the read, see check()
             try:
                 with open(name, 'rb', buffering=0) as f:
                     sha256 = hashlib.file_digest(f, 'sha256').hexdigest()
                     f.seek(0)
                     md5 = hashlib.file_digest(f, 'md5').hexdigest()
                     size = os.fstat(f.fileno()).st_size
-
+            except OSError as e:
+                progress.interrupt()
+                logger.error('cannot read %s: %s' %
+                             (name_for_message(name), error_reason(e)))
+                failed = failed + 1
+                bytes_unread = bytes_unread + entry['size']
+            else:
                 if size != entry['size'] or md5 != split_checksum(
                         entry['checksum'])[1]:
                     progress.interrupt()
@@ -1176,12 +1189,6 @@ class VrfdirRepo:
                 else:
                     entry['checksum'] = 'sha256:' + sha256
                     upgraded = upgraded + 1
-            except OSError as e:
-                progress.interrupt()
-                logger.error('cannot read %s: %s' %
-                             (name_for_message(name), error_reason(e)))
-                failed = failed + 1
-                bytes_unread = bytes_unread + entry['size']
 
             files_checked = files_checked + 1
             bytes_checked = bytes_checked + entry['size']

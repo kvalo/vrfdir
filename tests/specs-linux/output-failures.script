@@ -36,6 +36,37 @@ cat stderr.txt >&2
 check_exit 3 scan > /dev/full
 check_exit 3 --help > /dev/full
 
+# More M lines than the buffer of stdout holds, so that the write
+# fails in the middle of check and upgrade. It is a failed output,
+# not a file which cannot be read.
+mkdir many
+long=$(printf '%0100d' 0)
+for i in $(seq 1 200); do
+    echo aaaa > "many/$i-$long"
+done
+"$SRCDIR/vrfdir" add --quiet many
+for i in $(seq 1 200); do
+    echo bbbb > "many/$i-$long"
+done
+check_exit 3 check --quiet > /dev/full
+cat stderr.txt >&2
+
+# the same files with an MD5 checksum, which upgrade reads
+rm -r .vrfdir
+mkdir .vrfdir
+{
+    printf '[{"version": 2, "files": {'
+    for i in $(seq 1 200); do
+        [ "$i" = 1 ] || printf ', '
+        printf '"many/%s-%s": {"checksum": "md5:%s", "size": 5}' \
+            "$i" "$long" e5828c564f71fea3a12dde8bd5d27063
+    done
+    printf '}}]\n'
+} > .vrfdir/manifest.json
+check_exit 3 upgrade --quiet > /dev/full
+cat stderr.txt >&2
+rm -r many
+
 # The reader has exited, no message as with head. The sleep is to be
 # sure that it has exited before vrfdir writes.
 echo broken pipe >&2
