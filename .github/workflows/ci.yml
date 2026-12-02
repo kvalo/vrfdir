@@ -45,36 +45,30 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Install tools
+      - name: Install pytest
         run: |
           sudo apt-get update
-          sudo apt-get install -y flake8 python3-pytest \
-            shellcheck markdownlint yamllint
-      - name: Install cmdspecs, reuse and coverage
+          sudo apt-get install -y python3-pytest
+      - name: Install cmdspecs and coverage
         # The system Python is externally managed, so use a venv. It
-        # sees the apt packages (pytest for ./unit). reuse is from
-        # PyPI, the apt package of Ubuntu does not work.
+        # sees the apt package of pytest for ./unit.
         run: |
           python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install "$CMDSPECS" reuse==5.0.2 \
+          "$RUNNER_TEMP/venv/bin/pip" install "$CMDSPECS" \
             "$COVERAGE_PIP"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Run tests
         if: env.COVERAGE != 'true'
         run: ./check
       - name: Run unit tests
-        if: env.COVERAGE != 'true'
+        # also when ./check failed, so that both are seen
+        if: ${{ !cancelled() && env.COVERAGE != 'true' }}
         run: ./unit
       - name: Run tests with coverage
         if: env.COVERAGE == 'true'
         run: |
           mkdir -p coverage-data
           ./coverage --data-file coverage-data/linux
-      - name: Run tests on a read-only mount
-        # a real EROFS needs root to mount, ./check never uses it
-        run: ./tests/readonly-mount
-      - name: Run linters
-        run: ./lint
       - name: Upload coverage data
         if: ${{ !cancelled() && env.COVERAGE == 'true' }}
         uses: actions/upload-artifact@v7
@@ -82,6 +76,34 @@ jobs:
           name: coverage-linux
           path: coverage-data/
           if-no-files-found: error
+
+  lint:
+    # Its own job, so that it runs at the same time as the tests.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flake8 shellcheck markdownlint \
+            yamllint
+      - name: Install reuse
+        # From PyPI, the apt package of Ubuntu does not work. The
+        # system Python is externally managed, so use a venv.
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install reuse==5.0.2
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Run linters
+        run: ./lint
+
+  readonly-mount:
+    # a real EROFS needs root to mount, ./check never uses it
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run tests on a read-only mount
+        run: ./tests/readonly-mount
 
   test-python:
     runs-on: ubuntu-24.04
