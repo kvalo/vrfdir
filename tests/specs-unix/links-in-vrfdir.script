@@ -1,0 +1,58 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that vrfdir never writes through a symbolic link which is put in
+# .vrfdir in place of one of its files, so that it does not write
+# outside of .vrfdir. Such a save or lock is an error, nothing is
+# created where the link points to, and the next command works again
+# when the link is removed. vrfdir tells the link in its own words, the
+# errno of O_NOFOLLOW differs on each system.
+
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+
+echo a link in place of the temporary file of manifest.json
+ln -s ../outside .vrfdir/manifest.json.tmp
+"$SRCDIR/vrfdir" add --quiet a
+echo "exit value: $?"
+LC_ALL=C ls -A
+LC_ALL=C ls -A .vrfdir
+"$SRCDIR/vrfdir" list
+
+echo the save removed the link, the next one works
+"$SRCDIR/vrfdir" add --quiet a
+echo "exit value: $?"
+"$SRCDIR/vrfdir" list
+
+echo a link in place of the temporary file of the backup
+echo bbbb > b
+ln -s ../outside .vrfdir/manifest.json.bak.tmp
+"$SRCDIR/vrfdir" add --quiet b
+echo "exit value: $?"
+LC_ALL=C ls -A
+"$SRCDIR/vrfdir" list
+
+echo a link in place of the lock, the failed save removed the other link
+rm .vrfdir/lock
+ln -s ../outside .vrfdir/lock
+"$SRCDIR/vrfdir" add --quiet b
+echo "exit value: $?"
+LC_ALL=C ls -A
+rm .vrfdir/lock
+
+echo a file which is replaced with a link after it was found is an
+echo error, the link is not read through
+"$SRCDIR/vrfdir" add --quiet b
+echo cccc > c
+"$SRCDIR/tests/inject-at" link-open 1 "$SRCDIR/vrfdir" add --quiet c
+echo "exit value: $?"
+LC_ALL=C ls -A
+"$SRCDIR/vrfdir" list
+
+# cleanup
+rm -fr .vrfdir a b c c~

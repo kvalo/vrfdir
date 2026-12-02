@@ -39,7 +39,10 @@ OS_OPEN_WRITE_FLAGS = {'O_WRONLY', 'O_RDWR', 'O_CREAT', 'O_TRUNC',
 ALLOWED_WRITES = {
     # the temporary file of write_temp(), then renamed over its name
     ('write_temp',
-     "open(tmpname, 'w', encoding='utf-8', newline='\\n')"),
+     "open(tmpname, 'w', encoding='utf-8', newline='\\n', "
+     "opener=open_nofollow)"),
+    # the opener of open(), it writes only for the open() of write_temp()
+    ('open_nofollow', 'os.open(path, flags | NOFOLLOW)'),
     ('remove_temp', 'os.unlink(tmpname)'),
     ('replace_file', 'os.replace(src, dst)'),
     # the old name of manifest.json, removed after the conversion
@@ -47,7 +50,7 @@ ALLOWED_WRITES = {
     ('cmd_init', 'os.makedirs(VRFDIR_DIRECTORY, exist_ok=True)'),
     # the empty file of the lock, never written to
     ('RepoLock.acquire',
-     'os.open(VRFDIR_LOCK_PATH, os.O_RDWR | os.O_CREAT, 438)'),
+     'os.open(VRFDIR_LOCK_PATH, os.O_RDWR | os.O_CREAT | NOFOLLOW, 438)'),
     # stdout and stderr which were closed
     ('discard_stdout', 'os.open(os.devnull, os.O_WRONLY)'),
     ('main', "open(os.devnull, 'w')"),

@@ -162,6 +162,31 @@ WINDOWS_DEVICE_NAMES = frozenset(
 CASE_INSENSITIVE = sys.platform in ('win32', 'darwin')
 
 
+# O_NOFOLLOW where the system has it, Windows has none
+NOFOLLOW = getattr(os, 'O_NOFOLLOW', 0)
+
+
+# The open of a symbolic link with O_NOFOLLOW, which fails with
+# another errno on each system (ELOOP, EMLINK, EFTYPE), so its text is
+# vrfdir's own.
+class LinkError(OSError):
+    pass
+
+
+# The opener of open() which does not follow a symbolic link in the
+# last part of the name, the open fails with LinkError then. A file
+# which is replaced with a link after it was found is not read through
+# the link, and a link which is put in .vrfdir is not written through.
+def open_nofollow(path, flags):
+    try:
+        return os.open(path, flags | NOFOLLOW)
+    except OSError as e:
+        if os.path.islink(path):
+            raise LinkError(e.errno, 'it is a symbolic link', path)
+
+        raise
+
+
 # A file which changed while vrfdir read it, an OSError so that the
 # callers handle it like a file which cannot be read.
 class FileChangedError(OSError):
@@ -191,7 +216,7 @@ class Digests:
 # size or the modification time differs after the file was read.
 def checksums_and_size(filename, algorithms):
     # unbuffered, file_digest() reads the file in big blocks itself
-    with open(filename, 'rb', buffering=0) as f:
+    with open(filename, 'rb', buffering=0, opener=open_nofollow) as f:
         before = os.fstat(f.fileno())
         digests = hashlib.file_digest(f, lambda: Digests(*algorithms))
         after = os.fstat(f.fileno())
@@ -561,7 +586,8 @@ def write_temp(filename, tmpname, buf, verify=None):
 
     try:
         # no '\r\n' on Windows, the file is the same everywhere
-        with open(tmpname, 'w', encoding='utf-8', newline='\n') as f:
+        with open(tmpname, 'w', encoding='utf-8', newline='\n',
+                  opener=open_nofollow) as f:
             f.write(buf)
             f.flush()
             os.fsync(f.fileno())
@@ -575,7 +601,10 @@ def write_temp(filename, tmpname, buf, verify=None):
     except OSError as e:
         # the backup is the file which failed, not manifest.json
         reason = error_reason(e)
-        if filename != VRFDIR_MANIFEST_PATH:
+        if isinstance(e, LinkError):
+            # the temporary file is the link, not the file it replaces
+            reason = '%s is a symbolic link' % tmpname
+        elif filename != VRFDIR_MANIFEST_PATH:
             reason = 'cannot write %s: %s' % (filename, reason)
 
         raise SaveError('cannot save the repository %s: %s' %
@@ -1681,7 +1710,8 @@ class RepoLock:
     # Raises VrfdirError when the lock cannot be taken.
     def acquire(self):
         try:
-            fd = os.open(VRFDIR_LOCK_PATH, os.O_RDWR | os.O_CREAT, 0o666)
+            fd = os.open(VRFDIR_LOCK_PATH,
+                         os.O_RDWR | os.O_CREAT | NOFOLLOW, 0o666)
         except OSError as e:
             # no repository, which open_repo() tells in the same way
             # as for the other commands
@@ -1689,8 +1719,12 @@ class RepoLock:
                 self.acquired = True
                 return
 
+            # O_NOFOLLOW fails with another errno on each system
+            reason = ('it is a symbolic link'
+                      if os.path.islink(VRFDIR_LOCK_PATH) else error_reason(e))
+
             raise VrfdirError('cannot lock the repository %s: %s' %
-                              (VRFDIR_LOCK_PATH, error_reason(e)))
+                              (VRFDIR_LOCK_PATH, reason))
 
         try:
             locked = self.lock_fd(fd)
@@ -1731,7 +1765,7 @@ class RepoLock:
 # has never been locked. Anything else than a held lock is False.
 def writer_active():
     try:
-        fd = os.open(VRFDIR_LOCK_PATH, os.O_RDONLY)
+        fd = os.open(VRFDIR_LOCK_PATH, os.O_RDONLY | NOFOLLOW)
     except OSError:
         return False
 

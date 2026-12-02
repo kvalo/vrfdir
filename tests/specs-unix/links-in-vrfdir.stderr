@@ -1,0 +1,6 @@
+Warning: .vrfdir/manifest.json.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again
+Error: cannot save the repository .vrfdir/manifest.json: .vrfdir/manifest.json.tmp is a symbolic link, the added files were not saved
+Warning: .vrfdir/manifest.json.bak.tmp exists: an earlier vrfdir was interrupted while saving and the files it added may be missing. Run 'vrfdir add' again
+Error: cannot save the repository .vrfdir/manifest.json: .vrfdir/manifest.json.bak.tmp is a symbolic link, the added files were not saved
+Error: cannot lock the repository .vrfdir/lock: it is a symbolic link
+Error: cannot add c: it is a symbolic link

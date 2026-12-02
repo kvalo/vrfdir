@@ -21,6 +21,11 @@
 #                   of a name in the data directory just before it,
 #                   as if another program wrote it after vrfdir
 #                   compared its size
+#   link-open       the file of the Nth open() of a name in the data
+#                   directory is renamed to NAME~ and NAME becomes a
+#                   symbolic link to it just before the open, as if
+#                   it was replaced with a link after it was found
+#                   (not on Windows)
 #   enoent-stat     the Nth os.stat() of a name in the data directory
 #                   fails as if the file had just been deleted
 #   eacces-stat     the same, but with EACCES
@@ -104,6 +109,12 @@ def append_to_path(path, *args):
         os.close(fd)
 
 
+# The same, but the file becomes a symbolic link to its old content.
+def link_path(path, *args):
+    os.rename(path, path + '~')
+    os.symlink(os.path.basename(path) + '~', path)
+
+
 # Python itself calls os.stat() and open() with absolute paths, for
 # example to find the translations, and that depends on the machine.
 # Count only the names vrfdir has in the current directory.
@@ -165,8 +176,8 @@ def always(args):
 
 # KIND: (module, function, action, counted). The action is called
 # with the arguments of the function before it, on the Nth call
-# counted(args) is true for. The signal ones, append-hash, append-open
-# and corrupt-fsync do not stop the function itself.
+# counted(args) is true for. The signal ones, append-hash, append-open,
+# link-open and corrupt-fsync do not stop the function itself.
 def kinds():
     eio = OSError(errno.EIO, os.strerror(errno.EIO))
     enoent = FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT))
@@ -182,6 +193,8 @@ def kinds():
         'append-hash': (hashlib, 'file_digest', append_to_file, always),
         'append-open': (builtins, 'open', append_to_path,
                         lambda args: is_data_name(args[0])),
+        'link-open': (builtins, 'open', link_path,
+                      lambda args: is_data_name(args[0])),
         'enoent-stat': (os, 'stat', fail_with(enoent),
                         lambda args: is_data_name(args[0])),
         'eacces-stat': (os, 'stat', fail_with(eacces),
