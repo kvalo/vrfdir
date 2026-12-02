@@ -274,6 +274,46 @@ def test_disk_name_other_case(vrfdir, tree):
     assert vrfdir.disk_name('DIR/file.TXT', listings) == 'dir/File.txt'
 
 
+def make_link(source, link):
+    try:
+        os.link(source, link)
+    except (OSError, NotImplementedError):
+        pytest.skip('cannot create hard links here')
+
+
+# A hard link in the same directory is the same file, the name which
+# differs only in the case comes first. Here with a cache which does
+# not have the name, so that this runs on every system.
+@pytest.mark.skipif(sys.platform in ('win32', 'darwin'),
+                    reason='names which differ only in the case')
+def test_disk_name_prefers_the_same_spelling(vrfdir, tree):
+    (tree / 'b').write_text('x')
+    make_link('b', 'A')
+    make_link('b', 'B')
+
+    # 'A' would be found first without the preference
+    listings = {'.': {'A', 'B'}}
+
+    assert vrfdir.disk_name('b', listings) == 'B'
+
+
+@pytest.mark.skipif(sys.platform not in ('win32', 'darwin'),
+                    reason='case-insensitive filesystems')
+def test_disk_name_other_case_with_a_hard_link(vrfdir, tree):
+    make_link('top', 'Another')
+
+    for _ in range(10):
+        assert vrfdir.disk_name('TOP', {}) == 'top'
+
+
+def test_fold_name(vrfdir):
+    assert vrfdir.fold_name('ABC') == 'abc'
+    assert vrfdir.fold_name('Stra\u00dfe') == 'strasse'
+
+    # the forms of macOS (NFD) and of the others (NFC) are the same
+    assert vrfdir.fold_name('e\u0301') == vrfdir.fold_name('\u00e9')
+
+
 @pytest.mark.parametrize('name, line', [
     ('file', 'M file'),
     ('back\\slash', 'M back\\slash'),

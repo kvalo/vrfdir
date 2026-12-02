@@ -17,6 +17,7 @@ import signal
 import stat
 import sys
 import time
+import unicodedata
 
 # the lock of the repository, see RepoLock
 if sys.platform == 'win32':
@@ -244,6 +245,12 @@ def path_to_name(path):
     return name
 
 
+# The name in the form which is the same for every spelling of it on a
+# filesystem which ignores the case and the normalisation form
+def fold_name(name):
+    return unicodedata.normalize('NFC', name).casefold()
+
+
 # On a case-insensitive filesystem a name from the command line can be
 # spelled differently than the name on the disk, which is what
 # find_files() gives. The same goes for the short 8.3 names of Windows
@@ -273,7 +280,16 @@ def disk_name(name, listings):
                 # does not exist, the caller reports that
                 return name
 
-            for candidate in listings[parent]:
+            # The hard links of the file in the same directory are the
+            # same file too, so first the names which are spelled the
+            # same but for the case and the normalisation form. The
+            # others are for the short names of Windows. Sorted, so
+            # that the result does not depend on the order of a set.
+            folded = fold_name(part)
+            candidates = sorted(listings[parent],
+                                key=lambda c: (fold_name(c) != folded, c))
+
+            for candidate in candidates:
                 try:
                     if os.path.samestat(
                             statinfo,
