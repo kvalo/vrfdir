@@ -193,6 +193,21 @@ def checksum_and_size(filename, algorithm):
     return (digest, before.st_size)
 
 
+# The checksums of several algorithms from one read of a file, for
+# hashlib.file_digest(), which feeds the data to update().
+class Digests:
+
+    def __init__(self, *algorithms):
+        self.hashes = [hashlib.new(algorithm) for algorithm in algorithms]
+
+    def update(self, data):
+        for h in self.hashes:
+            h.update(data)
+
+    def hexdigests(self):
+        return [h.hexdigest() for h in self.hashes]
+
+
 # The stored checksum 'sha256:abc...' as ('sha256', 'abc...')
 def split_checksum(checksum):
     (algorithm, digest) = checksum.split(':', 1)
@@ -1182,10 +1197,11 @@ class VrfdirRepo:
             # only the read, see check()
             try:
                 with open(name, 'rb', buffering=0) as f:
-                    sha256 = hashlib.file_digest(f, 'sha256').hexdigest()
-                    f.seek(0)
-                    md5 = hashlib.file_digest(f, 'md5').hexdigest()
+                    hashes = hashlib.file_digest(
+                        f, lambda: Digests('sha256', 'md5'))
                     size = os.fstat(f.fileno()).st_size
+
+                (sha256, md5) = hashes.hexdigests()
             except OSError as e:
                 progress.interrupt()
                 logger.error('cannot read %s: %s' %

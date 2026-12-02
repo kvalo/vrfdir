@@ -46,7 +46,7 @@ echo upgrade, the files upgraded so far are saved
 printf '[{"version": 1, "files": {"a": {"md5sum": "%s", "size": 5}, "b": {"md5sum": "%s", "size": 7}}}]\n' \
     "$(md5sum a | cut -d' ' -f1)" "$(md5sum b | cut -d' ' -f1)" \
     > .vrfdir/manifest.json
-interrupted 3 upgrade --quiet
+interrupted 2 upgrade --quiet
 "$SRCDIR/vrfdir" list
 
 # cleanup

@@ -123,7 +123,7 @@ make_v1 a b
 echo
 echo interrupted, the files upgraded so far are saved
 make_v1 a b dir/c empty
-"$SRCDIR/tests/sigint-at" 3 "$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/vrfdir" list
 echo the next upgrade continues
