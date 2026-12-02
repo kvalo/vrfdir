@@ -8,7 +8,7 @@
 set -eu
 
 flake8 vrfdir tests/genbackupdata tests/benchmark tests/sigint-at tests/inject-at \
-    tests/locked tests/held-open tests/console tests/unprivileged \
+    tests/locked tests/held-open tests/console tests/unprivileged tests/on-tty \
     tests/unit/*.py
 
 shellcheck check coverage lint unit tests/unreadable \

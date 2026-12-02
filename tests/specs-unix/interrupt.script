@@ -32,7 +32,7 @@ interrupted 2 add --quiet a b c
 "$SRCDIR/vrfdir" add --quiet b c
 "$SRCDIR/vrfdir" list
 
-echo check, the output before the interrupt is written
+echo check
 interrupted 1 check
 
 echo refresh, the files removed so far are saved

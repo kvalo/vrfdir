@@ -630,12 +630,10 @@ class ProgressMeter:
         self.width = len(line)
 
         if done:
-            print('\r%s%s' % (line, padding))
+            self.write('\r%s%s\n' % (line, padding))
             self.width = 0
         else:
-            print('\r%s%s' % (line, padding), end=' ')
-
-        sys.stdout.flush()
+            self.write('\r%s%s ' % (line, padding))
 
     # End an unfinished meter line. To be called before printing
     # anything else, the next update starts a new line.
@@ -643,13 +641,27 @@ class ProgressMeter:
         if self.width == 0:
             return
 
-        print()
-        sys.stdout.flush()
         self.width = 0
+        self.write('\n')
 
-    def __init__(self, title, quiet):
+    # The meter only shows how far the command is. When it cannot be
+    # written, it is turned off and the command goes on, so that the
+    # work done so far is not lost.
+    def write(self, text):
+        try:
+            self.stream.write(text)
+            self.stream.flush()
+        except OSError:
+            self.quiet = True
+            self.width = 0
+
+    # The meter goes to stream, stderr by default, and only when it is
+    # a terminal: stdout has only the output of the command, and a log
+    # or a mail of cron does not get the lines of the meter.
+    def __init__(self, title, quiet, stream=None):
         self.title = title
-        self.quiet = quiet
+        self.stream = sys.stderr if stream is None else stream
+        self.quiet = quiet or not self.stream.isatty()
         self.updated = None
         self.started = None
         self.width = 0
@@ -2308,6 +2320,10 @@ the newline, the carriage return and the backslash. Other names are
 printed as they are. 'vrfdir info' puts the backslash in front of
 the size, or of the name in the list of the largest files. The error
 messages show the escaped name, without the backslash in front.
+
+add, refresh, check and upgrade show how far they are with a progress
+meter on stderr, only when stderr is a terminal, so that it is never
+in the output or in a log. --quiet turns it off.
 
 exit codes, the same in every command:
   0    success, nothing to report

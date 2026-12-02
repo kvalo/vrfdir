@@ -163,6 +163,11 @@ of this repository. It is available from
   `$SRCDIR/tests/held-open FILE SCRIPT [ARGS...]`. Only Windows
   refuses to replace such a file, so its tests are in
   `tests/specs-windows/`.
+- The progress meter is shown only when stderr is a terminal. A
+  terminal is made with `$SRCDIR/tests/on-tty COMMAND [ARGS...]`,
+  which runs the command with its stdout and stderr on a raw pseudo
+  terminal and prints what it wrote there. Windows has no pseudo
+  terminals, so its tests go to `tests/specs-unix/`.
 - A real console of Windows is made with
   `$SRCDIR/tests/console [--ctrl-c-at N] SCRIPT [ARGS...]`, which
   runs the script in a console of its own and prints what the

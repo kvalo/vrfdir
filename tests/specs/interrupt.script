@@ -34,14 +34,14 @@ echo add can continue from there
 "$SRCDIR/vrfdir" add --quiet c
 "$SRCDIR/vrfdir" list
 
-echo add interrupted on the first file, the progress line is ended
+echo add interrupted on the first file
 interrupted 1 add d
 "$SRCDIR/vrfdir" list
 
 echo check interrupted
 interrupted 2 check --quiet
 
-echo check interrupted, the progress line is ended
+echo check interrupted on the first file
 interrupted 1 check
 
 echo the hook must be reached

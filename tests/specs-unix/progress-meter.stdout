@@ -12,3 +12,19 @@ Checking: 100% (8/8 files, 1.5 MiB of 1.5 MiB)
 --quiet
 empty
 empty
+not on a terminal, there is no meter
+empty
+empty
+the meter is on stderr, not on stdout
+empty
+empty
+an interrupt ends the line of the meter
+exit value: 130
+^MAdding files: 0% (0/1 files, 0 B of 5 B) 
+Error: interrupted, the files added so far were saved
+a modified file ends the line of the meter
+exit value: 2
+^MChecking: 0% (0/1 files, 0 B of 5 B) 
+M g
+^MChecking: 100% (1/1 files, 5 B of 5 B)
+1 file(s) modified

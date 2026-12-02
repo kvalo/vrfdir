@@ -1,0 +1,108 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test the progress meter of add and check. It is shown on stderr and
+# only when stderr is a terminal, tests/on-tty gives vrfdir one. It is
+# updated at most once a second, so only the last line is compared,
+# which is always written. Windows has no pseudo terminals, the meter
+# in its console is tested in tests/specs-windows.
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# the meter uses '\r' to overwrite the line. The speed and the time
+# used depend on the machine, they are cut off when there are any.
+last_line() {
+    tr '\r' '\n' | grep . | tail -n 1 |
+        sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9:]+\)$|)|'
+}
+
+# print "empty" if stdin has no data (od -c of empty input prints
+# different things on different systems, wc -c pads on the BSDs)
+is_empty() {
+    n=$(wc -c | tr -d ' ')
+    if [ "$n" = 0 ]; then
+        echo empty
+    else
+        echo "not empty: $n bytes"
+    fi
+}
+
+on_tty() {
+    "$SRCDIR/tests/on-tty" "$SRCDIR/vrfdir" "$@"
+}
+
+# the same, but stderr is not shown: only stdout is on the terminal.
+# $0 and $@ are expanded by the inner sh.
+stdout_on_tty() {
+    # shellcheck disable=SC2016
+    "$SRCDIR/tests/on-tty" sh -c '"$0" "$@" 2> /dev/null' \
+        "$SRCDIR/vrfdir" "$@"
+}
+
+"$SRCDIR/vrfdir" init
+
+echo three small files
+echo aaaa > a
+echo bbbb > b
+echo cccc > c
+on_tty add a b c | last_line
+on_tty check | last_line
+
+echo the units
+head -c 1023 /dev/zero > b1023
+head -c 1024 /dev/zero > k1024
+head -c 1572864 /dev/zero > m1.5
+on_tty add b1023 | last_line
+on_tty add k1024 | last_line
+on_tty add m1.5 | last_line
+on_tty check | last_line
+
+echo only empty files, there is no meter
+: > e1
+: > e2
+on_tty add e1 e2 | is_empty
+on_tty check | last_line
+
+echo --quiet
+echo dddd > d
+on_tty add --quiet d | is_empty
+on_tty check --quiet | is_empty
+
+echo not on a terminal, there is no meter
+echo eeee > e
+"$SRCDIR/vrfdir" add e 2>&1 | is_empty
+"$SRCDIR/vrfdir" check 2>&1 | is_empty
+
+echo the meter is on stderr, not on stdout
+echo ffff > f
+stdout_on_tty add f | is_empty
+stdout_on_tty check | is_empty
+
+# the rest with one file, so that the meter is written only at the
+# start and at the end
+rm -r .vrfdir
+"$SRCDIR/vrfdir" init
+
+# the whole output, with the speed and the time used cut off
+whole() {
+    cat -v output.txt | sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9:]+\)$|)|'
+}
+
+echo an interrupt ends the line of the meter
+echo gggg > g
+"$SRCDIR/tests/on-tty" "$SRCDIR/tests/sigint-at" 1 "$SRCDIR/vrfdir" add g \
+    > output.txt
+echo "exit value: $?"
+whole
+
+echo a modified file ends the line of the meter
+"$SRCDIR/vrfdir" add --quiet g
+echo xxxx > g
+on_tty check > output.txt
+echo "exit value: $?"
+whole
+
+# cleanup
+rm -fr .vrfdir a b c d e f g e1 e2 b1023 k1024 m1.5 output.txt
