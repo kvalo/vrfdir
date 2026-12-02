@@ -1,2 +1,4 @@
+Warning: 6 file(s) cannot exist on this system and are not checked. Run 'vrfdir check' on the system where they were added
+Warning: 6 file(s) cannot exist on this system and are not checked. Run 'vrfdir check' on the system where they were added
 Error: cannot refresh dir: it has no added files. Run 'vrfdir add' to add new files
 Warning: 1 file(s) cannot exist on this system and still have the MD5 checksum. Run 'vrfdir upgrade' on the system where they were added

@@ -1,1 +1,2 @@
 Error: cannot read the repository .vrfdir/manifest.json: Permission denied
+Warning: 1 file(s) cannot exist on this system and are not checked. Run 'vrfdir check' on the system where they were added

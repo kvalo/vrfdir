@@ -1132,13 +1132,16 @@ class VrfdirRepo:
         failed = 0
         resized = 0
 
+        # the stats count the foreign entries too, which are not read
+        files_total = len(self.files)
+        size_total = sum(entry['size'] for entry in self.files.values())
+
         files_checked = 0
         bytes_checked = 0
         bytes_unread = 0
         for name in self.files:
-            progress.update(files_checked, self.stats['Files'],
-                            bytes_checked, self.stats['Size'],
-                            unread=bytes_unread)
+            progress.update(files_checked, files_total, bytes_checked,
+                            size_total, unread=bytes_unread)
             (algorithm, expected) = split_checksum(
                 self.files[name]['checksum'])
 
@@ -1167,9 +1170,8 @@ class VrfdirRepo:
             files_checked = files_checked + 1
             bytes_checked = bytes_checked + self.files[name]['size']
 
-        progress.update(files_checked, self.stats['Files'],
-                        bytes_checked, self.stats['Size'], done=True,
-                        unread=bytes_unread)
+        progress.update(files_checked, files_total, bytes_checked,
+                        size_total, done=True, unread=bytes_unread)
 
         return (modified, failed, resized)
 
@@ -2094,6 +2096,19 @@ def cmd_check(args):
 
     (changes, unreadable) = repo.verify()
 
+    # The entries whose name cannot be a file on this system, from a
+    # repository made on another one, are not changes: they could
+    # never be checked here, and the files are still checked on the
+    # system where they were added.
+    changes = {name: letter for (name, letter) in changes.items()
+               if name in repo.files}
+
+    # first, also when the others are not checked either
+    if repo.foreign:
+        logger.warning('%d file(s) cannot exist on this system and are '
+                       'not checked. Run \'vrfdir check\' on the system '
+                       'where they were added' % len(repo.foreign))
+
     # like status, also the ones found when a directory cannot be read
     print_changes(changes)
 
@@ -2521,7 +2536,10 @@ Every file which differs is printed on its own line after a letter
   C  conflict, the name is not a regular file anymore
   ?  the file is not added
 
-Nothing is printed when there are no differences.
+Nothing is printed when there are no differences. A name from a
+repository made on another system which cannot be a file on this one
+(on Windows for example a name with a colon) is shown as D, the file
+cannot exist here.
 
 A directory which cannot be read is an error. The differences found
 elsewhere are still printed, but nothing is printed of the added
@@ -2547,6 +2565,12 @@ regular file anymore, the checksums are not checked at all. Those
 files are printed with the letters of 'vrfdir status' (S, D and C),
 and the last line tells how many there are. The files which are not
 added are ignored.
+
+A repository made on another system can have names which cannot be
+files on this one (on Windows for example a name with a colon). Those
+cannot be checked here, a warning tells how many there are and the
+rest of the files are checked. Check them on the system where they
+were added.
 
 The checksum of manifest.json itself is verified first. If it does
 not match, nothing is checked: the damage is in manifest.json and

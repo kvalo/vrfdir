@@ -4,9 +4,10 @@
 #
 # test the entries of manifest.json whose name cannot be a file name on
 # Windows, from a repository made on another system. They are kept as
-# they are: status shows them as deleted, check, add and refresh do not
-# touch them, and the next save writes them back unchanged, so that the
-# repository still works on the system where the files were added.
+# they are: status shows them as deleted, check checks the other files
+# and warns of them, add and refresh do not touch them, and the next
+# save writes them back unchanged, so that the repository still works on
+# the system where the files were added.
 
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -43,6 +44,12 @@ echo "exit value: $?"
 
 echo vrfdir list
 "$SRCDIR/vrfdir" list
+
+echo check stops at a deleted file and still warns of them
+mv a a.saved
+"$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+mv a.saved a
 
 echo the names in the new manifest.json
 grep -o '"[^"]*": {"checksum"' .vrfdir/manifest.json | LC_ALL=C sort

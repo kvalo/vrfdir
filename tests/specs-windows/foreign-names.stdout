@@ -8,14 +8,7 @@ D dir/nul
 D x.
 exit value: 1
 vrfdir check
-D a:b
-D back\slash
-D bad-\xff-name
-D con.txt
-D dir/nul
-D x.
-6 file(s) deleted or changed, checksums not checked
-exit value: 1
+exit value: 0
 add another file
 exit value: 0
 vrfdir list
@@ -27,6 +20,10 @@ sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5      
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            con.txt
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            dir/nul
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            x.
+check stops at a deleted file and still warns of them
+D a
+1 file(s) deleted or changed, checksums not checked
+exit value: 1
 the names in the new manifest.json
 "a": {"checksum"
 "a:b": {"checksum"

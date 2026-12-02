@@ -1,6 +1,4 @@
 manifest.json is a directory
 backslash before the checksum
-D back\slash
-1 file(s) deleted or changed, checksums not checked
-exit value: 1
+exit value: 0
 md5:e5828c564f71fea3a12dde8bd5d27063  5            back\slash
