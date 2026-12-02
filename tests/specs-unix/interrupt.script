@@ -1,0 +1,53 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that Ctrl-C kills vrfdir with SIGINT and it does not only exit
+# with 130, so that a shell stops its script too. $? is 130 in both
+# cases, a Python parent sees the difference: -2 is killed by SIGINT.
+# Windows has no such signals, there vrfdir exits with 130. The rest
+# is in tests/specs.
+
+cd "$DATADIR" || exit 1
+
+# interrupt vrfdir on the Nth file and print how it ended
+interrupted() {
+    n=$1
+    shift
+    python3 -c '
+import subprocess
+import sys
+
+print("returncode: %d" % subprocess.run(sys.argv[1:]).returncode)
+' "$SRCDIR/tests/sigint-at" "$n" "$SRCDIR/vrfdir" "$@"
+}
+
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+echo bbbb > b
+echo cccc > c
+
+echo add, the files added so far are saved and the lock is released
+interrupted 2 add --quiet a b c
+"$SRCDIR/vrfdir" add --quiet b c
+"$SRCDIR/vrfdir" list
+
+echo check, the output before the interrupt is written
+interrupted 1 check
+
+echo refresh, the files removed so far are saved
+echo bigger > b
+rm c
+interrupted 1 refresh --quiet .
+"$SRCDIR/vrfdir" list
+
+echo upgrade, the files upgraded so far are saved
+# format version 1 with the MD5 checksums of a and b
+printf '[{"version": 1, "files": {"a": {"md5sum": "%s", "size": 5}, "b": {"md5sum": "%s", "size": 7}}}]\n' \
+    "$(md5sum a | cut -d' ' -f1)" "$(md5sum b | cut -d' ' -f1)" \
+    > .vrfdir/manifest.json
+interrupted 3 upgrade --quiet
+"$SRCDIR/vrfdir" list
+
+# cleanup
+rm -fr .vrfdir a b

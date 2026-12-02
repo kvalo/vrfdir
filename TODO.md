@@ -271,28 +271,3 @@ How to test it in CI:
   mounts it and runs status and check. An image for Windows has to be
   a VHD (`qemu-img convert -O vpc`), `Mount-DiskImage` does not
   mount a raw image.
-
-## Ctrl-C: die from SIGINT instead of exit code 130
-
-After Ctrl-C vrfdir cleans up and calls sys.exit(130). For `$?`
-that is the same as a program killed by SIGINT (128 + 2), but the
-shell can tell the difference: bash stops a script on Ctrl-C only
-when the child really died from the signal. So a loop like this
-continues with the next directory instead of stopping:
-
-    for d in /data/*; do (cd "$d" && vrfdir check); done
-
-The correct way is to restore the default handler after the cleanup
-and send the signal to itself:
-
-    signal.signal(signal.SIGINT, signal.SIG_DFL)
-    os.kill(os.getpid(), signal.SIGINT)
-
-This belongs in the KeyboardInterrupt handler of main(), and
-cmd_add() has to get there too after it has saved the files. stdout
-and stderr have to be flushed first, the signal kills the process
-without it.
-
-Windows has no signals like this, os.kill() with SIGINT does not
-work there. Keep sys.exit(EXIT_INTERRUPTED) on win32. The help texts
-can still say 130, that is what the shell shows.

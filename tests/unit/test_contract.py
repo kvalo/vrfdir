@@ -5,6 +5,7 @@ import argparse
 import ast
 import logging
 import re
+import sys
 
 import pytest
 
@@ -167,6 +168,12 @@ def main(vrfdir, monkeypatch, caplog):
     monkeypatch.setattr(logging, 'raiseExceptions', True)
     monkeypatch.setattr(vrfdir, 'discard_stdout', lambda: None)
 
+    # it would kill pytest with SIGINT, the black-box tests check that
+    def exit_interrupted():
+        sys.exit(vrfdir.EXIT_INTERRUPTED)
+
+    monkeypatch.setattr(vrfdir, 'exit_interrupted', exit_interrupted)
+
     def run(exception):
         def fail():
             raise exception
@@ -184,6 +191,11 @@ def main(vrfdir, monkeypatch, caplog):
 def test_main_interrupted(vrfdir, main):
     assert main(KeyboardInterrupt()) == (vrfdir.EXIT_INTERRUPTED,
                                          ['interrupted'])
+
+
+# the command has already told what it saved
+def test_main_interrupted_by_command(vrfdir, main):
+    assert main(vrfdir.Interrupted()) == (vrfdir.EXIT_INTERRUPTED, [])
 
 
 def test_main_broken_pipe(vrfdir, main):
@@ -234,3 +246,16 @@ def test_version_string_without_the_script(vrfdir, monkeypatch, tmp_path):
     monkeypatch.setattr(vrfdir, '__file__', str(tmp_path / 'missing'))
 
     assert vrfdir.version_string() == '1.2.3+git.nohash'
+
+
+# When SIGINT is blocked, os.kill() returns. The exit value must still
+# be the one of an interrupt and never 0.
+def test_exit_interrupted_when_the_signal_does_not_kill(
+        vrfdir, monkeypatch):
+    monkeypatch.setattr(vrfdir.os, 'kill', lambda pid, sig: None)
+    monkeypatch.setattr(vrfdir.signal, 'signal', lambda sig, handler: None)
+
+    with pytest.raises(SystemExit) as e:
+        vrfdir.exit_interrupted()
+
+    assert e.value.code == vrfdir.EXIT_INTERRUPTED

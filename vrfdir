@@ -13,6 +13,7 @@ import locale
 import os
 import platform
 import re
+import signal
 import stat
 import sys
 import time
@@ -662,6 +663,12 @@ class VrfdirError(Exception):
 # the repository could not be saved and nothing was changed, see
 # VrfdirRepo.write()
 class SaveError(VrfdirError):
+    pass
+
+
+# Ctrl-C was pressed, and the command has saved what it had done and
+# told the user. main() ends the process with exit_interrupted().
+class Interrupted(Exception):
     pass
 
 
@@ -1875,7 +1882,7 @@ def add_files(args):
 
     if interrupted:
         logger.error('interrupted, the files added so far were saved')
-        sys.exit(EXIT_INTERRUPTED)
+        raise Interrupted()
 
     if errors > 0:
         sys.exit(EXIT_ERROR)
@@ -1971,7 +1978,7 @@ def refresh_repo(args):
         else:
             logger.error('interrupted')
 
-        sys.exit(EXIT_INTERRUPTED)
+        raise Interrupted()
 
     if failed > 0 or unreadable:
         sys.exit(EXIT_ERROR)
@@ -2142,7 +2149,7 @@ def upgrade_repo(args):
         else:
             logger.error('interrupted')
 
-        sys.exit(EXIT_INTERRUPTED)
+        raise Interrupted()
 
     if converted:
         print('repository converted to the latest format (version %d)' %
@@ -2303,7 +2310,9 @@ exit codes, the same in every command:
        upgrade)
   3    error: vrfdir could not do what was asked
   64   wrong command line
-  130  interrupted
+  130  interrupted: after Ctrl-C vrfdir ends itself with the signal
+       SIGINT, the shell shows that as 130 and stops its script too
+       (on Windows vrfdir exits with 130)
 '''
 
 HELP_INIT = '''\
@@ -2784,6 +2793,29 @@ def run_command():
     args.func(args)
 
 
+def exit_interrupted():
+    # Windows has no signals like this, os.kill() with SIGINT does not
+    # work there
+    if sys.platform == 'win32':
+        sys.exit(EXIT_INTERRUPTED)
+
+    # Die from SIGINT and do not exit with 130. The exit value is the
+    # same for $?, but a shell stops its script on Ctrl-C only when
+    # the program was killed by the signal, otherwise for example a
+    # loop which runs vrfdir in several directories would continue
+    # with the next one.
+    #
+    # Nothing is flushed when the signal kills the process. main() has
+    # flushed stdout already, and logging flushes stderr after every
+    # message.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    os.kill(os.getpid(), signal.SIGINT)
+
+    # Still here when SIGINT is blocked, the process was started with
+    # it in the mask. Never fall back to main() and exit with 0.
+    sys.exit(EXIT_INTERRUPTED)
+
+
 def main():
     global logger
 
@@ -2820,7 +2852,10 @@ def main():
             sys.stdout.flush()
     except KeyboardInterrupt:
         logger.error('interrupted')
-        sys.exit(EXIT_INTERRUPTED)
+        exit_interrupted()
+    except Interrupted:
+        # the command has already told what it saved
+        exit_interrupted()
     except BrokenPipeError:
         # the reader of the output, for example head, has exited
         discard_stdout()

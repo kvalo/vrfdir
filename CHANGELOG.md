@@ -85,6 +85,11 @@ project adheres to [Semantic Versioning][semver].
   open, left a backup which was already a copy of it, and the version
   before was lost. When only the backup cannot be saved, the error
   names the backup and tells that the repository is saved.
+- After Ctrl-C vrfdir ends itself with SIGINT, after it has saved what
+  it had done. Before, it exited with 130, which looks the same in
+  `$?`, but bash then continued its script, for example a loop which
+  runs vrfdir in several directories went on with the next one. On
+  Windows vrfdir still exits with 130.
 
 ## [0.2.0] - 2026-11-24
 
