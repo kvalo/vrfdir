@@ -402,20 +402,30 @@ like `v0.1.0`.
      (the first release has
      `https://github.com/kvalo/vrfdir/releases/tag/vX.Y.Z`).
    - Run `./check`, `./unit` and `./lint`.
-2. Push that exact commit to `staging` and wait for CI with
-   `gh run watch`. CI is the test on every system (see Constraints),
-   so it has to pass on all of them. If the commit changes afterwards,
-   e.g. by amending, CI has to pass again and the tag must point at
-   the new hash.
-   A push to `staging` runs only the Linux jobs, so start the run
-   of the commit with every system with
-   `gh workflow run ci.yml --ref staging -f coverage=true`, check
-   with `gh run list --workflow ci.yml --event workflow_dispatch
-   --json headSha,databaseId` that its `headSha` is the release
-   commit, and `gh run watch` it. Both runs have to pass: the push
-   run tests without the measurement, the coverage run checks that
-   every line is still tested. A missed line blocks the release
-   until it has a test. A changed commit needs both runs again.
+2. Claude pushes that exact commit to `staging` (no asking, see
+   Branch workflow) and starts the CI runs. CI is the test on every
+   system (see Constraints), so every run has to pass on all of them.
+   If the commit changes afterwards, e.g. by amending, all the runs
+   have to pass again and the tag must point at the new hash.
+   - A push to `staging` runs only the Linux jobs. Wait for the run
+     whose `headSha` is the release commit (not the newest run: it
+     may still be the one of the commit before) with `gh run watch`.
+   - Claude then starts the run with every system and the coverage
+     with `gh workflow run ci.yml --ref staging -f coverage=true`,
+     checks with `gh run list --workflow ci.yml --event
+     workflow_dispatch --json headSha,databaseId` that its `headSha`
+     is the release commit, and `gh run watch`es it. Both runs have
+     to pass: the push run tests without the measurement, the
+     coverage run checks that every line is still tested. A missed
+     line blocks the release until it has a test.
+   - A job which gets no runner is cancelled by GitHub after about
+     15 minutes, with no steps run (seen with the busy macOS
+     runners). That is not a test result: start it again with
+     `gh run rerun <id> --failed` and watch it. Do not tag until
+     every job has really run and passed. The `coverage` job needs
+     the data of all the systems, so it also runs again.
+   - Claude reports the result of each run to the user, who tags only
+     after both have passed.
 3. The user signs and tags the exact commit which was tested, e.g.
    `git tag -s vX.Y.Z <hash> -m "vrfdir vX.Y.Z"`, and pushes the
    commit and the tag to `main`. Never push to `main` or create the
