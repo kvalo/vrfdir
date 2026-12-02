@@ -57,10 +57,17 @@ rc=$(native "$tmp/rc")
 # The tests run vrfdir as a new process many times, also through
 # tests/sigint-at and tests/inject-at. Every Python process starts
 # the measurement by itself with this, and writes its own data file.
+# coverage needs the current directory already when it is imported: a
+# process whose current directory has been removed
+# (tests/specs-unix/parent-repo) runs without the measurement, as the
+# error would go to the stderr which the tests compare.
 mkdir "$tmp/site"
 cat > "$tmp/site/sitecustomize.py" << 'PY'
-import coverage
-coverage.process_startup()
+try:
+    import coverage
+    coverage.process_startup()
+except OSError:
+    pass
 PY
 
 cat > "$tmp/rc" << RC
