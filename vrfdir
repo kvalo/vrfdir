@@ -2781,12 +2781,14 @@ Nothing is done if the repository is already up to date.
 Files which cannot be upgraded, for example because they were
 changed or deleted, are listed. The rest of the files are still
 upgraded. Run 'vrfdir status' or 'vrfdir check' to see what is wrong
-with them. A name with a newline is escaped, see 'vrfdir --help'. If
-both a changed file and an error are found, the exit code is the one
-of the changed file. A file whose size changes after the sizes were
-compared is printed with S, as in 'vrfdir check', and not upgraded,
-and a file which another program changes while it is read is an
-error.
+with them. A name with a newline is escaped, see 'vrfdir --help'.
+A file whose size changes after the sizes were compared is printed
+with S, as in 'vrfdir check', and not upgraded, and a file which
+another program changes while it is read is an error.
+
+When more than one of the exit codes below applies, a file whose
+content has changed (2) comes before an error (3), and an error
+before a deleted file or a new size (1).
 
 exit codes:
   0    the repository is up to date
