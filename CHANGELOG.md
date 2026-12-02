@@ -25,7 +25,10 @@ project adheres to [Semantic Versioning][semver].
   (FORMAT.md), which is not precious: a missing or damaged file is a
   warning, and a failure to save it, also on a read-only filesystem,
   is only a warning too. check takes the lock for the moment it saves
-  the file.
+  the file. As it is not known how many files fit in the limit, the
+  progress meter then shows no totals, only what is done, the speed
+  and the time left of the limit. Its percent is the larger of the
+  part of the time and the part of all the data which is used.
 - `vrfdir init`, `add` and `upgrade` lock the repository with
   `.vrfdir/lock`. While one of them runs, another one fails with an
   error and nothing is lost: before, two `add` commands at the same

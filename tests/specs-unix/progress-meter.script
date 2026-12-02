@@ -18,6 +18,12 @@ last_line() {
         sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9:]+\)$|)|'
 }
 
+# the same for the meter of --time-limit, without the line which tells
+# that the limit was reached
+last_line_limit() {
+    grep -v '^time limit reached' | last_line
+}
+
 # print "empty" if stdin has no data (od -c of empty input prints
 # different things on different systems, wc -c pads on the BSDs)
 is_empty() {
@@ -49,6 +55,10 @@ echo bbbb > b
 echo cccc > c
 on_tty add a b c | last_line
 on_tty check | last_line
+
+echo with a time limit the total is not known, only what was read
+on_tty check --time-limit 1h | last_line_limit
+on_tty check --time-limit 0s | last_line_limit
 
 echo the units
 head -c 1023 /dev/zero > b1023

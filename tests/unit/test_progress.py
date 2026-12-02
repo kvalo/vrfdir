@@ -232,3 +232,86 @@ def test_a_failed_write_turns_the_meter_off(vrfdir, clock):
 
     m.update(4, 4, 20, 20, done=True)
     m.interrupt()
+
+
+def limit_meter(vrfdir, stream, limit=600):
+    return vrfdir.ProgressMeter('Checking', False, stream, limit=limit)
+
+
+# nothing is known about what the limit will leave undone, so no totals:
+# what is done and the time left of the limit. The percent is the
+# closer one of the time and the data, the check ends at either.
+def test_limit_shows_what_is_done_and_the_time_left(vrfdir, clock,
+                                                    terminal):
+    m = limit_meter(vrfdir, terminal)
+    mib = 1024 ** 2
+
+    m.update(0, 4, 0, 1000 * mib)
+    assert terminal.readouterr() == \
+        '\rChecking: 0% (0 files, 0 B, 10:00 left) '
+
+    clock.now += 10
+    m.update(1, 4, 20 * mib, 1000 * mib)
+
+    # 10 s of 600 s is 1.7%, 20 MiB of 1000 MiB is 2%
+    assert terminal.readouterr() == (
+        '\rChecking: 2% (1 files, 20.0 MiB, 2.0 MiB/s, 9:50 left) ')
+
+
+def test_limit_percent_follows_the_time_when_it_is_closer(vrfdir, clock,
+                                                          terminal):
+    m = limit_meter(vrfdir, terminal)
+
+    m.update(0, 4, 0, 1000)
+    terminal.readouterr()
+
+    clock.now += 300
+    m.update(1, 4, 10, 1000)
+
+    assert terminal.readouterr().startswith('\rChecking: 50% (')
+
+
+def test_limit_done_shows_the_time_used(vrfdir, clock, terminal):
+    m = limit_meter(vrfdir, terminal)
+    mib = 1024 ** 2
+
+    m.update(0, 4, 0, 400 * mib)
+    terminal.readouterr()
+
+    clock.now += 50
+    m.update(2, 4, 100 * mib, 400 * mib, done=True)
+
+    # the limit stopped nothing: 100 of 400 MiB, 50 of 600 s
+    assert terminal.readouterr() == (
+        '\rChecking: 25% (2 files, 100.0 MiB, 2.0 MiB/s, 0:50)\n')
+
+
+def test_limit_which_ends_the_check_is_100_percent(vrfdir, clock,
+                                                   terminal):
+    m = limit_meter(vrfdir, terminal)
+
+    m.update(0, 4, 0, 1000)
+    terminal.readouterr()
+
+    # the file which was read when the limit was over
+    clock.now += 700
+    m.update(1, 4, 5, 1000)
+
+    assert terminal.readouterr() == \
+        '\rChecking: 100% (1 files, 5 B, 0 B/s, 0:00 left) '
+
+
+def test_limit_of_zero_is_over_at_once(vrfdir, clock, terminal):
+    limit_meter(vrfdir, terminal, 0).update(0, 4, 0, 1000)
+
+    assert terminal.readouterr() == \
+        '\rChecking: 100% (0 files, 0 B, 0:00 left) '
+
+
+def test_limit_shows_the_meter_for_empty_files(vrfdir, clock, terminal):
+    # the size_total of 0 is no reason to hide it here: the limit
+    # is what is known
+    limit_meter(vrfdir, terminal).update(0, 1, 0, 0)
+
+    assert terminal.readouterr() == \
+        '\rChecking: 0% (0 files, 0 B, 10:00 left) '

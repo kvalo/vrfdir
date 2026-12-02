@@ -793,12 +793,18 @@ class ProgressMeter:
     # With done set the meter is always printed and the line is ended.
     # unread is the part of size which was skipped because the file
     # could not be read, it is not counted for the speed.
+    #
+    # With a limit (--time-limit) it is not known how much of the
+    # total will be done, so the meter shows only what is known: what
+    # is done so far, the speed and the time left of the limit. The
+    # percent is the larger of the part of the time and the part of
+    # the data which is used.
     def update(self, files, files_total, size, size_total, done=False,
                unread=0):
         if self.quiet:
             return
 
-        if size_total == 0:
+        if size_total == 0 and self.limit is None:
             return
 
         now = time.monotonic()
@@ -811,11 +817,16 @@ class ProgressMeter:
         if self.started is None:
             self.started = now
 
-        details = '%d/%d files, %s of %s' % (
-            files, files_total, bytes2human(size), bytes2human(size_total))
+        elapsed = now - self.started
+
+        if self.limit is None:
+            details = '%d/%d files, %s of %s' % (
+                files, files_total, bytes2human(size),
+                bytes2human(size_total))
+        else:
+            details = '%d files, %s' % (files, bytes2human(size))
 
         # nothing is known about the speed before some data is read
-        elapsed = now - self.started
         read = size - unread
         if read > 0 and elapsed > 0:
             speed = read / elapsed
@@ -823,12 +834,27 @@ class ProgressMeter:
 
             if done:
                 details += ', %s' % (seconds2human(elapsed))
-            else:
+            elif self.limit is None:
                 left = (size_total - size) / speed
                 details += ', %s left' % (seconds2human(left))
 
-        line = '%s: %d%% (%s)' % (
-            self.title, (float(size) / size_total) * 100, details)
+        if self.limit is None:
+            fraction = float(size) / size_total
+        else:
+            # The check ends at the limit or when all the data is read,
+            # whichever comes first, so the one which is closer is how
+            # far it is. A limit of 0 is over at once.
+            fraction = 1.0 if self.limit == 0 else elapsed / self.limit
+            if size_total > 0:
+                fraction = max(fraction, float(size) / size_total)
+
+            # the check stops at the limit, which is what is left
+            if not done:
+                details += ', %s left' % (
+                    seconds2human(max(self.limit - elapsed, 0)))
+
+        line = '%s: %d%% (%s)' % (self.title, min(fraction, 1) * 100,
+                                  details)
 
         # overwrite what is left from a longer previous line
         padding = ' ' * (self.width - len(line))
@@ -862,9 +888,11 @@ class ProgressMeter:
 
     # The meter goes to stream, stderr by default, and only when it is
     # a terminal: stdout has only the output of the command, and a log
-    # or a mail of cron does not get the lines of the meter.
-    def __init__(self, title, quiet, stream=None):
+    # or a mail of cron does not get the lines of the meter. limit is
+    # the --time-limit in seconds, see update().
+    def __init__(self, title, quiet, stream=None, limit=None):
         self.title = title
+        self.limit = limit
         self.stream = sys.stderr if stream is None else stream
         self.quiet = quiet or not self.stream.isatty()
         self.updated = None
@@ -2827,7 +2855,8 @@ def cmd_check(args):
               len(changes))
         sys.exit(EXIT_DIFFERENCES)
 
-    progress = ProgressMeter('Checking', args.quiet)
+    progress = ProgressMeter('Checking', args.quiet,
+                             limit=args.time_limit)
 
     state = load_state()
     checked = {}
@@ -3426,10 +3455,15 @@ file is always checked. The files are checked in the order of the
 time of their last check, the oldest first, and one which was never
 checked counts as checked when it was added, so every run goes on where
 the last one stopped and all the files get their turn. Without the
-limit all the files are checked, in the order of their names. When
-the limit stops the check, the last line tells how many files were not
-checked. That is not an error: the exit code is the one of the files
-which were checked.
+limit all the files are checked, in the order of their names. With the
+limit the progress meter cannot know how many files fit in the time,
+so it shows only the files and the data done so far, the speed and
+the time left of the limit. Its percent is the larger of the part of
+the time and the part of all the data which is used, as the check
+ends at the first of the two. When the limit stops the
+check, the last line tells how many files were not checked. That is
+not an error: the exit code is the one of the files which were
+checked.
 
 The time of the last check of each file is kept in .vrfdir/state.json
 (see FORMAT.md), which check saves at its end, also after Ctrl-C. It
