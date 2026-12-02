@@ -101,17 +101,6 @@ checked, and the time of the add (`added` in manifest.json) counts as
 a check. A failure to save it is a warning. See also the item of a
 read-only filesystem below.
 
-## cmd_rm: implement
-
-Make it possible to remove files from json. Also can take
-directories as argument. It takes the lock of the repository like
-add.
-
-Until then there is no way to remove a file which still exists:
-manifest.json has a checksum of its content and vrfdir refuses a
-manifest.json which was edited by hand. 'vrfdir refresh' removes
-only the deleted files.
-
 ## add syslog support
 
 Make it possible to send logs to syslog, could be enabled like with
@@ -182,9 +171,9 @@ with loop mounted exFAT and vfat images, both behave the same:
   `.VRFDIR/lock`, `.VRFDIR/manifest.json` and
   `.VRFDIR/manifest.json.bak`. status shows them as `C`, and check
   refuses with "3 file(s) deleted or changed" from then on, as
-  manifest.json changes with every save. Most likely nothing can
-  remove them, see cmd_rm above. `vrfdir add .` finds `.vrfdir`
-  with its real name and skips it, as it should.
+  manifest.json changes with every save. Only `vrfdir refresh` can
+  remove them, and only after the files are deleted. `vrfdir add .`
+  finds `.vrfdir` with its real name and skips it, as it should.
 
 Whether the filesystem ignores the case has to be found out per
 repository, for example once at the start by comparing the
