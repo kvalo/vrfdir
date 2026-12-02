@@ -2140,17 +2140,26 @@ def upgrade_repo(args):
 
     progress = ProgressMeter('Upgrading', args.quiet)
     interrupted = False
+    output_error = None
     upgraded = modified = failed = 0
+
+    # upgrade() has no result after an exception, the entries tell what
+    # was done
+    def upgraded_so_far():
+        return md5_files - sum(1 for name in repo.files
+                               if is_md5_entry(repo.files[name]))
 
     try:
         (upgraded, modified, failed) = repo.upgrade(names, progress)
     except KeyboardInterrupt:
         progress.interrupt()
         interrupted = True
-
-        # upgrade() has no result then, the entries tell what was done
-        upgraded = md5_files - sum(1 for name in repo.files
-                                   if is_md5_entry(repo.files[name]))
+        upgraded = upgraded_so_far()
+    except OSError as e:
+        # upgrade() handles the reads of the files, this is a failed
+        # write of the output. main() tells it after the save.
+        output_error = e
+        upgraded = upgraded_so_far()
 
     # A repository of an older format is converted by the write, also
     # when no checksum had to be replaced.
@@ -2161,6 +2170,9 @@ def upgrade_repo(args):
     # not lost
     if upgraded > 0 or converted:
         write_repo(repo, 'the upgraded repository was not saved')
+
+    if output_error is not None:
+        raise output_error
 
     if interrupted:
         if upgraded > 0:

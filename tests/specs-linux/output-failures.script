@@ -36,35 +36,49 @@ cat stderr.txt >&2
 check_exit 3 scan > /dev/full
 check_exit 3 --help > /dev/full
 
-# More M lines than the buffer of stdout holds, so that the write
-# fails in the middle of check and upgrade. It is a failed output,
-# not a file which cannot be read.
+# Many more M lines than the buffer of stdout holds (600 KiB in check,
+# 300 KiB in upgrade), also with the 128 KiB buffer of some versions of
+# Python, so that the write fails in the middle of check and upgrade.
+# It is a failed output, not a file which cannot be read.
 mkdir many
-long=$(printf '%0100d' 0)
-for i in $(seq 1 200); do
+long=$(printf '%0200d' 0)
+for i in $(seq 1 3000); do
     echo aaaa > "many/$i-$long"
 done
 "$SRCDIR/vrfdir" add --quiet many
-for i in $(seq 1 200); do
+for i in $(seq 1 3000); do
     echo bbbb > "many/$i-$long"
 done
 check_exit 3 check --quiet > /dev/full
 cat stderr.txt >&2
 
-# the same files with an MD5 checksum, which upgrade reads
+# The same files with an MD5 checksum, every other one wrong. upgrade
+# saves the files it upgraded before the output failed.
+md5=$(echo bbbb | md5sum | cut -d' ' -f1)
 rm -r .vrfdir
 mkdir .vrfdir
 {
     printf '[{"version": 2, "files": {'
-    for i in $(seq 1 200); do
+    for i in $(seq 1 3000); do
         [ "$i" = 1 ] || printf ', '
+        if [ $((i % 2)) = 0 ]; then
+            sum=$md5
+        else
+            sum=e5828c564f71fea3a12dde8bd5d27063
+        fi
         printf '"many/%s-%s": {"checksum": "md5:%s", "size": 5}' \
-            "$i" "$long" e5828c564f71fea3a12dde8bd5d27063
+            "$i" "$long" "$sum"
     done
     printf '}}]\n'
 } > .vrfdir/manifest.json
 check_exit 3 upgrade --quiet > /dev/full
 cat stderr.txt >&2
+sha256=$("$SRCDIR/vrfdir" info --machine-readable | sed -n 's/^sha256=//p')
+if [ "$sha256" -gt 0 ] && [ "$sha256" -lt 1500 ]; then
+    echo some files were upgraded and saved >&2
+else
+    echo "wrong number of upgraded files: $sha256" >&2
+fi
 rm -r many
 
 # The reader has exited, no message as with head. The sleep is to be
