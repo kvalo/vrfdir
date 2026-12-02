@@ -45,6 +45,44 @@ system, is never run and CI stays green.
   a file of its own). A new `test-cases` job needs all test jobs and
   writes the table to the step summary. Update CLAUDE.md.
 
+## add walks the whole repository twice
+
+`vrfdir add FILE` first compares every added file with the directory
+like status does (`verify()`, which walks the whole repository), so
+that nothing is added while an added file is deleted or changed. Then
+`add_paths()` walks the paths it was given again. Even for one new
+file in a repository of millions, add reads every directory, and with
+`add .` it reads all of them twice. That is most of the time of an
+add which has little to hash.
+
+Options to weigh against the rule that nothing is added while an
+added file has changed:
+
+- Keep the result of the first walk and take the files of the given
+  paths from it, so that `add .` walks once. The second walk only
+  finds what appeared in between, which the next add finds anyway.
+- Compare only the added files below the given paths, so that
+  `vrfdir add dir/new` does not depend on the rest. That changes the
+  rule and its help text: a change elsewhere would no longer stop the
+  add.
+
+Either way the unreadable directories of the first walk must still be
+told once, as now.
+
+## a directory which is inside itself
+
+The walk follows every directory which is not a symbolic link or a
+junction. A bind mount of a directory inside itself (Linux, needs
+root) makes the walk of every command endless.
+
+Remembering the device and the inode of the directories above each
+one would find it, but some filesystems (FUSE, SMB, NFS) report inode
+numbers which are not unique or are reused, and then a normal
+subdirectory would look like a loop and fail status and check. A
+check needs something which is right on those too, or has to trust
+the inode only where it is known to be unique. Until then a loop is
+not handled, which is the same as what find and many other tools do.
+
 ## store the modification time of every file (manifest version 4)
 
 refresh accepts only what status sees: deleted files, names which
