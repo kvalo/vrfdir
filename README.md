@@ -70,7 +70,14 @@ a damaged `manifest.json` is reported as such and not as corrupted
 files. Do not edit it by hand, vrfdir refuses the changed file.
 Every save keeps the previous version as
 `.vrfdir/manifest.json.bak`, rename it to `manifest.json` to go
-back one save.
+back one save. [FORMAT.md](FORMAT.md) describes the format of
+`manifest.json`, which also has the times of the repository and the
+files.
+
+vrfdir 0.2.0 and older report a `manifest.json` written by a newer
+vrfdir (format version 4) as damaged. It is not: use the newer
+vrfdir, and do not restore the backup, which has the content before
+the last save.
 
 Create the repository and add all the files:
 

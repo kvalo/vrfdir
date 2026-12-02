@@ -2,11 +2,11 @@
 # SPDX-FileCopyrightText: 2026 Kalle Valo
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# test that a manifest.json of format version 3, the current one, is
-# read as it is. tests/data/manifest-v3.json is a file of the format
-# version 3, written by vrfdir. It must never be regenerated: when the
-# format changes, a new vrfdir has to read this file as it is, see
-# MANIFEST_VERSION.
+# test that a manifest.json of format version 3 is read as it is and
+# converted to the current format by upgrade.
+# tests/data/manifest-v3.json is a file of the format version 3, written
+# by vrfdir. It must never be regenerated: when the format changes, a
+# new vrfdir has to read this file as it is, see MANIFEST_VERSION.
 #
 # Note: this script must use bash, not dash, to be able to correctly
 # create weird filenames!
@@ -49,17 +49,22 @@ echo sha256sum can verify the files with the export
 "$SRCDIR/vrfdir" export | sha256sum -c --quiet
 echo "exit value: ${PIPESTATUS[1]}"
 echo
-echo upgrade has nothing to upgrade
+echo reading does not change the file
+cmp .vrfdir/manifest.json "$SRCDIR/tests/data/manifest-v3.json"
+echo "exit value: $?"
+echo
+echo upgrade converts the file and stores the modification times
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 a dir/b 'space name' empty \
+    "$(printf 'KEV\xc3\x84T')" "$(printf 'iso8859-1: \xc4')" 'back\slash'
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
+"$SRCDIR/vrfdir" info | head -4
+"$SRCDIR/vrfdir" list | cat -v
 echo
 echo a file is corrupted
 printf 'xxxx\n' > a
 "$SRCDIR/vrfdir" check --quiet
-echo "exit value: $?"
-echo
-echo reading does not change the file
-cmp .vrfdir/manifest.json "$SRCDIR/tests/data/manifest-v3.json"
 echo "exit value: $?"
 
 # cleanup

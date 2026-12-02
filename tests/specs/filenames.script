@@ -16,6 +16,8 @@ cd "$DATADIR"
 echo "test space"
 file_space='space foo'
 echo 1234567890 > "$file_space"
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 "$file_space"
 "$SRCDIR/vrfdir" add --quiet "$file_space"
 echo
 
@@ -23,6 +25,7 @@ echo
 echo "test leading dash"
 file_dash='-dash'
 echo 3333333333 > "./$file_dash"
+TZ=UTC0 touch -t 202601010000 "./$file_dash"
 "$SRCDIR/vrfdir" add --quiet "./$file_dash"
 echo
 
@@ -31,6 +34,7 @@ utf8_subdir='utf-8/'
 mkdir -p "$utf8_subdir"
 file_utf8_subdir=$utf8_subdir$(printf 'KEV\303\204TJUHLA')
 echo 2222222222 > "$file_utf8_subdir"
+TZ=UTC0 touch -t 202601010000 "$file_utf8_subdir"
 "$SRCDIR/vrfdir" add --quiet utf-8
 echo
 

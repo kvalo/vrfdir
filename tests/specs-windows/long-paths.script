@@ -11,8 +11,9 @@
 # Already the first directory under long makes the path too long, so
 # that the error is the same whatever the path of $DATADIR is.
 # tests/data/long-paths.json is the manifest.json of this tree, written
-# by vrfdir, so that check has a long path to check also when it cannot
-# be added.
+# by vrfdir in the format version 3, so that check has a long path to
+# check also when it cannot be added. Its files are the same as the ones
+# add stores.
 
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -81,18 +82,20 @@ run() {
 run "add" 0 0 3 0 add --quiet short long
 run "list" 0 2 0 1 list
 
-if [ $long_paths = on ]; then
-    if ! cmp -s .vrfdir/manifest.json "$SRCDIR/tests/data/long-paths.json"
-    then
-        echo "manifest.json differs from tests/data/long-paths.json"
-    fi
-fi
+# the files as add stored them
+cp ../out ../added
 
 echo a repository which has the long path
 cp "$SRCDIR/tests/data/long-paths.json" .vrfdir/manifest.json
+
+if [ $long_paths = on ]; then
+    if ! "$SRCDIR/vrfdir" list | cmp -s - ../added; then
+        echo "the files of tests/data/long-paths.json differ from the added"
+    fi
+fi
 run "status" 0 0 3 0 status
 run "check" 0 0 3 1 check --quiet
 
 # cleanup
 cd .. || exit 1
-rm -fr repo out err
+rm -fr repo out err added

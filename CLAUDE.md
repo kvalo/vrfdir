@@ -130,6 +130,15 @@ of this repository. It is available from
 - Scripts work in `$DATADIR` (temporary directory), call
   `$SRCDIR/vrfdir` and `$SRCDIR/tests/genbackupdata`, and remove
   `.vrfdir` and their data at the end.
+- manifest.json has the time of the save and of the add and the
+  version of vrfdir. `./check` exports `VRFDIR_TEST_NOW` (seconds
+  since the epoch, 2026-01-01T00:00:00Z) and `VRFDIR_TEST_WRITER`
+  (`test`), which vrfdir uses instead of the real ones, so that the
+  output is the same every time. Only `manifest-json-times` tests the
+  real ones. It also stores the modification time of every file, so a
+  test whose output has the content or the checksum of manifest.json
+  sets the time of its files with
+  `TZ=UTC0 touch -t 202601010000 FILE...` before the add.
 - A test which pipes `vrfdir export` to `sha256sum -c` with a name
   with a backslash or a newline calls
   `"$SRCDIR/tests/skip-if-sha256sum-broken" || exit 0` first. It
@@ -197,7 +206,8 @@ commands, signals, fault injection and unreadable files.
   `pytest.mark.skipif` on the real platform, so that it runs when the
   tests are run on that system.
 - Same as the other tests: nothing which depends on the machine
-  (locale, environment).
+  (locale, environment). The `fixed_clock` fixture of `conftest.py`
+  sets the variables of the time and the version, like `./check`.
 - pytest is only for the tests, vrfdir itself stays standard library
   only.
 
@@ -219,12 +229,23 @@ commands, signals, fault injection and unreadable files.
   `md5:...` for the files of the older versions until `vrfdir
   upgrade`), version 3 adds the top-level `checksum` of the content
   (`manifest_checksum()`, verified on every read, the older versions
-  have none). A repository of version 0 has `.vrfdir/hashes.json` (the
-  old name) which is still read when there is no `manifest.json`.
-  Both are converted in memory when loaded and the next write
-  converts the file: `manifest.json` is written, then the old file is
-  removed. `tests/data/hashes-v0.json` and `tests/data/manifest-v*.json`
-  are the real files of those versions, never regenerate them.
+  have none). Version 4 is a bare object instead of the object in a
+  list, written as UTF-8 with one file per line, and adds `created`
+  and `modified` of the repository and `mtime` and `added` of the
+  files. It has a closed schema: every key is known and covered by
+  the checksum, an unknown key is damage. A repository of version 0
+  has `.vrfdir/hashes.json` (the old name) which is still read when
+  there is no `manifest.json`. All are converted in memory when
+  loaded and the next write converts the file: `manifest.json` is
+  written, then the old file is removed.
+  `tests/data/hashes-v0.json` and `tests/data/manifest-v*.json` are
+  the real files of those versions, never regenerate them.
+- FORMAT.md is the specification of `manifest.json` and of its
+  checksum for other programs. The checksum is defined field by field
+  and byte by byte, never by how a library serializes the data, so
+  that it can be calculated in any language. A format change updates
+  FORMAT.md in the same commit, `test_example_of_format_md` checks
+  its example against the code.
 - Exit codes are tested behaviour and mean the same in every
   command: 0 success, 1 differences (`status`, and `add`, `check`
   and `upgrade` when the names or the sizes differ), 2 corruption

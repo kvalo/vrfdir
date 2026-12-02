@@ -25,6 +25,8 @@ echo bbbb > "$cr"
 echo cccc > "$fake"
 echo dddd > 'back\slash'
 echo eeee > 'back\nslash'
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 "$nl" "$cr" "$fake" 'back\slash' 'back\nslash'
 "$SRCDIR/vrfdir" add --quiet .
 echo "exit value: $?"
 echo

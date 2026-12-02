@@ -2,10 +2,11 @@ Error: the repository .vrfdir/manifest.json is damaged: it is empty
 Error: the repository .vrfdir/manifest.json is damaged: it is not valid JSON (line 1, column 1)
 Error: the repository .vrfdir/manifest.json is damaged: it is not valid JSON (line 2, column 26)
 Error: the repository .vrfdir/manifest.json is damaged: it is not a text file
-Error: the repository .vrfdir/manifest.json is damaged: the version or the list of the files is missing
+Error: the repository .vrfdir/manifest.json is damaged: invalid version 2
+Error: the repository .vrfdir/manifest.json is damaged: invalid version 4
 Error: the repository .vrfdir/manifest.json is damaged: the version or the list of the files is missing
 Error: the repository .vrfdir/manifest.json is damaged: invalid version 0
-Error: the repository .vrfdir/manifest.json has format version 4 but this vrfdir knows only version 3, it was written by a newer vrfdir
+Error: the repository .vrfdir/manifest.json has format version 5 but this vrfdir knows only version 4, it was written by a newer vrfdir
 Error: the repository .vrfdir/manifest.json is damaged: invalid file name 'bad-\ud800-name'
 Error: the repository .vrfdir/manifest.json is damaged: invalid checksum or size of a
 Error: the repository .vrfdir/manifest.json is damaged: the version or the list of the files is missing
@@ -17,6 +18,15 @@ Error: the repository .vrfdir/manifest.json is damaged: invalid checksum of a
 Error: the repository .vrfdir/manifest.json is damaged: invalid checksum of a
 Error: the repository .vrfdir/manifest.json is damaged: invalid checksum or size of a
 Error: the repository .vrfdir/manifest.json is damaged: invalid checksum of a
+Error: the repository .vrfdir/manifest.json is damaged: invalid 'created' of the repository
+Error: the repository .vrfdir/manifest.json is damaged: invalid 'created' of the repository
+Error: the repository .vrfdir/manifest.json is damaged: invalid 'created' of the repository
+Error: the repository .vrfdir/manifest.json is damaged: invalid 'created' of the repository
+Error: the repository .vrfdir/manifest.json is damaged: invalid 'modified' of the repository
+Error: the repository .vrfdir/manifest.json is damaged: unknown key 'comment' in the repository
+Error: the repository .vrfdir/manifest.json is damaged: unknown key 'comment' in the entry of a
+Error: the repository .vrfdir/manifest.json is damaged: invalid modification time of a
+Error: the repository .vrfdir/manifest.json is damaged: invalid time of the add of a
 Error: the repository .vrfdir/manifest.json is damaged: invalid version False
 Error: the repository .vrfdir/manifest.json is damaged: it is not valid JSON
 Error: cannot read the repository .vrfdir/manifest.json: Permission denied

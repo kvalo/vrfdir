@@ -13,6 +13,8 @@ cd "$DATADIR"
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 a b c
 "$SRCDIR/vrfdir" add --quiet a b c
 
 "$SRCDIR/vrfdir" info

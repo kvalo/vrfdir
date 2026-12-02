@@ -113,9 +113,12 @@ def test_checksum_and_size(vrfdir, tmp_path):
     path = tmp_path / 'data'
     path.write_bytes(b'a')
 
+    # NTFS has the time in units of 100 ns
+    os.utime(path, ns=(10 ** 18, 1767225600123456700))
+
     assert vrfdir.checksum_and_size(str(path), 'sha256') == (
         'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb',
-        1)
+        1, 1767225600123456700)
 
 
 def test_checksums_and_size_reads_once(vrfdir, tmp_path, monkeypatch):
@@ -133,7 +136,7 @@ def test_checksums_and_size_reads_once(vrfdir, tmp_path, monkeypatch):
 
     assert vrfdir.checksums_and_size(str(path), ['sha256', 'md5']) == (
         [hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()],
-        len(data))
+        len(data), os.stat(path).st_mtime_ns)
     assert len(calls) == 1
 
 

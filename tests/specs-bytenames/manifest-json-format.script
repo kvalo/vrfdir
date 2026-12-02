@@ -3,8 +3,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # test the exact content of manifest.json which vrfdir writes for the
-# names which cannot be files on every system: a backslash, a tab and a
-# byte which is not valid UTF-8. The rest is in tests/specs.
+# names which cannot be files on every system: a backslash, a tab, a
+# newline and a byte which is not valid UTF-8. The rest is in
+# tests/specs.
 #
 # Note: this script must use bash, not dash, to be able to correctly
 # create weird filenames!
@@ -18,18 +19,23 @@ cd "$DATADIR" || exit 1
 echo bbbb > 'back\slash'
 echo dddd > "$(printf 'iso8859-1: \xc4')"
 echo eeee > "$(printf 'tab:\tname')"
+echo ffff > "$(printf 'new\nline')"
+# the modification time is in manifest.json
+TZ=UTC0 touch -t 202601010000 'back\slash' "$(printf 'iso8859-1: \xc4')" \
+    "$(printf 'tab:\tname')" "$(printf 'new\nline')"
 echo add
 "$SRCDIR/vrfdir" add --quiet 'back\slash' "$(printf 'iso8859-1: \xc4')" \
-    "$(printf 'tab:\tname')"
+    "$(printf 'tab:\tname')" "$(printf 'new\nline')"
 cat .vrfdir/manifest.json
 
-# json.dumps() has to escape everything, also a byte which is not
-# valid UTF-8
-echo only ASCII, one line
-if LC_ALL=C grep -q '[^ -~]' .vrfdir/manifest.json; then
-    echo manifest.json has other than printable ASCII
+# The control characters are escaped, so every file is on a line of its
+# own. A byte which is not valid UTF-8 is escaped too (\udcc4), the
+# expected output is UTF-8. wc of BSD puts spaces before the number.
+echo one line for each file, no control characters
+if LC_ALL=C grep -q '[[:cntrl:]]' .vrfdir/manifest.json; then
+    echo manifest.json has a control character
 fi
-echo "lines: $(wc -l < .vrfdir/manifest.json)"
+echo "lines: $(wc -l < .vrfdir/manifest.json | tr -d ' ')"
 
 # The old versions wrote the backslash which md5sum prints before the
 # checksum of a name with a backslash. It is removed when the file is
@@ -41,9 +47,10 @@ cat > .vrfdir/manifest.json << 'JSON'
 [{"version": 1, "files": {"back\\slash": {"md5sum": "\\4c7a5c6a43c8f3acf66b21e20b2ed2a9", "size": 5}}}]
 JSON
 echo ffff > f
+TZ=UTC0 touch -t 202601010000 f
 "$SRCDIR/vrfdir" add --quiet f
 cat .vrfdir/manifest.json
 
 # cleanup
 rm -fr .vrfdir 'back\slash' f "$(printf 'iso8859-1: \xc4')" \
-   "$(printf 'tab:\tname')"
+   "$(printf 'tab:\tname')" "$(printf 'new\nline')"

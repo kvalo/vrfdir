@@ -1,0 +1,94 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test the times and the version of vrfdir in manifest.json. ./check
+# sets VRFDIR_TEST_NOW and VRFDIR_TEST_WRITER so that the other tests
+# have the same output every time, the first part here runs without
+# them to test the real ones. Their values are not known, so only their
+# form and range are compared.
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+saved_now=$VRFDIR_TEST_NOW
+saved_writer=$VRFDIR_TEST_WRITER
+unset VRFDIR_TEST_NOW VRFDIR_TEST_WRITER
+
+# value KEY: the value of KEY in 'vrfdir info --machine-readable'
+value() {
+    "$SRCDIR/vrfdir" info --machine-readable | sed -n "s/^$1=//p"
+}
+
+# in_order A B C: A <= B <= C, a time compares as text
+in_order() {
+    if printf '%s\n' "$1" "$2" "$3" | LC_ALL=C sort -c 2> /dev/null; then
+        echo "in order"
+    else
+        echo "not in order: $1 $2 $3"
+    fi
+}
+
+echo the real time and version
+before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+"$SRCDIR/vrfdir" add --quiet a
+after=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+in_order "$before" "$(value created)" "$after"
+in_order "$before" "$(value modified)" "$after"
+grep -o '"added": "[^"]*"' .vrfdir/manifest.json | \
+    sed 's/"added": "\(.*\)"/\1/' > added.txt
+in_order "$before" "$(cat added.txt)" "$after"
+version=$("$SRCDIR/vrfdir" --version | sed -n '1s/^vrfdir //p')
+if [ "$(value created.writer)" = "$version" ] &&
+       [ "$(value modified.writer)" = "$version" ]; then
+    echo "the version of --version"
+else
+    echo "wrong version: $(value created.writer) $(value modified.writer)"
+fi
+value created.version
+if grep -q '"mtime": [0-9][0-9]*, ' .vrfdir/manifest.json; then
+    echo "the modification time is stored"
+fi
+rm -fr .vrfdir a added.txt
+
+VRFDIR_TEST_NOW=$saved_now
+VRFDIR_TEST_WRITER=$saved_writer
+export VRFDIR_TEST_NOW VRFDIR_TEST_WRITER
+
+echo
+echo a save which changes nothing keeps the time of the last change
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+"$SRCDIR/vrfdir" add --quiet a
+cp .vrfdir/manifest.json manifest.json
+cp .vrfdir/manifest.json.bak manifest.json.bak
+VRFDIR_TEST_NOW=1767229200 VRFDIR_TEST_WRITER=other \
+    "$SRCDIR/vrfdir" add --quiet a
+echo "exit value: $?"
+cmp .vrfdir/manifest.json manifest.json && echo "manifest.json is the same"
+cmp .vrfdir/manifest.json.bak manifest.json.bak && echo "the backup is the same"
+
+echo
+echo a save which changes something sets it
+echo bbbb > b
+VRFDIR_TEST_NOW=1767229200 VRFDIR_TEST_WRITER=other \
+    "$SRCDIR/vrfdir" add --quiet b
+echo "exit value: $?"
+"$SRCDIR/vrfdir" info | sed -n '/^Created/p; /^Modified/p'
+grep -o '"[ab]": {[^}]*"added": "[^"]*"' .vrfdir/manifest.json | \
+    sed 's/"checksum": "[^"]*", "size": [0-9]*, "mtime": [0-9]*, //'
+cmp .vrfdir/manifest.json.bak manifest.json && \
+    echo "the backup is the version before"
+rm -fr .vrfdir a b manifest.json manifest.json.bak
+
+echo
+echo a wrong value of the variables of the tests
+VRFDIR_TEST_NOW=yesterday "$SRCDIR/vrfdir" init
+echo "exit value: $?"
+VRFDIR_TEST_WRITER='a b' "$SRCDIR/vrfdir" init
+echo "exit value: $?"
+if [ -e .vrfdir ]; then
+    echo ".vrfdir was created"
+fi

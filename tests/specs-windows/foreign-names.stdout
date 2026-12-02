@@ -59,7 +59,8 @@ Largest files:
         5 B  a
 exit value: 0
 vrfdir upgrade
-repository converted to the latest format (version 3)
+repository converted to the latest format (version 4)
+1 file(s) got their modification time
 1 file(s) upgraded to SHA-256
 exit value: 0
 vrfdir list

@@ -1,0 +1,155 @@
+# The format of manifest.json
+
+<!--
+SPDX-FileCopyrightText: 2026 Kalle Valo
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+vrfdir stores the repository in `.vrfdir/manifest.json`. This file
+describes the format version 4, which vrfdir writes, and the older
+versions, which it still reads, so that the file can be read and
+checked without vrfdir. `MANIFEST_VERSION` in `vrfdir` is the version
+it writes. A format change needs a new version.
+
+## Version 4
+
+The file is a JSON object (RFC 8259) in UTF-8:
+
+    manifest.json                   a JSON object
+    |-- version    4                int, the format version
+    |-- checksum   "sha256:<hex>"   of the content, see Checksum
+    |-- created                     null when not known
+    |   |-- time      "2026-01-01T00:00:00Z"
+    |   |-- writer    "0.3.0"       vrfdir which ran init
+    |   `-- version   4             the format which init wrote
+    |-- modified                    the last save which changed it
+    |   |-- time      "2026-01-02T12:30:00Z"
+    |   `-- writer    "0.3.0"       vrfdir which saved it
+    `-- files                       name -> entry
+        `-- "<name>"
+            |-- checksum  "sha256:<hex>" or "md5:<hex>"
+            |-- size      1             bytes
+            |-- mtime     1767225600000000000   optional
+            `-- added     "2026-01-01T00:00:00Z"  optional
+
+- `version` is the int 4.
+- `checksum` is `sha256:` and 64 lowercase hexadecimal digits, the
+  checksum of the content described below.
+- `created` is the time when `vrfdir init` created the repository,
+  the version of that vrfdir and the format version it wrote. It is
+  null when it is not known: a repository converted from an older
+  version.
+- `modified` is the time of the last save which changed the content
+  and the version of the vrfdir which made it. It is null only in a
+  backup of a file of version 0.
+- A time is UTC in the form `YYYY-MM-DDThh:mm:ssZ`. A writer is one or
+  more printable ASCII characters without a space. The `version` of
+  `created` is an int from 4 up to the version of the file.
+- `files` has an entry for every added file. The key is the name of
+  the file relative to the top directory of the repository, with `/`
+  between the directories on every system. A name is a sequence of
+  bytes: it is decoded as UTF-8, and a byte which is not valid UTF-8
+  is the code point U+DC80 + the byte (U+DCC4 for the byte 0xC4,
+  Python's `surrogateescape`). Such a code point is written as an
+  escape, `\udcc4`, as it cannot be written as UTF-8. A name is never
+  empty and has no NUL.
+- `checksum` of an entry is the algorithm, a colon and the lowercase
+  hexadecimal digits: `sha256:` and 64 digits, or `md5:` and 32
+  digits for the files which an older vrfdir added. `size` is the
+  size of the file in bytes, an int which is not negative.
+- `mtime` is the modification time of the file when it was hashed, in
+  nanoseconds since the epoch (an int, it can be negative). `added`
+  is the time when add or refresh stored the entry. An entry from an
+  older version has neither, until `vrfdir upgrade` stores the
+  modification time which the file has then, without reading it.
+- There are no other keys. A file with another key, or without one of
+  the keys which are not optional, is damaged.
+
+vrfdir writes the object with the files one per line, sorted by the
+bytes of the name, so that a change of one file is a change of one
+line. The order and the white space do not matter when the file is
+read, the checksum is calculated from the values.
+
+## Checksum
+
+The checksum is SHA-256 of a sequence of bytes, written as `sha256:`
+and the hexadecimal digits. The sequence starts with the ASCII text
+`vrfdir manifest 4` and a newline. Then every value follows as a
+field which ends with a NUL byte, in this order:
+
+    created.time created.writer created.version
+    modified.time modified.writer
+    for each file, sorted by the bytes of its name:
+        name checksum size mtime added
+
+- A name is its bytes, see above: UTF-8, and the code point U+DC80 +
+  byte is that byte.
+- An int is in decimal ASCII digits, a negative one with `-` in
+  front, without leading zeros.
+- A time, a writer and a checksum are their ASCII characters.
+- A value which is null or missing is an empty field, only the NUL:
+  `created` null is three empty fields, a missing `mtime` one. A value
+  which is there is never empty, so this cannot be mixed up.
+- The foreign entries, the ones whose name cannot be a file on the
+  system which reads the file, are included like the others.
+
+## Example
+
+A repository with two files, `a` which was added by vrfdir 0.3.0 and
+`café` which has the MD5 checksum and no times of a file of an older
+version. manifest.json is:
+
+    {"version": 4, "checksum": "sha256:1748a17b51fc1abc14e40e941405a138b37b5cc1a681d2afde70984426b00abc", "created": {"time": "2026-01-01T00:00:00Z", "writer": "0.3.0", "version": 4}, "modified": {"time": "2026-01-02T12:30:00Z", "writer": "0.3.0"}, "files": {
+    "a": {"checksum": "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "size": 1, "mtime": 1767225600000000000, "added": "2026-01-01T00:00:00Z"},
+    "café": {"checksum": "md5:0cc175b9c0f1b6a831c399e269772661", "size": 1}
+    }}
+
+Its checksum is the SHA-256 of these bytes, one C string literal per
+line:
+
+    "vrfdir manifest 4\n"
+    "2026-01-01T00:00:00Z\0"
+    "0.3.0\0"
+    "4\0"
+    "2026-01-02T12:30:00Z\0"
+    "0.3.0\0"
+    "a\0"
+    "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb\0"
+    "1\0"
+    "1767225600000000000\0"
+    "2026-01-01T00:00:00Z\0"
+    "caf\xc3\xa9\0"
+    "md5:0cc175b9c0f1b6a831c399e269772661\0"
+    "1\0"
+    "\0"
+    "\0"
+
+`tests/unit/test_manifest_json.py` checks that this example is what
+vrfdir writes and calculates.
+
+## Older versions
+
+vrfdir reads them and the next save converts the file to version 4.
+`created` of a converted file is null, as the time is not known, and
+its entries have no `mtime` and no `added`. `vrfdir upgrade` stores
+the `mtime` of every file which exists with the same size. A key of
+an entry which is not `checksum` (or `md5sum`) or `size` is dropped.
+
+- Version 3: `[{"version": 3, "checksum": ..., "files": {...}}]`, the
+  object in a list. An entry is `{"checksum": ..., "size": ...}`. The
+  checksum is SHA-256 of `vrfdir manifest 3` and a newline, then for
+  each file, sorted by the bytes of its name, the name, the checksum
+  and the size as fields which end with a NUL, as above.
+- Version 2: the same without the `checksum` of the content.
+- Version 1: the same, but an entry has `md5sum` with the 32
+  hexadecimal digits of the MD5 checksum, which may have a backslash
+  in front (md5sum prints it for a name with a backslash or a
+  newline), instead of `checksum`.
+- Version 0: the same as version 1 in `.vrfdir/hashes.json`, which
+  is read when there is no `manifest.json` and removed by the save
+  which writes `manifest.json`.
+
+vrfdir 0.2.0 and older read only the list, so they report a file of
+version 4 as damaged. It is not: use a newer vrfdir, and do not
+restore `manifest.json.bak`, which has the content before the last
+save.

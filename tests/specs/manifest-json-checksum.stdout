@@ -4,6 +4,20 @@ the size of a file
 exit value: 3
 a letter of a name
 exit value: 3
+the time of the creation
+exit value: 3
+the version of vrfdir which created it
+exit value: 3
+the time of the creation is removed
+exit value: 3
+the time of the last change
+exit value: 3
+the modification time of a file
+exit value: 3
+the modification time of a file is removed
+exit value: 3
+the time of the add of a file
+exit value: 3
 the checksum of manifest.json is missing
 exit value: 3
 the version is changed to an older one

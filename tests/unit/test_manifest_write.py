@@ -62,6 +62,43 @@ def test_unchanged_repository_keeps_the_backup(vrfdir, workdir):
     assert read(vrfdir.VRFDIR_BACKUP_PATH) == backup
 
 
+# The time of the last change is the one of the save which changed the
+# content, a save which changes nothing keeps it.
+def test_modified_is_the_time_of_the_last_change(vrfdir, workdir,
+                                                 monkeypatch):
+    def modified():
+        return json.loads(read(vrfdir.VRFDIR_MANIFEST_PATH))['modified']
+
+    vrfdir.VrfdirRepo().write()
+    assert modified() == {'time': '2026-01-01T00:00:00Z', 'writer': 'test'}
+    first = read(vrfdir.VRFDIR_MANIFEST_PATH)
+
+    monkeypatch.setenv('VRFDIR_TEST_NOW', str(1767225600 + 3600))
+    monkeypatch.setenv('VRFDIR_TEST_WRITER', 'other')
+    vrfdir.VrfdirRepo.open().write()
+    assert read(vrfdir.VRFDIR_MANIFEST_PATH) == first
+    assert not os.path.exists(vrfdir.VRFDIR_BACKUP_PATH)
+
+    repo = vrfdir.VrfdirRepo.open()
+    repo.files['a'] = entry()
+    repo.write()
+    assert modified() == {'time': '2026-01-01T01:00:00Z', 'writer': 'other'}
+    assert read(vrfdir.VRFDIR_BACKUP_PATH) == first
+
+
+# A new repository which has the times of init keeps them.
+def test_new_repository_keeps_its_times(vrfdir, workdir):
+    repo = vrfdir.VrfdirRepo()
+    repo.created = {'time': '2025-12-31T23:59:59Z', 'writer': '0.3.0',
+                    'version': 4}
+    repo.modified = {'time': '2025-12-31T23:59:59Z', 'writer': '0.3.0'}
+    repo.write()
+
+    j = json.loads(read(vrfdir.VRFDIR_MANIFEST_PATH))
+    assert j['created'] == repo.created
+    assert j['modified'] == repo.modified
+
+
 def test_second_write_backs_up_the_first(vrfdir, workdir):
     vrfdir.VrfdirRepo().write()
     repo = vrfdir.VrfdirRepo.open()
@@ -88,11 +125,18 @@ def test_legacy_backup_is_a_manifest(vrfdir, workdir):
     assert not (workdir / vrfdir.VRFDIR_LEGACY_PATH).exists()
     assert not (workdir / (vrfdir.VRFDIR_LEGACY_PATH + '.bak')).exists()
 
+    # the old file converted, it has no times
     backup = vrfdir.VrfdirRepo(read(vrfdir.VRFDIR_BACKUP_PATH))
     assert backup.version == vrfdir.MANIFEST_VERSION
     assert backup.files == {'a': entry('md5:' + MD5_A)}
-    assert json.loads(read(vrfdir.VRFDIR_MANIFEST_PATH))[0]['files'] == {
-        'a': entry('md5:' + MD5_A), 'b': entry()}
+    assert backup.created is None
+    assert backup.modified is None
+
+    j = json.loads(read(vrfdir.VRFDIR_MANIFEST_PATH))
+    assert j['files'] == {'a': entry('md5:' + MD5_A), 'b': entry()}
+    assert j['created'] is None
+    assert j['modified'] == {'time': '2026-01-01T00:00:00Z',
+                             'writer': 'test'}
 
 
 def test_no_temporary_files_are_left(vrfdir, workdir):
@@ -140,17 +184,15 @@ def test_write_with_a_wrong_checksum_keeps_the_old_file(
 
     # The file is written as it was meant to be, but the checksum in
     # it is not the one of the content, like with a bug in dump_json().
-    real_checksum = vrfdir.manifest_checksum
-    calls = []
+    real_dump = vrfdir.VrfdirRepo.dump_json
 
-    def first_wrong(version, files):
-        calls.append(version)
-        checksum = real_checksum(version, files)
-        if len(calls) == 1:
-            checksum = checksum[:-1] + ('0' if checksum[-1] != '0' else '1')
-        return checksum
+    def wrong_dump(self):
+        buf = real_dump(self)
+        right = self.checksum
+        self.checksum = right[:-1] + ('0' if right[-1] != '0' else '1')
+        return buf.replace(right, self.checksum, 1)
 
-    monkeypatch.setattr(vrfdir, 'manifest_checksum', first_wrong)
+    monkeypatch.setattr(vrfdir.VrfdirRepo, 'dump_json', wrong_dump)
 
     with pytest.raises(vrfdir.SaveError):
         repo.write()

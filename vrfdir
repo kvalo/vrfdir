@@ -98,7 +98,47 @@ def print_environment():
         print('  %-15s%s' % (label + ':', value))
 
 
-MANIFEST_VERSION = 3
+# The current time as the seconds since the epoch, or the time the
+# tests set in TEST_NOW_VARIABLE. run_command() checks the variable
+# before anything else, so later calls do not fail.
+def now():
+    value = os.environ.get(TEST_NOW_VARIABLE)
+    if value is None:
+        return time.time()
+
+    try:
+        return int(value)
+    except ValueError:
+        raise VrfdirError('invalid value of %s: %a' %
+                          (TEST_NOW_VARIABLE, value))
+
+
+# the time as it is in manifest.json, see TIME_RE
+def format_time(secs):
+    return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(secs))
+
+
+# a time of manifest.json as 'vrfdir info' shows it
+def time_for_info(text):
+    return '%s %s UTC' % (text[:10], text[11:19])
+
+
+# The version of vrfdir which is stored in manifest.json, or the one
+# the tests set in TEST_WRITER_VARIABLE, as the hash of a git build
+# changes with every change of the script.
+def writer():
+    value = os.environ.get(TEST_WRITER_VARIABLE)
+    if value is None:
+        return version_string()
+
+    if not WRITER_RE.fullmatch(value):
+        raise VrfdirError('invalid value of %s: %a' %
+                          (TEST_WRITER_VARIABLE, value))
+
+    return value
+
+
+MANIFEST_VERSION = 4
 
 # The manifest.json of this version has the MD5 checksum in the 'md5sum'
 # key, without the algorithm. It is still read and converted to
@@ -113,6 +153,34 @@ ALGORITHM_MANIFEST_VERSION = 2
 # manifest_checksum(). The older ones are read without it.
 CHECKSUMMED_MANIFEST_VERSION = 3
 MANIFEST_CHECKSUM_RE = re.compile('sha256:[0-9a-f]{64}')
+
+# The first version which is a JSON object and not a list with the
+# object in it, with the times of the repository ('created' and
+# 'modified') and of the files ('mtime' and 'added'). Every key is
+# known, see FORMAT.md.
+TIMES_MANIFEST_VERSION = 4
+
+# the keys of the object and of its parts in TIMES_MANIFEST_VERSION
+MANIFEST_KEYS = ('version', 'checksum', 'created', 'modified', 'files')
+CREATED_KEYS = ('time', 'writer', 'version')
+MODIFIED_KEYS = ('time', 'writer')
+ENTRY_KEYS = ('checksum', 'size', 'mtime', 'added')
+
+# A character which cannot be encoded to UTF-8, see json_text()
+SURROGATE_RE = re.compile('[\ud800-\udfff]')
+
+# A time in manifest.json: UTC, ISO 8601 with seconds
+TIME_RE = re.compile('[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
+
+# the version of the vrfdir which wrote manifest.json, printed by info
+WRITER_RE = re.compile('[!-~]+')
+
+# Only the tests set these: the time which vrfdir uses as the current
+# one (seconds since the epoch) and the version of vrfdir which it
+# stores in manifest.json, so that the output of the tests is the
+# same every time. See now() and writer().
+TEST_NOW_VARIABLE = 'VRFDIR_TEST_NOW'
+TEST_WRITER_VARIABLE = 'VRFDIR_TEST_WRITER'
 
 # What the manifest was called before MANIFEST_VERSION 1. It is still
 # read when there is no manifest.json and removed by the next write.
@@ -209,11 +277,12 @@ class Digests:
 
 
 # The checksums of the algorithms, as the md5sum or the sha256sum
-# command prints them, and the size of the same open file, as
-# ([checksum, ...], size). The file is read once. A file which is
-# changed while it is read, also one which is renamed over, would give
-# a size which does not match the checksum: FileChangedError when the
-# size or the modification time differs after the file was read.
+# command prints them, and the size and the modification time
+# (st_mtime_ns) of the same open file, as ([checksum, ...], size,
+# mtime). The file is read once. A file which is changed while it is
+# read, also one which is renamed over, would give a size which does
+# not match the checksum: FileChangedError when the size or the
+# modification time differs after the file was read.
 def checksums_and_size(filename, algorithms):
     # unbuffered, file_digest() reads the file in big blocks itself
     with open(filename, 'rb', buffering=0, opener=open_nofollow) as f:
@@ -225,13 +294,13 @@ def checksums_and_size(filename, algorithms):
             (after.st_size, after.st_mtime_ns)):
         raise FileChangedError('it changed while it was read')
 
-    return (digests.hexdigests(), before.st_size)
+    return (digests.hexdigests(), before.st_size, before.st_mtime_ns)
 
 
-# The same with one algorithm, as (checksum, size)
+# The same with one algorithm, as (checksum, size, mtime)
 def checksum_and_size(filename, algorithm):
-    ([digest], size) = checksums_and_size(filename, [algorithm])
-    return (digest, size)
+    ([digest], size, mtime) = checksums_and_size(filename, [algorithm])
+    return (digest, size, mtime)
 
 
 # The stored checksum 'sha256:abc...' as ('sha256', 'abc...')
@@ -242,6 +311,12 @@ def split_checksum(checksum):
 
 def is_md5_entry(entry):
     return entry['checksum'].startswith('md5:')
+
+
+# An entry which upgrade changes: it has the MD5 checksum, or no
+# modification time as an entry of an older version
+def needs_upgrade(entry):
+    return is_md5_entry(entry) or 'mtime' not in entry
 
 
 # Whether the name is a .vrfdir directory or inside one, at any depth.
@@ -806,19 +881,45 @@ def damaged_error(reason, path=VRFDIR_MANIFEST_PATH):
 
 
 # The checksum of the content of manifest.json, which is stored in it
-# so that a flipped bit in a name, a checksum or a size is noticed.
-# files has the keys and the entries as they are in manifest.json, the
-# foreign ones too. It is calculated from the values and not from the
-# text of the file, so the formatting of the JSON does not matter. A
-# name cannot have a NUL, so it separates the fields.
-def manifest_checksum(version, files):
+# so that a flipped bit in a name, a checksum, a size or a time is
+# noticed. files has the keys and the entries as they are in
+# manifest.json, the foreign ones too, created and modified are the
+# objects of TIMES_MANIFEST_VERSION or None. It is calculated from the
+# values and not from the text of the file, so the formatting of the
+# JSON does not matter. Each value is a field which ends with a NUL,
+# a name cannot have a NUL and the other values are ASCII without
+# one. A missing value is an empty field, a value which is there is
+# never empty. FORMAT.md describes it for another implementation,
+# keep the two the same.
+def manifest_checksum(version, files, created=None, modified=None):
+    def field(value):
+        if value is None:
+            return b'\0'
+
+        if isinstance(value, int):
+            return b'%d\0' % value
+
+        return value.encode('ascii') + b'\0'
+
+    times = version >= TIMES_MANIFEST_VERSION
+
     h = hashlib.sha256(b'vrfdir manifest %d\n' % version)
+
+    if times:
+        for (part, keys) in ((created, CREATED_KEYS),
+                             (modified, MODIFIED_KEYS)):
+            for key in keys:
+                h.update(field(None if part is None else part[key]))
 
     for key in sorted(files, key=lambda k: k.encode('utf-8',
                                                     'surrogateescape')):
         h.update(key.encode('utf-8', 'surrogateescape') + b'\0')
-        h.update(files[key]['checksum'].encode('ascii') + b'\0')
-        h.update(b'%d\0' % files[key]['size'])
+        h.update(field(files[key]['checksum']))
+        h.update(field(files[key]['size']))
+
+        if times:
+            h.update(field(files[key].get('mtime')))
+            h.update(field(files[key].get('added')))
 
     return 'sha256:' + h.hexdigest()
 
@@ -837,8 +938,11 @@ class VrfdirRepo:
         except (ValueError, RecursionError):
             raise damaged_error('it is not valid JSON', self.path)
 
+        # Before TIMES_MANIFEST_VERSION the object is in a list
+        listed = isinstance(j, list)
+
         try:
-            a = j[0]
+            a = j[0] if listed else j
 
             self.version = a['version']
             fi = a['files']
@@ -852,6 +956,13 @@ class VrfdirRepo:
         # bool is an int in Python and 0.0 == 0, those are not versions
         if type(self.version) is not int or self.version < 0:
             raise damaged_error('invalid version %a' % (self.version,),
+                                self.path)
+
+        # The version decides the form, a newer one is always an object.
+        # The old name was used only before the object.
+        times = self.version >= TIMES_MANIFEST_VERSION
+        if listed == times or (self.legacy and not listed):
+            raise damaged_error('invalid version %d' % self.version,
                                 self.path)
 
         if self.legacy:
@@ -888,6 +999,9 @@ class VrfdirRepo:
                     not MANIFEST_CHECKSUM_RE.fullmatch(self.checksum)):
                 raise damaged_error('invalid checksum of the repository',
                                     self.path)
+
+        if times:
+            self.load_times(a)
 
         # the entries have the MD5 checksum in 'md5sum'
         md5_format = self.version < ALGORITHM_MANIFEST_VERSION
@@ -929,59 +1043,150 @@ class VrfdirRepo:
                 # newline in its name.
                 checksum = 'md5:' + checksum.lstrip('\\')
 
-                # the same entry with the new key, the other keys stay
-                entry = {'checksum': checksum}
-                entry.update((k, v) for (k, v) in fi[key].items()
-                             if k != 'md5sum')
-                fi[key] = entry
-
             if not CHECKSUM_RE.fullmatch(checksum):
                 raise damaged_error('invalid checksum of %s' %
                                     foreign_name(key), self.path)
+
+            # The keys in the order they are written. An older version
+            # has no other keys which vrfdir knows, they are dropped.
+            entry = {'checksum': checksum, 'size': size}
+            if times:
+                entry.update(self.entry_times(key, fi[key]))
+
+            fi[key] = entry
 
             # A file with this name cannot exist on this system. Keep
             # the entry as it is, the repository can still be used
             # on the system where the file was added.
             if foreign or not is_native_name(name):
-                self.foreign[key] = fi[key]
+                self.foreign[key] = entry
             else:
-                self.files[name] = fi[key]
+                self.files[name] = entry
 
         # Only now, every entry has a valid checksum and size. If the
         # files were damaged instead, check would blame the files.
         if (checksummed and
-                manifest_checksum(self.version, fi) != self.checksum):
+                manifest_checksum(self.version, fi, self.created,
+                                  self.modified) != self.checksum):
             raise damaged_error('its content does not match its checksum. '
                                 'The checksums of the files cannot be '
                                 'trusted, restore %s from a backup' %
                                 self.path, self.path)
 
+    # The times of the repository, created and modified of a manifest
+    # of TIMES_MANIFEST_VERSION or later. Each is null or an object
+    # with exactly the keys it has to have.
+    def load_times(self, a):
+        for key in a:
+            if key not in MANIFEST_KEYS:
+                raise damaged_error('unknown key %a in the repository' % key,
+                                    self.path)
+
+        def valid(part, keys):
+            return (part is None or
+                    (isinstance(part, dict) and set(part) == set(keys) and
+                     isinstance(part['time'], str) and
+                     TIME_RE.fullmatch(part['time']) is not None and
+                     isinstance(part['writer'], str) and
+                     WRITER_RE.fullmatch(part['writer']) is not None))
+
+        created = a.get('created', 0)
+        modified = a.get('modified', 0)
+
+        # the version which created it is at least the first one with
+        # the times and not newer than the file itself, bool is an int
+        if not valid(created, CREATED_KEYS) or (
+                created is not None and
+                (type(created['version']) is not int or
+                 not TIMES_MANIFEST_VERSION <= created['version'] <=
+                 self.version)):
+            raise damaged_error('invalid \'created\' of the repository',
+                                self.path)
+
+        if not valid(modified, MODIFIED_KEYS):
+            raise damaged_error('invalid \'modified\' of the repository',
+                                self.path)
+
+        self.created = created
+        self.modified = modified
+
+    # The times of the entry of key in a manifest of
+    # TIMES_MANIFEST_VERSION, as a dict of the ones it has.
+    def entry_times(self, key, entry):
+        for k in entry:
+            if k not in ENTRY_KEYS:
+                raise damaged_error('unknown key %a in the entry of %s' %
+                                    (k, foreign_name(key)), self.path)
+
+        times = {}
+
+        if 'mtime' in entry:
+            # bool is an int in Python
+            if type(entry['mtime']) is not int:
+                raise damaged_error('invalid modification time of %s' %
+                                    foreign_name(key), self.path)
+
+            times['mtime'] = entry['mtime']
+
+        if 'added' in entry:
+            if (not isinstance(entry['added'], str) or
+                    not TIME_RE.fullmatch(entry['added'])):
+                raise damaged_error('invalid time of the add of %s' %
+                                    foreign_name(key), self.path)
+
+            times['added'] = entry['added']
+
+        return times
+
+    # A value as JSON text. The text is UTF-8, so the real characters
+    # of a name are written. A byte of a name which is not valid UTF-8
+    # is a surrogate (surrogateescape, see name_to_json()), which cannot
+    # be encoded to UTF-8, so it is written as an escape. The control
+    # characters are escaped by json.dumps().
+    @staticmethod
+    def json_text(value):
+        return SURROGATE_RE.sub(lambda m: '\\u%04x' % ord(m.group()),
+                                json.dumps(value, ensure_ascii=False))
+
+    # The content of manifest.json in the format of MANIFEST_VERSION:
+    # the object on the first line, the entries of the files one per
+    # line, sorted by the bytes of the name, so that a change of a file
+    # is a change of one line.
     def dump_json(self):
-        a = {}
-
-        a['version'] = self.version
-
         fi = {}
         for name in self.files:
             fi[name_to_json(name)] = self.files[name]
 
         fi.update(self.foreign)
 
-        self.checksum = manifest_checksum(self.version, fi)
-        a['checksum'] = self.checksum
+        self.checksum = manifest_checksum(MANIFEST_VERSION, fi, self.created,
+                                          self.modified)
 
-        a['files'] = fi
+        a = {'version': MANIFEST_VERSION,
+             'checksum': self.checksum,
+             'created': self.created,
+             'modified': self.modified}
 
-        # This has to write only ASCII (ensure_ascii, the default), the
-        # surrogate escapes in the names cannot be written as UTF-8.
-        buf = json.dumps([a])
-        buf = buf + '\n'
-        return buf
+        # the object without its closing brace
+        lines = [self.json_text(a)[:-1] + ', "files": {']
+
+        keys = sorted(fi, key=lambda k: k.encode('utf-8', 'surrogateescape'))
+        for (i, key) in enumerate(keys):
+            line = '%s: %s' % (self.json_text(key), self.json_text(fi[key]))
+            if i < len(keys) - 1:
+                line = line + ','
+            lines.append(line)
+
+        lines.append('}}')
+
+        return '\n'.join(lines) + '\n'
 
     def add_file(self, name):
-        (digest, size) = checksum_and_size(name, DEFAULT_ALGORITHM)
+        (digest, size, mtime) = checksum_and_size(name, DEFAULT_ALGORITHM)
         self.files[name] = {'checksum': '%s:%s' % (DEFAULT_ALGORITHM, digest),
-                            'size': size}
+                            'size': size,
+                            'mtime': mtime,
+                            'added': format_time(now())}
 
         self.stats['Files'] = self.stats['Files'] + 1
         self.stats['Size'] = self.stats['Size'] + size
@@ -1135,7 +1340,9 @@ class VrfdirRepo:
         return errors
 
     # Compare the files below the directory with the repository. Only
-    # the names and the sizes, does NOT check the checksums!
+    # the names and the sizes, does NOT check the checksums! ok has the
+    # files which look unchanged with their modification time
+    # (st_mtime_ns) as {name: mtime}.
     #
     # unreadable is the list find_files() gives. It is not known if
     # the added files below those names exist, so they are in none of
@@ -1144,7 +1351,7 @@ class VrfdirRepo:
         deleted = []
         conflicted = []
         stats_different = []
-        ok = []
+        ok = {}
         unknown = []
         unreadable = []
 
@@ -1197,7 +1404,7 @@ class VrfdirRepo:
                 continue
 
             # the file looks to be ok (but the checksum is not checked!)
-            ok.append(fullname)
+            ok[fullname] = statinfo.st_mtime_ns
 
         # these cannot exist here
         for key in self.foreign:
@@ -1252,7 +1459,7 @@ class VrfdirRepo:
             # only the read, a failed write of the output is not a
             # file which cannot be read
             try:
-                (digest, size) = checksum_and_size(name, algorithm)
+                (digest, size, _) = checksum_and_size(name, algorithm)
             except OSError as e:
                 progress.interrupt()
                 logger.error('cannot read %s: %s' %
@@ -1313,7 +1520,7 @@ class VrfdirRepo:
 
             # only the read, see check()
             try:
-                ((sha256, md5), size) = checksums_and_size(
+                ((sha256, md5), size, _) = checksums_and_size(
                     name, ['sha256', 'md5'])
             except OSError as e:
                 progress.interrupt()
@@ -1526,6 +1733,7 @@ class VrfdirRepo:
     # The previous content as a valid manifest.json for the backup. The
     # old hashes.json would be refused as manifest.json, so it is
     # written in the current format, without the changes made since.
+    # It has no times, 'created' and 'modified' are null.
     def backup_json(self):
         if not self.legacy:
             return self.raw
@@ -1544,6 +1752,13 @@ class VrfdirRepo:
         self.version = MANIFEST_VERSION
 
         buf = self.dump_json()
+
+        # The content has changed, or the format: this save is the last
+        # modification. A new repository has the time of cmd_init().
+        if buf != self.raw and (self.raw is not None or
+                                self.modified is None):
+            self.modified = {'time': format_time(now()), 'writer': writer()}
+            buf = self.dump_json()
 
         # Nothing changed, keep the backup of the version before. add
         # saves even when there was nothing new to add.
@@ -1643,6 +1858,12 @@ class VrfdirRepo:
         # the checksum of the content, None until it is read or written
         # and in a manifest of an older version
         self.checksum = None
+
+        # The objects 'created' and 'modified' of manifest.json, None
+        # when they are not known: a manifest of an older version, and
+        # 'created' of a repository which was converted from one.
+        self.created = None
+        self.modified = None
 
         # The entries of the manifest whose name cannot be the name of
         # a file on this system, see is_native_name(). The keys are
@@ -1950,6 +2171,12 @@ def cmd_init(args):
                 sys.exit(EXIT_ERROR)
 
         sf = VrfdirRepo()
+
+        created = format_time(now())
+        sf.created = {'time': created, 'writer': writer(),
+                      'version': MANIFEST_VERSION}
+        sf.modified = {'time': created, 'writer': writer()}
+
         write_repo(sf)
 
 
@@ -2308,10 +2535,25 @@ def upgrade_repo(args):
     md5_files = sum(1 for name in repo.files
                     if is_md5_entry(repo.files[name]))
 
+    # An entry of an older version has no modification time. It is
+    # taken from the stat of the walk, the file is not read. A file
+    # which was corrupted since it was added still has its old time,
+    # and one which was edited without a new size gets the new time and
+    # looks like corruption later, never the other way around. These
+    # are saved also when the reads below are interrupted.
+    stamped = 0
+    for (name, mtime) in ok.items():
+        if 'mtime' not in repo.files[name]:
+            entry = dict(repo.files[name], mtime=mtime)
+            repo.files[name] = {k: entry[k] for k in ENTRY_KEYS
+                                if k in entry}
+            stamped = stamped + 1
+
     # The files below a directory which cannot be read are in none of
     # the lists, that is already an error of its own.
     skipped = sum(1 for name in stats_different + conflicted + deleted
-                  if name in repo.files and is_md5_entry(repo.files[name]))
+                  if name in repo.files and
+                  needs_upgrade(repo.files[name]))
 
     # these cannot be read here, they stay as they are
     foreign = sum(1 for key in repo.foreign
@@ -2347,18 +2589,18 @@ def upgrade_repo(args):
     # A repository of an older format is converted by the write, also
     # when no checksum had to be replaced.
     converted = ((repo.legacy or repo.version != MANIFEST_VERSION) and
-                 not (interrupted and upgraded == 0))
+                 not (interrupted and upgraded == 0 and stamped == 0))
 
     # write also after a failure so that the files upgraded so far are
     # not lost
-    if upgraded > 0 or converted:
+    if upgraded > 0 or stamped > 0 or converted:
         write_repo(repo, 'the upgraded repository was not saved')
 
     if output_error is not None:
         raise output_error
 
     if interrupted:
-        if upgraded > 0:
+        if upgraded > 0 or stamped > 0:
             logger.error('interrupted, the files upgraded so far were saved')
         else:
             logger.error('interrupted')
@@ -2368,6 +2610,9 @@ def upgrade_repo(args):
     if converted:
         print('repository converted to the latest format (version %d)' %
               (MANIFEST_VERSION))
+
+    if stamped > 0:
+        print('%d file(s) got their modification time' % (stamped))
 
     if upgraded > 0:
         print('%d file(s) upgraded to SHA-256' % (upgraded))
@@ -2415,6 +2660,13 @@ def cmd_info(args):
         print('sha256=%d' % sha256)
         print('md5=%d' % stats['Md5'])
         print('foreign=%d' % stats['Foreign'])
+        created = repo.created or {}
+        modified = repo.modified or {}
+        print('created=%s' % created.get('time', ''))
+        print('created.writer=%s' % created.get('writer', ''))
+        print('created.version=%s' % created.get('version', ''))
+        print('modified=%s' % modified.get('time', ''))
+        print('modified.writer=%s' % modified.get('writer', ''))
         for (i, (size, name)) in enumerate(stats['Largest'], 1):
             (marker, name) = escape_name(name)
             print('largest.%d=%s%d %s' % (i, marker, size, name))
@@ -2429,6 +2681,22 @@ def cmd_info(args):
         print('Manifest:     %s' % repo.checksum)
     else:
         print("Manifest:     no checksum (run 'vrfdir upgrade')")
+
+    # an older format has none of the times
+    if repo.version >= TIMES_MANIFEST_VERSION:
+        if repo.created is not None:
+            print('Created:      %s by vrfdir %s (format version %d)' %
+                  (time_for_info(repo.created['time']),
+                   repo.created['writer'], repo.created['version']))
+        else:
+            print('Created:      unknown (converted from an older format)')
+
+        if repo.modified is not None:
+            print('Modified:     %s by vrfdir %s' %
+                  (time_for_info(repo.modified['time']),
+                   repo.modified['writer']))
+        else:
+            print('Modified:     unknown')
 
     print('Files:        %d' % stats['Files'])
     print('Total size:   %s' % bytes2human(stats['Size']))
@@ -2471,6 +2739,11 @@ to the top directory. A repository from an older vrfdir, which
 has .vrfdir/hashes.json instead, is read as it is and converted to
 manifest.json by the next command which saves the repository.
 
+manifest.json has the time when the repository was created and
+when it was last changed, and the version of vrfdir which did it. Of
+every file it has the modification time and the time when it was
+added, these are stored but not compared yet. The times are in UTC.
+
 manifest.json also has a checksum of its own content, and every
 command verifies it when it reads the repository. If it does not
 match, manifest.json is damaged, not the files, and the command
@@ -2500,7 +2773,9 @@ so it never has to be removed by hand.
 
 A repository from an older vrfdir has the MD5 checksum of the files
 it added. They are still checked as before, run 'vrfdir upgrade' to
-replace them with SHA-256 checksums.
+replace them with SHA-256 checksums. vrfdir 0.2.0 and older report a
+repository of the current format as damaged: it is not, use a newer
+vrfdir and do not restore the backup.
 
 Typical use:
 
@@ -2540,7 +2815,8 @@ HELP_INIT = '''\
 Create an empty repository, .vrfdir/manifest.json, in the current
 directory. The current directory has to be the top directory of the
 data, the other commands can be run there or in any directory below
-it.
+it. The repository stores the time of its creation and the version
+of vrfdir, 'vrfdir info' shows them.
 
 An existing repository is never overwritten, init fails if
 .vrfdir/manifest.json or the old .vrfdir/hashes.json already
@@ -2560,7 +2836,8 @@ exit codes:
 
 HELP_ADD = '''\
 Calculate the checksums of the files and store them to the
-repository. With a directory all the files below it are added,
+repository, with the size, the modification time of the file and the
+time of the add. With a directory all the files below it are added,
 'vrfdir add .' adds everything.
 
 The files which are already added are skipped and not read again, so
@@ -2614,7 +2891,8 @@ changed on purpose, the ones 'vrfdir status' shows:
   C  the name is not a regular file anymore, it is removed from the
      repository
   S  the size of the file has changed, its checksum and its size are
-     calculated again
+     calculated again, and its modification time and the time of the
+     add are stored like 'vrfdir add' does
 
 With a directory all the added files below it are refreshed,
 'vrfdir refresh .' refreshes everything. A deleted file or directory
@@ -2775,8 +3053,17 @@ exit codes:
 '''
 
 HELP_UPGRADE = '''\
-Upgrade a repository written by an older vrfdir to the latest format.
-Nothing is done if the repository is already up to date.
+Upgrade a repository written by an older vrfdir to the latest format
+and replace the MD5 checksums of the files with SHA-256 checksums.
+Nothing is done if the repository is already up to date. The time
+when a converted repository was created is not known.
+
+The files of an older format have no modification time. upgrade
+stores the one the file has now, without reading the file, so it
+takes no longer than 'vrfdir status'. A file which was edited since
+it was added without a new size then has the time of the edit, and
+it looks like corruption, not like an edit, when the times are
+compared. The time when the file was added stays unknown.
 
 Files which cannot be upgraded, for example because they were
 changed or deleted, are listed. The rest of the files are still
@@ -2792,8 +3079,8 @@ before a deleted file or a new size (1).
 
 exit codes:
   0    the repository is up to date
-  1    differences: a file is deleted or its size has changed, it was
-       not upgraded
+  1    differences: a file which has to be upgraded is deleted or
+       its size has changed, it was not upgraded
   2    corruption: the content of a file has changed, it was not
        upgraded
   3    error: a file or a directory could not be read, a file changed
@@ -2811,6 +3098,14 @@ Show information about the repository:
                vrfdir verifies every time it reads the repository. A
                repository of an older format has none until
                'vrfdir upgrade' or 'vrfdir add' saves it
+  Created      when 'vrfdir init' created the repository (UTC), the
+               version of that vrfdir and the format it wrote, or
+               unknown for a repository which was converted from an
+               older format
+  Modified     when the content of manifest.json was last changed
+               (UTC) and the version of the vrfdir which did it.
+               Created and Modified are not shown for a repository of
+               an older format, which has neither
   Files        the number of the added files
   Total size   the total size of the added files
   Checksums    how many files have a SHA-256 and how many an MD5
@@ -2824,8 +3119,10 @@ A name with a newline is escaped, see 'vrfdir --help'. Sizes are
 shown in KiB, MiB and so on. With --machine-readable the exact values
 are printed as key=value lines instead, in the order version,
 manifest (empty when there is no checksum), files, size, sha256, md5,
-foreign and largest.N (size in bytes, a space and the name), without
-the hints.
+foreign, created (the time as in manifest.json, 2026-01-31T12:00:00Z),
+created.writer, created.version, modified, modified.writer (empty
+when not known) and largest.N (size in bytes, a space and the name),
+without the hints.
 
 With --full the output ends with an Environment section, for bug
 reports: the version of vrfdir, Python and the system, the encoding
@@ -3026,6 +3323,15 @@ def run_command():
         logger.setLevel(logging.DEBUG)
 
     logger.debug('filesystem encoding: %s', sys.getfilesystemencoding())
+
+    # the variables of the tests, so that a wrong value is not found
+    # in the middle of a command
+    try:
+        now()
+        writer()
+    except VrfdirError as e:
+        logger.error('%s' % e)
+        sys.exit(EXIT_ERROR)
 
     # scan works in the current directory, it has no repository
     if args.func is not cmd_scan:

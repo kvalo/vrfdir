@@ -1,5 +1,6 @@
 a directory which cannot be read is an error, its files are not upgraded
-repository converted to the latest format (version 3)
+repository converted to the latest format (version 4)
+1 file(s) got their modification time
 1 file(s) upgraded to SHA-256
 exit value: 3
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a

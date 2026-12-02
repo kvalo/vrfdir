@@ -60,6 +60,8 @@ ls .vrfdir
 echo
 echo adding converts the old file and keeps what it has
 echo gggg > g
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 g
 "$SRCDIR/vrfdir" add --quiet g
 "$SRCDIR/vrfdir" info | cat -v
 ls .vrfdir
@@ -68,6 +70,8 @@ echo the backup is the old file in the format of manifest.json, without g
 mkdir -p backup/.vrfdir
 cp .vrfdir/manifest.json.bak backup/.vrfdir/manifest.json
 (cd backup && "$SRCDIR/vrfdir" list) | cat -v
+# the old file has no times
+(cd backup && "$SRCDIR/vrfdir" info) | sed -n '/^Created/p; /^Modified/p'
 rm -r backup
 echo
 echo upgrade does not replace the checksum of a corrupted file

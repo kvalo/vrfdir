@@ -13,6 +13,8 @@ cd "$DATADIR" || exit 1
 "$SRCDIR/vrfdir" init
 echo aaaa > a
 echo bbbb > b
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 a b
 "$SRCDIR/vrfdir" add --quiet a b
 
 echo same size, different content
@@ -39,6 +41,7 @@ echo the same file with other spellings
 # add refuses while b has another size
 echo bbbb > b
 echo cccc > c
+TZ=UTC0 touch -t 202601010000 c
 "$SRCDIR/vrfdir" add --quiet c ./c c//
 "$SRCDIR/vrfdir" add --quiet ./a ./b ./c .//c
 echo "exit value: $?"

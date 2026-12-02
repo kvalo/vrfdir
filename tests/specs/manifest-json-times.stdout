@@ -1,0 +1,24 @@
+the real time and version
+in order
+in order
+in order
+the version of --version
+4
+the modification time is stored
+
+a save which changes nothing keeps the time of the last change
+exit value: 0
+manifest.json is the same
+the backup is the same
+
+a save which changes something sets it
+exit value: 0
+Created:      2026-01-01 00:00:00 UTC by vrfdir test (format version 4)
+Modified:     2026-01-01 01:00:00 UTC by vrfdir other
+"a": {"added": "2026-01-01T00:00:00Z"
+"b": {"added": "2026-01-01T01:00:00Z"
+the backup is the version before
+
+a wrong value of the variables of the tests
+exit value: 3
+exit value: 3

@@ -12,6 +12,8 @@ cd "$DATADIR" || exit 1
 "$SRCDIR/vrfdir" init
 echo aaaa > a
 echo bbbb > b
+# a known modification time for the damage below
+TZ=UTC0 touch -t 202601010000 a b
 "$SRCDIR/vrfdir" add --quiet a b
 cp .vrfdir/manifest.json good.json
 
@@ -31,10 +33,25 @@ echo the size of a file
 damage 's/"size": 5/"size": 7/'
 echo a letter of a name
 damage 's/"a":/"c":/'
+echo the time of the creation
+damage 's/"created": {"time": "2026-01-01T00:00:00Z"/"created": {"time": "2026-01-01T00:00:01Z"/'
+echo the version of vrfdir which created it
+damage 's/"writer": "test", "version"/"writer": "tesu", "version"/'
+echo the time of the creation is removed
+damage 's/"created": {[^}]*}/"created": null/'
+echo the time of the last change
+damage 's/"modified": {"time": "2026-01-01T00:00:00Z"/"modified": {"time": "2026-01-01T00:00:01Z"/'
+# the line of the entry of a
+echo the modification time of a file
+damage '2s/"mtime": 1767225600000000000/"mtime": 1767225600000000001/'
+echo the modification time of a file is removed
+damage '2s/, "mtime": [0-9]*//'
+echo the time of the add of a file
+damage '2s/"added": "2026-01-01T00:00:00Z"/"added": "2026-01-01T00:00:01Z"/'
 echo the checksum of manifest.json is missing
-damage 's/"checksum": "sha256:[0-9a-f]*", "files"/"files"/'
+damage 's/"checksum": "sha256:[0-9a-f]*", "created"/"created"/'
 echo the version is changed to an older one
-damage 's/"version": 3/"version": 2/'
+damage 's/"version": 4/"version": 3/'
 
 echo every command stops, check does not blame the file
 damage 's/sha256:11a77c3d/sha256:11a77c3e/'

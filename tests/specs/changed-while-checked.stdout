@@ -8,7 +8,8 @@ check, a grows while it is read
 exit value: 3
 upgrade, a grows after the sizes were compared
 S a
-repository converted to the latest format (version 3)
+repository converted to the latest format (version 4)
+1 file(s) got their modification time
 1 file(s) not upgraded because they are deleted or changed. Run 'vrfdir status' to see them
 exit value: 1
 md5:e5828c564f71fea3a12dde8bd5d27063  5            a

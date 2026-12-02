@@ -83,20 +83,28 @@ check needs something which is right on those too, or has to trust
 the inode only where it is known to be unique. Until then a loop is
 not handled, which is the same as what find and many other tools do.
 
-## store the modification time of every file (manifest version 4)
+## use the modification time of the files
 
-refresh accepts only what status sees: deleted files, names which
-are not files anymore and new sizes. A file which was edited on
+Since manifest version 4 every entry which add or refresh stored has
+the modification time (`mtime`, `st_mtime_ns`), but no command uses
+it yet. refresh accepts only what status sees: deleted files, names
+which are not files anymore and new sizes. A file which was edited on
 purpose without changing its size looks the same as corruption, and
-check reports it as modified forever. With the modification time
-(`st_mtime_ns`) in every entry, a changed checksum with a new mtime
-is most likely an edit, and one with the same mtime is corruption,
-which does not touch the mtime. Then status could show a same-size
-edit without reading the file, and refresh could accept it.
+check reports it as modified forever. With the mtime, a changed
+checksum with a new mtime is most likely an edit, and one with the
+same mtime is corruption, which does not touch the mtime. Then status
+could show a same-size edit without reading the file, and refresh
+could accept it.
 
-- Needs `MANIFEST_VERSION` 4, the mtime in `manifest_checksum()` and
-  a migration: the old entries have no mtime until refresh or
-  upgrade sets it.
+- Decide how status shows it (a new letter?), whether it stops add
+  and check like the other changes (it must not stop check: a copy
+  without the times changes every mtime), and how check reports a
+  changed checksum with a new mtime and with which exit code.
+- upgrade stores the mtime of the entries of a converted repository
+  from the stat of the walk, without reading the files. An edit
+  without a new size before the upgrade then looks like corruption,
+  which is the safe direction. Entries which were not upgraded have
+  no mtime and are never an edit.
 - The repository has to work after a move: a copy without the
   timestamps (`cp`, `rsync` without `-t`) changes every mtime, and
   the precision differs (FAT 2 s, exFAT 10 ms, HFS+ 1 s, NTFS 100
@@ -105,8 +113,6 @@ edit without reading the file, and refresh could accept it.
 - An mtime can be set back on purpose (`touch -r`, `tar`), so it is
   a hint and not a proof. That makes an edit look like corruption,
   never the other way around.
-- The same format change can bring the created and last-modified
-  fields and `last_checked` of the items below.
 
 ## cmd_check: add --time-limit
 
@@ -114,12 +120,17 @@ so that it's possible to run check 10 min run every day from cron
 
 should choose files randomly, should add --random or is it implicit?
 
-maybe store last_checked for each file in json and always start
-from oldest? or just check randomly?
-
-## add created and last-modified fields to manifest.json
-
-naturally show them also in info command
+Start from the files checked longest ago. The time of the last check
+of each file does not go into manifest.json: check would then save
+the manifest every time, the backup `manifest.json.bak` would be the
+version from just before the last check and not from before the last
+add or refresh, and check would no longer only read. Store it in a
+file of its own, for example `.vrfdir/checked.json`, which check
+saves under the lock at the end, also after Ctrl-C. It is not
+precious: when it is missing or damaged, the files count as never
+checked, and the time of the add (`added` in manifest.json) counts as
+a check. A failure to save it is a warning. See also the item of a
+read-only filesystem below.
 
 ## cmd_rm: implement
 
@@ -251,10 +262,12 @@ If it is supported:
   close and needs no root, but it gives EACCES, not EROFS, so it does
   not test the same messages.
 - Keep it working: a new write in a command which only reads, for
-  example a cache or `last_checked` of the item of `--time-limit`
-  above, would break it. `tests/unit/test_data_untouched.py` lists the
-  writes of every function and could check that the commands which
-  only read have none.
+  example a cache or the times of the checks of the item of
+  `--time-limit` above, would break it. check has to work also when
+  it cannot save those, with a warning.
+  `tests/unit/test_data_untouched.py` lists the writes of every
+  function and could check that the commands which only read have
+  none.
 
 If it is not supported, say that in README.md too, so that nobody
 relies on it working now.

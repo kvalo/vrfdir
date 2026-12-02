@@ -1,6 +1,8 @@
 vrfdir info, empty repository
-Format:       version 3
-Manifest:     sha256:05b7184ec4debc87f91316a7a72cb1708e67bc7c1487857ea4ec8d18bad308a7
+Format:       version 4
+Manifest:     sha256:fdca729e12961648c8585c9c1d55f9eb3cf1deb63a9ee13bc296f61abdde044d
+Created:      2026-01-01 00:00:00 UTC by vrfdir test (format version 4)
+Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        0
 Total size:   0 B
 Checksums:    0 sha256, 0 md5
@@ -40,6 +42,11 @@ size=124814813691480
 sha256=3
 md5=0
 foreign=0
+created=
+created.writer=
+created.version=
+modified=
+modified.writer=
 largest.1=123456789012345 c
 largest.2=1234567890123 b
 largest.3=123456789012 a

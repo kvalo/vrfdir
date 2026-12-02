@@ -5,8 +5,10 @@ test leading dash
 test utf-8 character in subdir
 
 vrfdir info
-Format:       version 3
-Manifest:     sha256:8b80dd64979d635f5cf53cd401ad1584e5cfd2052bb3c9d6044a0cee8a1e4bbc
+Format:       version 4
+Manifest:     sha256:fa32d7192f567b219c4fc454ac1ee6388111cdfa0cd706406a9c4d4232cfaf5d
+Created:      2026-01-01 00:00:00 UTC by vrfdir test (format version 4)
+Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        3
 Total size:   33 B
 Checksums:    3 sha256, 0 md5

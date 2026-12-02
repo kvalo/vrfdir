@@ -47,8 +47,13 @@ echo not a text file
 printf '\377\376\000' > .vrfdir/manifest.json
 check_status
 
-echo not a list
+# up to version 3 the object is in a list, from version 4 on not
+echo an object of an old version
 echo '{"version": 2, "files": {}}' > .vrfdir/manifest.json
+check_status
+
+echo a list of a new version
+echo '[{"version": 4, "files": {}}]' > .vrfdir/manifest.json
 check_status
 
 echo files missing
@@ -61,7 +66,7 @@ echo '[{"version": 0, "files": {}}]' > .vrfdir/manifest.json
 check_status
 
 echo newer version
-echo '[{"version": 4, "files": {}}]' > .vrfdir/manifest.json
+echo '{"version": 5, "files": {}}' > .vrfdir/manifest.json
 check_status
 
 # a surrogate which is not an escaped byte cannot be a file name
@@ -114,6 +119,34 @@ echo checksum of version 1 is damaged
 printf '[{"version": 1, "files": {"a": {"md5sum": "abc", "size": 5}}}]\n' \
     > .vrfdir/manifest.json
 check_status
+
+# The times of version 4 and its keys, checked before the checksum,
+# which is not the right one here.
+# check_v4 'keys of the repository' 'keys of the entry'
+check_v4() {
+    printf '{"version": 4, "checksum": "sha256:%s", %s, "files": {"a": {"checksum": "sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772", "size": 5%s}}}\n' \
+        "$(printf '%064d' 0)" "$1" "$2" > .vrfdir/manifest.json
+    check_status
+}
+
+echo version 4 without created
+check_v4 '"modified": null'
+echo version 4, a time of created in another form
+check_v4 '"created": {"time": "2026-01-01 00:00:00", "writer": "test", "version": 4}, "modified": null'
+echo version 4, created by a newer version than the file
+check_v4 '"created": {"time": "2026-01-01T00:00:00Z", "writer": "test", "version": 5}, "modified": null'
+echo version 4, created has an unknown key
+check_v4 '"created": {"time": "2026-01-01T00:00:00Z", "writer": "test", "version": 4, "host": "x"}, "modified": null'
+echo version 4, a space in the writer of modified
+check_v4 '"created": null, "modified": {"time": "2026-01-01T00:00:00Z", "writer": "a b"}'
+echo version 4, an unknown key in the repository
+check_v4 '"created": null, "modified": null, "comment": "x"'
+echo version 4, an unknown key in an entry
+check_v4 '"created": null, "modified": null' ', "comment": "x"'
+echo version 4, the modification time is not an integer
+check_v4 '"created": null, "modified": null' ', "mtime": 1.5'
+echo version 4, the time of the add in another form
+check_v4 '"created": null, "modified": null' ', "added": "yesterday"'
 
 # false == 0 in Python
 echo version is not a number

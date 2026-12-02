@@ -54,7 +54,10 @@ echo reading does not change the file
 cmp .vrfdir/manifest.json "$SRCDIR/tests/data/manifest-v2.json"
 echo "exit value: $?"
 echo
-echo upgrade converts the file, it has nothing else to upgrade
+echo upgrade converts the file and stores the modification times
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 a dir/b 'space name' empty \
+    "$(printf 'KEV\xc3\x84T')" "$(printf 'iso8859-1: \xc4')" 'back\slash'
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 grep -o '"version": [0-9]*' .vrfdir/manifest.json

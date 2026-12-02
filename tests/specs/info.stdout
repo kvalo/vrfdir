@@ -1,5 +1,7 @@
-Format:       version 3
-Manifest:     sha256:f72e16e9d7fa7ba9ddd5865f6eae311f8412efe742054c67e54589b53ad63f7b
+Format:       version 4
+Manifest:     sha256:2be72af2ac0d416ef9ac182ddf2a400d5d33e05c2c60af10d48adddf726c0a13
+Created:      2026-01-01 00:00:00 UTC by vrfdir test (format version 4)
+Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        3
 Total size:   15 B
 Checksums:    3 sha256, 0 md5
@@ -8,13 +10,18 @@ Largest files:
         5 B  a
         5 B  b
         5 B  c
-version=3
-manifest=sha256:f72e16e9d7fa7ba9ddd5865f6eae311f8412efe742054c67e54589b53ad63f7b
+version=4
+manifest=sha256:2be72af2ac0d416ef9ac182ddf2a400d5d33e05c2c60af10d48adddf726c0a13
 files=3
 size=15
 sha256=3
 md5=0
 foreign=0
+created=2026-01-01T00:00:00Z
+created.writer=test
+created.version=4
+modified=2026-01-01T00:00:00Z
+modified.writer=test
 largest.1=5 a
 largest.2=5 b
 largest.3=5 c

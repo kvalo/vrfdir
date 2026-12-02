@@ -31,6 +31,8 @@ echo init works after the lock is released
 "$SRCDIR/vrfdir" init
 echo aaaa > a
 echo bbbb > b
+# the modification time is in the checksum of manifest.json
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a
 
 echo add: the repository is locked, nothing is added

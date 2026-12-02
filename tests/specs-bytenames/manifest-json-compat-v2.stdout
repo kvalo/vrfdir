@@ -34,11 +34,12 @@ exit value: 0
 reading does not change the file
 exit value: 0
 
-upgrade converts the file, it has nothing else to upgrade
-repository converted to the latest format (version 3)
+upgrade converts the file and stores the modification times
+repository converted to the latest format (version 4)
+7 file(s) got their modification time
 exit value: 0
-"version": 3
-Manifest:     sha256:c16dad3c22baca285d812847a307c7f4d47578d4bfb4c61ec6c9b3bc71c66df5
+"version": 4
+Manifest:     sha256:d79b3458c591a1d7ee1ca0e0c4b6eea0c6691c177db8c9ee670fc134e4fdcf28
 sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c  5            KEVM-CM-^DT
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
 sha256:a494305eb971fa6679f92b40576974f33f18db4d601784bd0f6bc1756e4930a1  5            back\slash

@@ -71,6 +71,6 @@ S a
 0 file(s) removed, 1 file(s) updated
 exit value: 0
 sha256:613438e39b2ff00e3ba187e54229c9d76b86d0b1b17a6e2e9e9fe01c3d40fd88  7            a
-version=3
+version=4
 a repository without the files
 exit value: 3

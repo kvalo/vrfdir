@@ -30,8 +30,27 @@ project adheres to [Semantic Versioning][semver].
   printed, and the last line tells how many files were removed and
   updated. `--dry-run` (`-n`) prints what would be changed.
   `refresh` locks the repository like `add`.
+- manifest.json stores when the repository was created and when it
+  was last changed, with the version of vrfdir which did it, and for
+  every file its modification time and when it was added. `vrfdir
+  info` shows the times of the repository. The times of the files are
+  not compared yet. FORMAT.md describes the format.
 
 ### Changed
+
+- The format of `.vrfdir/manifest.json` is version 4. It is a JSON
+  object, not a list with the object in it, the names are written in
+  UTF-8 and not as `\u` escapes, and every file is on a line of its
+  own, sorted by the name, so that diff and grep work on it. The
+  checksum of the content covers the new fields, and a key which
+  vrfdir does not know is an error. The older versions are still read
+  and converted by the next save, `vrfdir upgrade` converts them. A
+  converted repository has no time of creation, and its files have
+  no modification time until `vrfdir upgrade` stores the one they
+  have then, without reading them.
+  vrfdir 0.2.0 and older report a repository of version 4 as damaged:
+  it is not, use a newer vrfdir and do not restore
+  `manifest.json.bak`, which has the content before the last save.
 
 - The commands can be run in any directory below the top directory of
   the repository, they look for `.vrfdir` in the parent directories

@@ -7,13 +7,18 @@ the commands which only read the repository work while it is locked
 ? b
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
 11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  a
-version=3
-manifest=sha256:5fdbfb9688cfed7e54f637bd22f8330bd056d6f4b78b2bae0aa8125c7cd6de7c
+version=4
+manifest=sha256:15113d1b7c422009a61545f7a2d11c43e3f11099e38b37e404a05de2e08e762e
 files=1
 size=5
 sha256=1
 md5=0
 foreign=0
+created=2026-01-01T00:00:00Z
+created.writer=test
+created.version=4
+modified=2026-01-01T00:00:00Z
+modified.writer=test
 largest.1=5 a
 add: the lock file cannot be opened, nothing is added
 exit value: 3
@@ -52,7 +57,8 @@ manifest.json
 upgrade: the repository is locked, nothing is upgraded
 manifest.json is the same
 upgrade works after the lock is released
-repository converted to the latest format (version 3)
+repository converted to the latest format (version 4)
+1 file(s) got their modification time
 1 file(s) upgraded to SHA-256
 exit value: 0
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a

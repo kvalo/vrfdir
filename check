@@ -52,4 +52,12 @@ if [ -z "$portable" ]; then
     esac
 fi
 
+# The times and the version of vrfdir in manifest.json would make the
+# output of the tests differ every time, vrfdir takes these instead.
+# The time is 2026-01-01T00:00:00Z. tests/specs/manifest-json-times
+# unsets them to test the real ones.
+VRFDIR_TEST_NOW=1767225600
+VRFDIR_TEST_WRITER='test'
+export VRFDIR_TEST_NOW VRFDIR_TEST_WRITER
+
 cmdspecs "$@"

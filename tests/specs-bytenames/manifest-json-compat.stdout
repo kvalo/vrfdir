@@ -41,8 +41,10 @@ reading does not touch the old file
 hashes.json
 
 adding converts the old file and keeps what it has
-Format:       version 3
-Manifest:     sha256:bed9b6d0174f69c27f2cd9442972faeec0a3a813f19f1eb9077b58b9bac18a3b
+Format:       version 4
+Manifest:     sha256:2312edfc9703d03a78ad89a81dfbf744f3df849b249af4082126962cd220f820
+Created:      unknown (converted from an older format)
+Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        8
 Total size:   35 B
 Checksums:    1 sha256, 7 md5 (run 'vrfdir upgrade')
@@ -65,9 +67,12 @@ md5:9448a1bf333fadd2a57965ec38487b89  5            dir/b
 md5:d41d8cd98f00b204e9800998ecf8427e  0            empty
 md5:9a1975c687792ca7311e5553d63c6de0  5            iso8859-1: M-D
 md5:b26795c69684a7c9cc4a94ff70a95b71  5            space name
+Created:      unknown (converted from an older format)
+Modified:     unknown
 
 upgrade does not replace the checksum of a corrupted file
 M a
+7 file(s) got their modification time
 6 file(s) upgraded to SHA-256
 1 file(s) modified, they still have the MD5 checksum
 exit value: 2

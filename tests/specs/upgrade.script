@@ -132,8 +132,14 @@ echo "exit value: $?"
 "$SRCDIR/vrfdir" list
 
 echo
-echo interrupted before the first file is done, nothing is saved
+# the modification times are stored before the first file is read
+echo interrupted before the first file is done, the times are saved
 make_v1 a b dir/c empty
+"$SRCDIR/tests/sigint-at" 1 "$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+"$SRCDIR/vrfdir" list
+echo "files with a modification time: $(grep -c '"mtime"' .vrfdir/manifest.json)"
+echo again, now nothing is saved
 cp .vrfdir/manifest.json manifest.before
 "$SRCDIR/tests/sigint-at" 1 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
@@ -156,6 +162,18 @@ echo "exit value: $?"
 ls .vrfdir
 cat .vrfdir/manifest.json
 echo and the next upgrade does not write
+"$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+
+echo
+echo a file without a modification time which is deleted is not upgraded
+printf '[{"version": 2, "files": {"a": {"checksum": "sha256:%s", "size": 5}, "gone": {"checksum": "sha256:%s", "size": 5}}}]\n' \
+    "$(sha256sum a | cut -d' ' -f1)" "$(sha256sum a | cut -d' ' -f1)" \
+    > .vrfdir/manifest.json
+"$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+echo "files with a modification time: $(grep -c '"mtime"' .vrfdir/manifest.json)"
+echo the next upgrade has only the deleted file left
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 

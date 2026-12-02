@@ -3,8 +3,10 @@ test horizontal tab
 test backslash
 
 vrfdir info
-Format:       version 3
-Manifest:     sha256:881618b3906666935f6020191745b67795f38a9356db6781aa1b8a4ab46bef15
+Format:       version 4
+Manifest:     sha256:037919cbd53cb805e569e6c143cc623038f7125ce1c6533dd84c49401a83f120
+Created:      2026-01-01 00:00:00 UTC by vrfdir test (format version 4)
+Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        2
 Total size:   22 B
 Checksums:    2 sha256, 0 md5

@@ -23,10 +23,23 @@ def workdir(tmp_path, monkeypatch):
     return tmp_path
 
 
+# the modification time of the files of make_file(), in nanoseconds
+MTIME = 1767225600 * 10 ** 9
+
+
 def make_file(path, content='a'):
     os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
     with open(path, 'w') as f:
         f.write(content)
+
+    os.utime(path, ns=(MTIME, MTIME))
+
+
+# The entry of a file which add or refresh stored, with the time of
+# conftest.fixed_clock().
+def added(checksum, size):
+    return {'checksum': checksum, 'size': size, 'mtime': MTIME,
+            'added': '2026-01-01T00:00:00Z'}
 
 
 def make_symlink(target, link):
@@ -215,7 +228,8 @@ def test_walk_repository_classifies_the_files(vrfdir, workdir):
     (ok, different, conflicted, deleted, unknown,
      unreadable) = repo.walk_repository('.')
 
-    assert ok == ['ok']
+    # with the modification time, which upgrade stores
+    assert ok == {'ok': MTIME}
     assert different == ['size']
     assert conflicted == ['conflict']
     assert deleted == ['deleted']
@@ -232,7 +246,7 @@ def test_walk_repository_a_link_is_a_conflict(vrfdir, workdir):
     (ok, different, conflicted, deleted, unknown,
      unreadable) = repo.walk_repository('.')
 
-    assert ok == ['target']
+    assert ok == {'target': MTIME}
     assert sorted(conflicted) == ['dangling', 'link']
     assert deleted == []
     assert unknown == []
@@ -251,7 +265,8 @@ def test_walk_repository_a_special_file_is_a_conflict(vrfdir, workdir):
      unreadable) = repo.walk_repository('.')
 
     assert sorted(conflicted) == ['pipe', 'sock']
-    assert ok == different == deleted == unknown == unreadable == []
+    assert ok == {}
+    assert different == deleted == unknown == unreadable == []
 
 
 def test_walk_repository_does_not_read_the_content(vrfdir, workdir):
@@ -259,7 +274,7 @@ def test_walk_repository_does_not_read_the_content(vrfdir, workdir):
     make_file('x', 'b')
     repo = repo_with(vrfdir, x=1)
 
-    assert repo.walk_repository('.')[0] == ['x']
+    assert repo.walk_repository('.')[0] == {'x': MTIME}
 
 
 def test_walk_repository_foreign_entries_are_deleted(vrfdir, workdir):
@@ -359,12 +374,11 @@ def test_add_paths_adds_files_and_directories(vrfdir, workdir):
 
     assert errors == 0
     assert repo.files == {
-        'top': {'checksum': SHA256_A, 'size': 1},
-        'dir/a': {'checksum': 'sha256:ba7816bf8f01cfea414140de5dae2223b00361'
-                              'a396177a9cb410ff61f20015ad', 'size': 3},
-        'dir/sub/b': {'checksum': 'sha256:e3b0c44298fc1c149afbf4c8996fb924'
-                                  '27ae41e4649b934ca495991b7852b855',
-                      'size': 0},
+        'top': added(SHA256_A, 1),
+        'dir/a': added('sha256:ba7816bf8f01cfea414140de5dae2223b00361'
+                       'a396177a9cb410ff61f20015ad', 3),
+        'dir/sub/b': added('sha256:e3b0c44298fc1c149afbf4c8996fb924'
+                           '27ae41e4649b934ca495991b7852b855', 0),
     }
     assert repo.get_stats()['Files'] == 3
     assert repo.get_stats()['Size'] == 4
@@ -626,8 +640,8 @@ def test_rehash_updates_the_entries(vrfdir, workdir, caplog):
 
     assert updated == ['a']
     assert failed == 1
-    # an MD5 checksum becomes SHA-256
-    assert repo.files['a'] == {'checksum': SHA256_A, 'size': 1}
+    # an MD5 checksum becomes SHA-256, with the times of an add
+    assert repo.files['a'] == added(SHA256_A, 1)
     # the others keep their entries
     assert repo.files['b'] == {'checksum': MD5_A, 'size': 1}
     assert repo.files['gone'] == {'checksum': MD5_A, 'size': 1}
