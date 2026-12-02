@@ -20,6 +20,10 @@ import pytest
     (1024 ** 4, '1.0 TiB'),
     (1024 ** 5, '1.0 PiB'),
     (1024 ** 6, '1024.0 PiB'),
+    # rounds to 1024.0 in the smaller unit, so it is the bigger one
+    (1024 ** 2 - 1, '1.0 MiB'),
+    (1024 ** 2 - 52, '1023.9 KiB'),
+    (1024 ** 3 - 1, '1.0 GiB'),
 ])
 def test_bytes2human(vrfdir, size, expected):
     assert vrfdir.bytes2human(size) == expected

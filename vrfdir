@@ -527,8 +527,10 @@ def is_valid_name(name):
 def bytes2human(val):
     units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
 
+    # A value which would be printed as 1024.0 is in the next unit,
+    # also the ones which only round up to it.
     unit = units.pop(0)
-    while val >= 1024 and units:
+    while round(val, 1) >= 1024 and units:
         val = val / 1024
         unit = units.pop(0)
 
