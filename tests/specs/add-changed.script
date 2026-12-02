@@ -5,8 +5,8 @@
 # test that add compares the added files first, like status, and adds
 # nothing while one is deleted, is not a regular file anymore or has a
 # new size, also when it is outside of the path given to add. A file
-# with the same size and other content does not stop it, add does not
-# read the added files.
+# with the same size, the same modification time and other content
+# (corruption) does not stop it, add does not read the added files.
 
 # don't 'set -e' on purpose so that we can verify the exit values
 
@@ -30,8 +30,8 @@ echo a new file is added while nothing has changed
 echo nnnn > dir/n
 run add --quiet dir
 
-echo the same size and other content does not stop add
-echo xxxx > e
+echo the same size and time and other content does not stop add
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" e
 echo oooo > dir/o
 run add --quiet dir/o
 

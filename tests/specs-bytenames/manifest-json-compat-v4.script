@@ -26,6 +26,10 @@ printf 'cccc\n' > 'space name'
 printf 'dddd\n' > "$(printf 'KEV\xc3\x84T')"
 printf 'eeee\n' > "$(printf 'iso8859-1: \xc4')"
 printf 'ffff\n' > 'back\slash'
+# the modification time which the files had when manifest-v4.json was
+# written, within the second
+TZ=UTC0 touch -t 202612021150.20 a dir/b 'space name' empty \
+    "$(printf 'KEV\xc3\x84T')" "$(printf 'iso8859-1: \xc4')" 'back\slash'
 
 mkdir .vrfdir
 cp "$SRCDIR/tests/data/manifest-v4.json" .vrfdir/manifest.json
@@ -59,7 +63,7 @@ echo add has nothing to add
 echo "exit value: $?"
 echo
 echo a file is corrupted
-printf 'xxxx\n' > a
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
 "$SRCDIR/vrfdir" check --quiet
 echo "exit value: $?"
 echo

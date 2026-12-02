@@ -83,37 +83,6 @@ check needs something which is right on those too, or has to trust
 the inode only where it is known to be unique. Until then a loop is
 not handled, which is the same as what find and many other tools do.
 
-## use the modification time of the files
-
-Since manifest version 4 every entry which add or refresh stored has
-the modification time (`mtime`, `st_mtime_ns`), but no command uses
-it yet. refresh accepts only what status sees: deleted files, names
-which are not files anymore and new sizes. A file which was edited on
-purpose without changing its size looks the same as corruption, and
-check reports it as modified forever. With the mtime, a changed
-checksum with a new mtime is most likely an edit, and one with the
-same mtime is corruption, which does not touch the mtime. Then status
-could show a same-size edit without reading the file, and refresh
-could accept it.
-
-- Decide how status shows it (a new letter?), whether it stops add
-  and check like the other changes (it must not stop check: a copy
-  without the times changes every mtime), and how check reports a
-  changed checksum with a new mtime and with which exit code.
-- upgrade stores the mtime of the entries of a converted repository
-  from the stat of the walk, without reading the files. An edit
-  without a new size before the upgrade then looks like corruption,
-  which is the safe direction. Entries which were not upgraded have
-  no mtime and are never an edit.
-- The repository has to work after a move: a copy without the
-  timestamps (`cp`, `rsync` without `-t`) changes every mtime, and
-  the precision differs (FAT 2 s, exFAT 10 ms, HFS+ 1 s, NTFS 100
-  ns). Compare with the coarser precision, and decide what a changed
-  mtime with the same checksum does.
-- An mtime can be set back on purpose (`touch -r`, `tar`), so it is
-  a hint and not a proof. That makes an edit look like corruption,
-  never the other way around.
-
 ## cmd_check: add --time-limit
 
 so that it's possible to run check 10 min run every day from cron
@@ -291,8 +260,10 @@ only on ext4 (Linux), UFS/FFS (the BSDs), APFS (macOS) and NTFS
   mode come from the mount options), so a file which cannot be read
   cannot be made, and `tests/unreadable` does not work there.
 - There are no symbolic links, hard links or named pipes.
-- The timestamps are coarse (FAT 2 s, exFAT 10 ms), which matters
-  for the item of the modification time above.
+- The timestamps are coarse (FAT 2 s, exFAT 10 ms): test that
+  `MTIME_TOLERANCE_NS` is enough there, also after the disk was
+  moved between systems. FAT stores the local time, so a move to
+  another time zone may change every time by hours.
 - FAT32 cannot have a file of 4 GiB or more.
 - The flush of a directory (`fsync_directory()`) has to work or fail
   with EINVAL, which it ignores, and the lock of `.vrfdir/lock` has

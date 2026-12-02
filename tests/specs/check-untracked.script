@@ -26,8 +26,8 @@ if [ $retval != 0 ]; then
     echo Wrong exit value: $retval
 fi
 
-# same size, different content
-echo cccc > a
+# same size and time, different content
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" a
 
 echo check with a corrupted file
 "$SRCDIR/vrfdir" check --quiet

@@ -168,6 +168,17 @@ of this repository. It is available from
   run the script in their own process and work on every system.
   They are deterministic, prefer them to timing (`sleep`, `kill` from
   another process).
+- status, add, check and refresh compare the modification time of a
+  file with the stored one (more than 2 s apart is a change, `T`). A
+  test which writes an added file with the same size has to say what
+  it means, never leave it to how fast the machine is: corruption
+  keeps the time, `printf 'xxxx\n' | "$SRCDIR/tests/corrupt" FILE`
+  writes the content and puts the old time back. An edit sets a new
+  time with `TZ=UTC0 touch -t CCYYMMDDhhmm FILE`, and a file which
+  is put back as it was gets its old time back the same way. To find
+  a test which leaves it open, set `MTIME_TOLERANCE_NS = 0` in
+  vrfdir for a run of `./check` (never commit it): only `mtime` and
+  `manifest-json-compat-v4` may then fail.
 - A file which another program keeps open is made with
   `$SRCDIR/tests/held-open FILE SCRIPT [ARGS...]`. Only Windows
   refuses to replace such a file, so its tests are in

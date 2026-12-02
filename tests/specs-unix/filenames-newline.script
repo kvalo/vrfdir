@@ -69,8 +69,9 @@ echo aaaa > "$nl"
 echo cccc > "$fake"
 echo dddd > 'back\slash'
 echo bbbb > "$cr"
+TZ=UTC0 touch -t 202601010000 "$nl" "$cr" "$fake" 'back\slash'
 rm $'new\nfile'
-echo AAAA > "$nl"
+printf 'AAAA\n' | "$SRCDIR/tests/corrupt" "$nl"
 "$SRCDIR/vrfdir" check --quiet | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo

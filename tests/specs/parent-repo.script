@@ -51,7 +51,7 @@ echo "exit value: $?"
 
 echo
 echo check, refresh and upgrade in dir/sub
-echo CCCC > c
+printf 'CCCC\n' | "$SRCDIR/tests/corrupt" c
 "$SRCDIR/vrfdir" check --quiet
 echo "exit value: $?"
 echo ccccc > c

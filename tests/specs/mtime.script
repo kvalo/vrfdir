@@ -1,0 +1,94 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test the modification time of the files: status shows a new time
+# with the same size as T, it stops add but not check, check still
+# reports a wrong checksum as corruption and tells when the time is
+# new, and refresh reads the file again and accepts it. Corruption,
+# which keeps the time, is never accepted. The times are set with
+# touch -t so that the test does not depend on how fast it runs.
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# run vrfdir and print its exit value
+run() {
+    "$SRCDIR/vrfdir" "$@"
+    echo "exit value: $?"
+}
+
+# settime TIME FILE...: the modification time as touch -t takes it, UTC
+settime() {
+    t=$1
+    shift
+    TZ=UTC0 touch -t "$t" "$@"
+}
+
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+echo bbbb > b
+echo cccc > c
+echo dddd > d
+settime 202601010000 a b c d
+"$SRCDIR/vrfdir" add --quiet .
+
+echo nothing has changed
+run status
+
+echo
+echo an edit: new content and a new time
+echo xxxx > a
+settime 202601020000 a
+run status
+run add --quiet .
+run check --quiet
+run refresh --quiet --dry-run .
+grep -c '"mtime": 1767225600000000000' .vrfdir/manifest.json
+run refresh --quiet .
+run status
+run check --quiet
+
+echo
+echo only the time is new
+settime 202601030000 b
+run status
+run check --quiet
+run refresh --quiet .
+grep -o '"b": {[^}]*}' .vrfdir/manifest.json | \
+    sed 's/"checksum": "[^"]*", //'
+run status
+
+echo
+echo corruption: new content and the same time
+printf 'yyyy\n' | "$SRCDIR/tests/corrupt" c
+run status
+run add --quiet .
+run check --quiet
+run refresh --quiet .
+run check --quiet
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
+
+echo
+echo two times are the same when they are at most 2 seconds apart
+settime 202601010000.02 d
+run status
+settime 202601010000.03 d
+run status
+settime 202512312359.57 d
+run status
+settime 202601010000 d
+
+echo
+echo a file without the time, from an older version, is never T
+rm -fr .vrfdir a b c
+mkdir .vrfdir
+printf '[{"version": 2, "files": {"d": {"checksum": "sha256:%s", "size": 5}}}]\n' \
+    "$(sha256sum d | cut -d' ' -f1)" > .vrfdir/manifest.json
+settime 202601050000 d
+run status
+echo zzzz > d
+run check --quiet
+
+# cleanup
+rm -fr .vrfdir d

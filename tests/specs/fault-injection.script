@@ -45,9 +45,9 @@ echo check: disk error on the second file, the others are still checked
 inject eio-hash 2 3 check --quiet
 
 echo check: modified file and a disk error, corruption wins
-echo dddd > c
+printf 'dddd\n' | "$SRCDIR/tests/corrupt" c
 inject eio-hash 2 2 check --quiet
-echo cccc > c
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
 
 echo add: disk error on the second file, the others are saved
 rm -fr .vrfdir

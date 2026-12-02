@@ -301,13 +301,69 @@ def test_verify_counts_the_differences(vrfdir, workdir):
     assert unreadable == []
 
 
+TOLERANCE = 2 * 10 ** 9
+
+
+@pytest.mark.parametrize('stored, mtime, changed', [
+    (MTIME, MTIME, False),
+    (MTIME, MTIME + TOLERANCE, False),
+    (MTIME, MTIME - TOLERANCE, False),
+    (MTIME, MTIME + TOLERANCE + 1, True),
+    (MTIME, MTIME - TOLERANCE - 1, True),
+    (-1, 1, False),
+    (-TOLERANCE, TOLERANCE + 1, True),
+    # an entry of an older version has no time
+    (None, MTIME, False),
+    (None, 0, False),
+])
+def test_mtime_changed(vrfdir, stored, mtime, changed):
+    entry = {'checksum': MD5_A, 'size': 1}
+    if stored is not None:
+        entry['mtime'] = stored
+
+    assert vrfdir.MTIME_TOLERANCE_NS == TOLERANCE
+    assert vrfdir.mtime_changed(entry, mtime) is changed
+
+
+# A file with the same size and a new modification time is T, an entry
+# without the time never is.
+def test_verify_finds_a_new_modification_time(vrfdir, workdir):
+    for name in ('same', 'near', 'touched', 'old', 'grown'):
+        make_file(name, 'a')
+    make_file('grown', 'ab')
+    os.utime('near', ns=(MTIME, MTIME + TOLERANCE))
+    # NTFS has the time in units of 100 ns
+    os.utime('touched', ns=(MTIME, MTIME + TOLERANCE + 100))
+    os.utime('old', ns=(MTIME, MTIME + 10 ** 12))
+    os.utime('grown', ns=(MTIME, MTIME + 10 ** 12))
+    repo = vrfdir.VrfdirRepo()
+    for name in ('same', 'near', 'touched', 'grown'):
+        repo.files[name] = added(SHA256_A, 1)
+    repo.files['old'] = {'checksum': SHA256_A, 'size': 1}
+
+    ok = repo.walk_repository('.')[0]
+    assert sorted(ok) == ['near', 'old', 'same', 'touched']
+    assert repo.touched(ok) == ['touched']
+
+    # a new size is S, also when the time is new too
+    changes, unreadable = repo.verify()
+    assert changes == {'touched': 'T', 'grown': 'S'}
+    assert unreadable == []
+
+
+def test_changed_files_letters(vrfdir):
+    assert vrfdir.changed_files(['s'], ['c'], ['d'], ['t']) == \
+        {'s': 'S', 'c': 'C', 'd': 'D', 't': 'T'}
+    assert vrfdir.changed_files(['s'], [], []) == {'s': 'S'}
+
+
 def test_check_finds_the_modified_files(vrfdir, workdir, capsys):
     make_file('good', 'a')
     make_file('bad', 'b')
     repo = repo_with(vrfdir, good=1, bad=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (1, 0, 0)
+    assert repo.check(progress) == (1, 0, 0, 0)
     assert capsys.readouterr().out == 'M bad\n'
 
 
@@ -321,19 +377,38 @@ def test_check_reads_the_files_in_the_order_of_the_names(vrfdir, workdir,
     repo = repo_with(vrfdir, c=1, a=1, b=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (3, 0, 0)
+    assert repo.check(progress) == (3, 0, 0, 0)
     assert capsys.readouterr().out == 'M a\nM b\nM c\n'
 
 
 # The size was compared before check() and the file grew after that.
 # It is a difference, not corruption.
+# A wrong checksum is corruption, also with a new time, but the files
+# with a new time are counted as most likely edited.
+def test_check_counts_the_edited_files(vrfdir, workdir, capsys):
+    for name in ('corrupt', 'edited', 'touched', 'old'):
+        make_file(name, 'b')
+    make_file('touched', 'a')
+    for name in ('edited', 'touched', 'old'):
+        os.utime(name, ns=(MTIME, MTIME + 10 ** 12))
+    repo = vrfdir.VrfdirRepo()
+    for name in ('corrupt', 'edited', 'touched'):
+        repo.files[name] = added(SHA256_A, 1)
+    # an entry of an older version has no time
+    repo.files['old'] = {'checksum': SHA256_A, 'size': 1}
+    progress = vrfdir.ProgressMeter('Checking', True)
+
+    assert repo.check(progress) == (3, 0, 0, 1)
+    assert capsys.readouterr().out == 'M corrupt\nM edited\nM old\n'
+
+
 def test_check_tells_a_changed_size(vrfdir, workdir, capsys):
     make_file('good', 'a')
     make_file('grown', 'ab')
     repo = repo_with(vrfdir, good=1, grown=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (0, 0, 1)
+    assert repo.check(progress) == (0, 0, 1, 0)
     assert capsys.readouterr().out == 'S grown\n'
 
 
@@ -345,7 +420,7 @@ def test_check_reports_what_it_cannot_read(vrfdir, workdir, capsys,
     repo = repo_with(vrfdir, dir=1, good=1)
     progress = vrfdir.ProgressMeter('Checking', True)
 
-    assert repo.check(progress) == (0, 1, 0)
+    assert repo.check(progress) == (0, 1, 0, 0)
     assert capsys.readouterr().out == ''
     assert [r.levelno for r in caplog.records] == [logging.ERROR]
     assert caplog.records[0].getMessage().startswith('cannot read dir: ')
@@ -354,7 +429,7 @@ def test_check_reports_what_it_cannot_read(vrfdir, workdir, capsys,
 def test_check_with_nothing_added(vrfdir, workdir, capsys):
     repo = vrfdir.VrfdirRepo()
 
-    assert repo.check(vrfdir.ProgressMeter('Checking', True)) == (0, 0, 0)
+    assert repo.check(vrfdir.ProgressMeter('Checking', True)) == (0, 0, 0, 0)
     assert capsys.readouterr().out == ''
 
 
@@ -651,6 +726,24 @@ def test_rehash_updates_the_entries(vrfdir, workdir, caplog):
     # the reason depends on the system
     assert len(caplog.records) == 1
     assert caplog.records[0].getMessage().startswith('cannot refresh gone: ')
+
+
+# refresh reads a file with a new time again, the new content and time
+# replace the old ones
+def test_rehash_of_a_file_with_a_new_time(vrfdir, workdir):
+    make_file('a', 'b')
+    os.utime('a', ns=(MTIME, MTIME + 10 ** 12))
+    repo = vrfdir.VrfdirRepo()
+    repo.files['a'] = added(SHA256_A, 1)
+    updated = []
+
+    failed = repo.rehash(['a'], vrfdir.ProgressMeter('', True), updated)
+
+    assert failed == 0
+    assert updated == ['a']
+    assert repo.files['a']['mtime'] == MTIME + 10 ** 12
+    assert repo.files['a']['checksum'] != SHA256_A
+    assert repo.touched(repo.walk_repository('.')[0]) == []
 
 
 def test_add_ignores_the_foreign_entries(vrfdir, workdir, monkeypatch):

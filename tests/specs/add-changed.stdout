@@ -1,6 +1,6 @@
 a new file is added while nothing has changed
 exit value: 0
-the same size and other content does not stop add
+the same size and time and other content does not stop add
 exit value: 0
 the changes outside of the path stop add
 D a

@@ -19,7 +19,7 @@ echo bbbb > b
 echo cccc > c
 "$SRCDIR/vrfdir" add --quiet a b c
 "$SRCDIR/tests/unreadable" b
-echo dddd > c
+printf 'dddd\n' | "$SRCDIR/tests/corrupt" c
 
 "$SRCDIR/vrfdir" check --quiet
 retval=$?
@@ -30,7 +30,7 @@ if [ $retval != 2 ]; then
 fi
 
 echo check with only the unreadable file
-echo cccc > c
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
 "$SRCDIR/vrfdir" check --quiet
 retval=$?
 

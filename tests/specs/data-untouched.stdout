@@ -51,6 +51,23 @@ vrfdir refresh: exit value 0
 vrfdir refresh: names and content are the same
 vrfdir refresh: modification times are the same
 
+a file with a new modification time
+vrfdir status: exit value 1
+vrfdir status: names and content are the same
+vrfdir status: modification times are the same
+vrfdir check: exit value 2
+vrfdir check: names and content are the same
+vrfdir check: modification times are the same
+vrfdir add: exit value 1
+vrfdir add: names and content are the same
+vrfdir add: modification times are the same
+vrfdir refresh: exit value 1
+vrfdir refresh: names and content are the same
+vrfdir refresh: modification times are the same
+vrfdir refresh: exit value 0
+vrfdir refresh: names and content are the same
+vrfdir refresh: modification times are the same
+
 a deleted and a new file
 vrfdir status: exit value 1
 vrfdir status: names and content are the same
@@ -78,7 +95,7 @@ in a subdirectory
 vrfdir init: exit value 3
 vrfdir add --quiet f: exit value 0
 vrfdir status: exit value 0
-vrfdir check --quiet: exit value 2
+vrfdir check --quiet: exit value 0
 vrfdir upgrade --quiet: exit value 0
 vrfdir refresh --quiet --dry-run .: exit value 0
 vrfdir refresh --quiet .: exit value 0
@@ -88,7 +105,7 @@ the commands in a subdirectory: modification times are the same
 a file which cannot be read
 vrfdir add --quiet e: exit value 3
 vrfdir status: exit value 1
-vrfdir check --quiet: exit value 2
+vrfdir check --quiet: exit value 0
 the file which cannot be read: names and content are the same
 the file which cannot be read: modification times are the same
 

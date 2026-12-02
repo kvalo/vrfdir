@@ -218,6 +218,13 @@ LOCK_RETRY_DELAY = 0.1
 # how many files 'vrfdir info' lists as the largest, HELP_INFO says it
 LARGEST_FILES = 5
 
+# Two modification times are the same when they are at most this far
+# apart, in nanoseconds. A disk which is moved can have a coarser time
+# than the one where the file was added: FAT has steps of 2 s, HFS+
+# of 1 s and exFAT of 10 ms. An edit within this time after the add is
+# not seen and looks like corruption, which is the safe direction.
+MTIME_TOLERANCE_NS = 2 * 10 ** 9
+
 # what a file name cannot have on Windows, see is_native_name()
 WINDOWS_INVALID_CHARS = '\\:<>"|?*'
 WINDOWS_DEVICE_NAMES = frozenset(
@@ -311,6 +318,16 @@ def split_checksum(checksum):
 
 def is_md5_entry(entry):
     return entry['checksum'].startswith('md5:')
+
+
+# Whether the modification time of the file, mtime (st_mtime_ns), is
+# not the one stored in the entry, see MTIME_TOLERANCE_NS. An entry of
+# an older version without the time has never changed. The time is a
+# hint and not a proof: it can be set back on purpose, and a copy
+# without the times changes it.
+def mtime_changed(entry, mtime):
+    return ('mtime' in entry and
+            abs(entry['mtime'] - mtime) > MTIME_TOLERANCE_NS)
 
 
 # An entry which upgrade changes: it has the MD5 checksum, or no
@@ -1420,13 +1437,20 @@ class VrfdirRepo:
     def verify_list(self):
         return self.walk_repository('.')
 
+    # The names in ok of walk_repository() whose modification time has
+    # changed, the size is the same
+    def touched(self, ok):
+        return [name for (name, mtime) in ok.items()
+                if mtime_changed(self.files[name], mtime)]
+
     # Returns the added files which have changed, see changed_files(),
     # and the unreadable list of find_files(). Files which are not
     # added are not errors.
     def verify(self):
         (ok, stats_different, conflicted, deleted, unknown,
          unreadable) = self.verify_list()
-        return (changed_files(stats_different, conflicted, deleted),
+        return (changed_files(stats_different, conflicted, deleted,
+                              self.touched(ok)),
                 unreadable)
 
     # Check the checksum of each file in repo. Returns the number of the
@@ -1434,11 +1458,14 @@ class VrfdirRepo:
     # not be read and the number of the files whose size is not the one
     # in the repository anymore. The caller has compared the sizes
     # before, so these were changed after that, and their checksum
-    # tells nothing of corruption.
+    # tells nothing of corruption. The last is how many of the files
+    # with a wrong checksum have a new modification time, see
+    # mtime_changed(), and were most likely edited.
     def check(self, progress):
         modified = 0
         failed = 0
         resized = 0
+        edited = 0
 
         # the stats count the foreign entries too, which are not read
         files_total = len(self.files)
@@ -1459,7 +1486,7 @@ class VrfdirRepo:
             # only the read, a failed write of the output is not a
             # file which cannot be read
             try:
-                (digest, size, _) = checksum_and_size(name, algorithm)
+                (digest, size, mtime) = checksum_and_size(name, algorithm)
             except OSError as e:
                 progress.interrupt()
                 logger.error('cannot read %s: %s' %
@@ -1478,13 +1505,16 @@ class VrfdirRepo:
                     print_named('M ', name)
                     modified = modified + 1
 
+                    if mtime_changed(self.files[name], mtime):
+                        edited = edited + 1
+
             files_checked = files_checked + 1
             bytes_checked = bytes_checked + self.files[name]['size']
 
         progress.update(files_checked, files_total, bytes_checked,
                         size_total, done=True, unread=bytes_unread)
 
-        return (modified, failed, resized)
+        return (modified, failed, resized, edited)
 
     # Replace the MD5 checksum of the files in names, which have one,
     # with the SHA-256 checksum. The checksums cannot be converted, the
@@ -2180,13 +2210,14 @@ def cmd_init(args):
         write_repo(sf)
 
 
-# The added files which differ, from the lists of walk_repository(),
-# as {name: letter} with the letter which status prints.
-def changed_files(stats_different, conflicted, deleted):
+# The added files which differ, from the lists of walk_repository()
+# and VrfdirRepo.touched(), as {name: letter} with the letter which
+# status prints.
+def changed_files(stats_different, conflicted, deleted, touched=()):
     changes = {}
 
     for (letter, names) in (('S', stats_different), ('C', conflicted),
-                            ('D', deleted)):
+                            ('D', deleted), ('T', touched)):
         for name in names:
             changes[name] = letter
 
@@ -2208,7 +2239,8 @@ def cmd_status(args):
     (ok, stats_different, conflicted, deleted, unknown,
      unreadable) = repo.verify_list()
 
-    result = changed_files(stats_different, conflicted, deleted)
+    result = changed_files(stats_different, conflicted, deleted,
+                           repo.touched(ok))
 
     for fullname in unknown:
         result[fullname] = '?'
@@ -2314,9 +2346,10 @@ def refresh_repo(args):
         logger.error('%s' % e)
         sys.exit(EXIT_ERROR)
 
-    # The names and the sizes as status compares them, the files with
-    # the same size are not read. The entries below what cannot be
-    # read are in none of the lists and stay as they are.
+    # The names, the sizes and the modification times as status
+    # compares them, the files with the same size and time are not
+    # read. The entries below what cannot be read are in none of the
+    # lists and stay as they are.
     (ok, stats_different, conflicted, deleted, unknown,
      unreadable) = repo.verify_list()
 
@@ -2326,14 +2359,19 @@ def refresh_repo(args):
     # deleted has also the foreign entries, which are not in
     # repo.files and so never selected
     changes = {name: letter for (name, letter) in
-               changed_files(stats_different, conflicted, deleted).items()
+               changed_files(stats_different, conflicted, deleted,
+                             repo.touched(ok)).items()
                if name in selected}
+
+    # A new size or a new modification time, these are read again
+    def is_update(name):
+        return changes[name] in ('S', 'T')
 
     # the lines of the changes and the summary of them
     def report(names, form):
         print_changes({name: changes[name] for name in names})
 
-        updated = sum(1 for name in names if changes[name] == 'S')
+        updated = sum(1 for name in names if is_update(name))
         return form % (len(names) - updated, updated)
 
     if args.dry_run:
@@ -2348,11 +2386,11 @@ def refresh_repo(args):
 
         return
 
-    done = [name for name in changes if changes[name] != 'S']
+    done = [name for name in changes if not is_update(name)]
     for name in done:
         del repo.files[name]
 
-    resized = sorted((name for name in changes if changes[name] == 'S'),
+    resized = sorted((name for name in changes if is_update(name)),
                      key=os.fsencode)
 
     progress = ProgressMeter('Refreshing', args.quiet)
@@ -2455,9 +2493,11 @@ def cmd_check(args):
     # The entries whose name cannot be a file on this system, from a
     # repository made on another one, are not changes: they could
     # never be checked here, and the files are still checked on the
-    # system where they were added.
+    # system where they were added. A new modification time does not
+    # stop the check either: a copy without the times changes every
+    # one, and the checksums tell what happened.
     changes = {name: letter for (name, letter) in changes.items()
-               if name in repo.files}
+               if name in repo.files and letter != 'T'}
 
     # first, also when the others are not checked either
     if repo.foreign:
@@ -2484,7 +2524,7 @@ def cmd_check(args):
     progress = ProgressMeter('Checking', args.quiet)
 
     try:
-        (modified, failed, resized) = repo.check(progress)
+        (modified, failed, resized, edited) = repo.check(progress)
     except KeyboardInterrupt:
         # main() handles this
         progress.interrupt()
@@ -2492,6 +2532,11 @@ def cmd_check(args):
 
     if modified > 0:
         print('%d file(s) modified' % (modified))
+
+    # still corruption, the time is only a hint
+    if edited > 0:
+        print('%d of them have a new modification time and were most '
+              'likely edited. Run \'vrfdir refresh\' if they were' % edited)
 
     if resized > 0:
         print('%d file(s) changed size during the check' % (resized))
@@ -2742,7 +2787,8 @@ manifest.json by the next command which saves the repository.
 manifest.json has the time when the repository was created and
 when it was last changed, and the version of vrfdir which did it. Of
 every file it has the modification time and the time when it was
-added, these are stored but not compared yet. The times are in UTC.
+added. The times are in UTC. status, add, check and refresh compare
+the modification time, see 'vrfdir status --help'.
 
 manifest.json also has a checksum of its own content, and every
 command verifies it when it reads the repository. If it does not
@@ -2783,7 +2829,8 @@ Typical use:
   vrfdir add .       add all the files, also the new ones later
   vrfdir status      quick check of the names and the sizes
   vrfdir check       full check which reads every file
-  vrfdir refresh .   accept the deleted files and the new sizes
+  vrfdir refresh .   accept the deleted files, the new sizes and the
+                     edits
 
 File names are printed as they are, one per line, at the end of the
 line. A name with a newline or a carriage return would look like
@@ -2846,12 +2893,13 @@ last time. An added file which has changed is not updated, see
 'vrfdir refresh'.
 
 Before anything is added, the added files are compared with the
-directory like 'vrfdir status' does, only the names and the sizes
-and without reading the files. If an added file is deleted, is not a
-regular file anymore or has a new size, these are printed like in
-status, with the number of them, and nothing is added: run 'vrfdir
-refresh' first. The entries of names which cannot be files on this
-system, from a repository made on another one, do not count.
+directory like 'vrfdir status' does, only the names, the sizes and
+the modification times and without reading the files. If an added
+file is deleted, is not a regular file anymore, has a new size or a
+new modification time, these are printed like in status, with the
+number of them, and nothing is added: run 'vrfdir refresh' first.
+The entries of names which cannot be files on this system, from a
+repository made on another one, do not count.
 
 Only regular files are added. Symbolic links, also the ones to files,
 and the other special files (named pipes, sockets, devices) are
@@ -2874,7 +2922,8 @@ calculated so far are still saved.
 exit codes:
   0    all the files were added
   1    differences: an added file is deleted, is not a regular file
-       anymore or its size has changed, nothing was added
+       anymore, or its size or its modification time has changed,
+       nothing was added
   3    error: a file or a directory could not be read, a file changed
        while it was read, a path cannot be added, the repository is
        missing, cannot be read or cannot be written, or another
@@ -2893,6 +2942,9 @@ changed on purpose, the ones 'vrfdir status' shows:
   S  the size of the file has changed, its checksum and its size are
      calculated again, and its modification time and the time of the
      add are stored like 'vrfdir add' does
+  T  the modification time of the file has changed, the size is the
+     same: the file was edited or only touched, it is read again like
+     a file with S
 
 With a directory all the added files below it are refreshed,
 'vrfdir refresh .' refreshes everything. A deleted file or directory
@@ -2904,10 +2956,17 @@ An older vrfdir could add names which are outside of the repository
 or inside .vrfdir. No path can name them, only 'vrfdir refresh .'
 removes them.
 
-refresh never reads a file which has the same size as before. vrfdir
-cannot tell a change made on purpose from corruption when the size
-is the same, so a file which 'vrfdir check' reports as modified (M)
-keeps its checksum.
+refresh never reads a file which has the same size and modification
+time as before. Corruption does not change the modification time, so
+a file which 'vrfdir check' reports as modified (M) with the same
+time keeps its checksum. An edit changes the time, refresh accepts
+the new content then.
+
+The time is only a hint. A copy of the data without the times (cp, or
+rsync without -t) gives every file a new time, and refresh would then
+also accept a file which the copy damaged. After such a copy, run
+'vrfdir check' first: a file which it reports as modified is damaged
+if it was not edited.
 
 Every change is printed on its own line with the letter above, after
 the changes are saved (a name with a newline is escaped, see 'vrfdir
@@ -2936,17 +2995,25 @@ exit codes:
 
 HELP_STATUS = '''\
 Show how the data differs from the repository. This is
-the quick check: only the names and the sizes of the files are
-compared, the files are not read. Use 'vrfdir check' to verify the
-checksums.
+the quick check: only the names, the sizes and the modification times
+of the files are compared, the files are not read. Use 'vrfdir check'
+to verify the checksums.
 
 Every file which differs is printed on its own line after a letter
 (a name with a newline is escaped, see 'vrfdir --help'):
 
   S  the size of the file has changed
+  T  the modification time of the file has changed, the size is the
+     same: the file was most likely edited or touched
   D  the file is deleted
   C  conflict, the name is not a regular file anymore
   ?  the file is not added
+
+Two modification times are the same when they are at most 2 seconds
+apart, as the filesystems of a disk which is moved between systems
+store them with less precision (FAT in steps of 2 seconds). A file
+added by an older vrfdir has no modification time until 'vrfdir
+upgrade' stores it, and is never shown with T.
 
 Nothing is printed when there are no differences. A name from a
 repository made on another system which cannot be a file on this one
@@ -2959,7 +3026,8 @@ files below that directory as it is not known if they exist.
 
 exit codes:
   0    no differences
-  1    differences: there are changed, deleted or not added files
+  1    differences: there are changed, deleted or not added files,
+       also when only the modification time has changed
   3    error: a directory could not be read, also when differences
        were found, or the repository is missing or cannot be read
   64   wrong command line
@@ -2975,8 +3043,9 @@ First the names and the sizes are compared, as 'vrfdir status' does.
 If an added file is deleted, its size has changed or it is not a
 regular file anymore, the checksums are not checked at all. Those
 files are printed with the letters of 'vrfdir status' (S, D and C),
-and the last line tells how many there are. The files which are not
-added are ignored.
+and the last line tells how many there are. A new modification time
+(T) does not stop the check, a copy without the times changes every
+one. The files which are not added are ignored.
 
 A repository made on another system can have names which cannot be
 files on this one (on Windows for example a name with a colon). Those
@@ -2992,6 +3061,11 @@ A file with a wrong checksum is printed on its own line (a name with
 a newline is escaped, see 'vrfdir --help'):
 
   M  the content of the file has changed
+
+This is corruption also when the file has a new modification time.
+Corruption does not change the time, so a file with a new time was
+most likely edited: a line after the summary tells how many of them
+there are, and 'vrfdir refresh' accepts the edits.
 
 A file whose size is not the one in the repository when it is read
 was changed by another program after the sizes were compared. It is

@@ -98,6 +98,21 @@ run refresh --quiet --dry-run .
 run refresh --quiet .
 
 echo
+echo a file with a new modification time
+prepare
+# older than ref, so that the check of the times still works
+touch -t 199901010000 a
+run status
+run check --quiet
+# refused, a has a new time
+run add --quiet dir
+run refresh --quiet --dry-run .
+run refresh --quiet .
+# back to the time of the other files for the rest
+touch -t 200001010000 a
+"$SRCDIR/vrfdir" refresh --quiet . > ../out 2>&1
+
+echo
 echo a deleted and a new file
 rm dir/b
 echo dddd > dir/d

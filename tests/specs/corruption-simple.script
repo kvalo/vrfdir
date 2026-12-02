@@ -14,7 +14,8 @@ echo bbbb > b
 
 "$SRCDIR/vrfdir" add --quiet a b
 
-echo cccc > a
+# the content changes, the size and the time stay
+printf 'cccc\n' | "$SRCDIR/tests/corrupt" a
 
 # check command should exit with value 2 as the repo is corrupted
 "$SRCDIR/vrfdir" check --quiet

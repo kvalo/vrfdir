@@ -99,7 +99,7 @@ whole
 
 echo a modified file ends the line of the meter
 "$SRCDIR/vrfdir" add --quiet g
-echo xxxx > g
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" g
 on_tty check > output.txt
 echo "exit value: $?"
 whole

@@ -5,7 +5,7 @@
 # test that add does not read or update a file which is already added,
 # also when the name is spelled in another way. A new size is seen
 # without reading the file and add refuses, a new content with the
-# same size is not.
+# same size and modification time (corruption) is not.
 # don't 'set -e' on purpose so that we can verify the exit values
 
 cd "$DATADIR" || exit 1
@@ -17,8 +17,8 @@ echo bbbb > b
 TZ=UTC0 touch -t 202601010000 a b
 "$SRCDIR/vrfdir" add --quiet a b
 
-echo same size, different content
-echo xxxx > a
+echo same size and time, different content
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
 "$SRCDIR/vrfdir" add --quiet a
 echo "exit value: $?"
 echo vrfdir list
@@ -38,8 +38,9 @@ echo vrfdir status
 echo "exit value: $?"
 
 echo the same file with other spellings
-# add refuses while b has another size
+# add refuses while b has another size, b is back as it was
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 c
 "$SRCDIR/vrfdir" add --quiet c ./c c//

@@ -33,8 +33,21 @@ project adheres to [Semantic Versioning][semver].
 - manifest.json stores when the repository was created and when it
   was last changed, with the version of vrfdir which did it, and for
   every file its modification time and when it was added. `vrfdir
-  info` shows the times of the repository. The times of the files are
-  not compared yet. FORMAT.md describes the format.
+  info` shows the times of the repository. FORMAT.md describes the
+  format.
+- `vrfdir status` shows a file with the same size and a new
+  modification time as `T`, the file was most likely edited. Two
+  times at most 2 seconds apart are the same (FAT has steps of 2
+  seconds). `add` refuses to add while a file is `T`, like for the
+  other changes, but `check` still checks: a copy without the times
+  changes every one. `check` still reports a wrong checksum as
+  corruption (`M`, exit code 2) and tells how many of those files
+  have a new time and were most likely edited. `refresh` reads a `T`
+  file again and accepts its new content, so an edit which keeps the
+  size can be accepted now. A file with the same time is still never
+  read, and corruption, which does not change the time, is never
+  accepted. After a copy without the times, run `check` before
+  `refresh`.
 
 ### Changed
 

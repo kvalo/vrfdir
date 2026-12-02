@@ -29,7 +29,7 @@ echo dddd > new
 in_console status
 
 echo vrfdir check
-echo xxxx > 'ä'
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" 'ä'
 in_console check --quiet
 
 # cleanup

@@ -1,0 +1,57 @@
+nothing has changed
+exit value: 0
+
+an edit: new content and a new time
+T a
+exit value: 1
+T a
+1 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
+exit value: 1
+M a
+1 file(s) modified
+1 of them have a new modification time and were most likely edited. Run 'vrfdir refresh' if they were
+exit value: 2
+T a
+0 file(s) would be removed, 1 file(s) would be updated
+exit value: 1
+4
+T a
+0 file(s) removed, 1 file(s) updated
+exit value: 0
+exit value: 0
+exit value: 0
+
+only the time is new
+T b
+exit value: 1
+exit value: 0
+T b
+0 file(s) removed, 1 file(s) updated
+exit value: 0
+"b": {"size": 5, "mtime": 1767398400000000000, "added": "2026-01-01T00:00:00Z"}
+exit value: 0
+
+corruption: new content and the same time
+exit value: 0
+exit value: 0
+M c
+1 file(s) modified
+exit value: 2
+0 file(s) removed, 0 file(s) updated
+exit value: 0
+M c
+1 file(s) modified
+exit value: 2
+
+two times are the same when they are at most 2 seconds apart
+exit value: 0
+T d
+exit value: 1
+T d
+exit value: 1
+
+a file without the time, from an older version, is never T
+exit value: 0
+M d
+1 file(s) modified
+exit value: 2

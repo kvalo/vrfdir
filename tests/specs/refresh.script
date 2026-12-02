@@ -33,12 +33,13 @@ echo nothing to refresh
 run refresh --quiet .
 
 # a deleted, b and dir/f have a new size, c is a directory now, e has
-# the same size and other content, n is not added
+# the same size and time and other content (corruption), n is not
+# added
 rm a
 echo bigger > b
 rm c
 mkdir c
-echo EEEE > e
+printf 'EEEE\n' | "$SRCDIR/tests/corrupt" e
 echo bigger > dir/f
 echo nnnn > n
 

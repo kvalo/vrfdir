@@ -57,8 +57,8 @@ echo vrfdir export
 echo "exit value: ${PIPESTATUS[1]}"
 echo
 
-# same size, different content
-echo 3333333333 > "$file_8859"
+# same size and time, different content
+printf '3333333333\n' | "$SRCDIR/tests/corrupt" "$file_8859"
 
 echo vrfdir check with a modified file
 "$SRCDIR/vrfdir" check --quiet | cat -v

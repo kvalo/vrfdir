@@ -65,7 +65,7 @@ grep -o '"version": [0-9]*' .vrfdir/manifest.json
 "$SRCDIR/vrfdir" list | cat -v
 echo
 echo a file is corrupted
-printf 'xxxx\n' > a
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
 "$SRCDIR/vrfdir" check --quiet
 echo "exit value: $?"
 

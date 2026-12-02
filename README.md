@@ -87,8 +87,8 @@ Create the repository and add all the files:
     Adding files: 100% (3/3 files, 12 B of 12 B, 12 B/s, 0:01)
 
 Later, check that the files have not changed. `status` is the quick
-check which compares only the names and the sizes, `check` reads
-every file and compares the checksum:
+check which compares only the names, the sizes and the modification
+times, `check` reads every file and compares the checksum:
 
     $ vrfdir status
     $ vrfdir check
@@ -107,25 +107,36 @@ the files can be verified without vrfdir:
 ### Deleted and changed files
 
 When you delete a file or change it on purpose, `status` shows it as
-deleted (`D`) or with a new size (`S`). `refresh` writes those
-changes to the repository, `--dry-run` shows first what it would do:
+deleted (`D`), with a new size (`S`) or with the same size and a new
+modification time (`T`). `refresh` writes those changes to the
+repository, `--dry-run` shows first what it would do:
 
     $ vrfdir refresh --dry-run .
     D photos/old.jpg
     S photos/edited.jpg
-    1 file(s) would be removed, 1 file(s) would be updated
+    T photos/retouched.jpg
+    1 file(s) would be removed, 2 file(s) would be updated
     $ vrfdir refresh .
     D photos/old.jpg
     S photos/edited.jpg
-    1 file(s) removed, 1 file(s) updated
+    T photos/retouched.jpg
+    1 file(s) removed, 2 file(s) updated
 
 A path limits it to the files below it, for example
 `vrfdir refresh photos`. `refresh` does not add new files, use `add`
 for them. `add` refuses to add anything while `status` shows a
-`D`, `C` or `S`, so refresh first. `refresh` never reads a file
-whose size is the same as before: vrfdir cannot tell such a change
-from corruption, so a file which `check` reports as modified (`M`)
-keeps its checksum.
+`D`, `C`, `S` or `T`, so refresh first. `refresh` never reads a file
+whose size and modification time are the same as before. Corruption
+does not change the time, so a file which `check` reports as
+modified (`M`) with the same time keeps its checksum. Two times at
+most 2 seconds apart are the same, as FAT stores them in steps of 2
+seconds.
+
+The time is only a hint: a copy without the times (`cp`, or `rsync`
+without `-t`) gives every file a new one, and `refresh` would then
+also accept a file which the copy damaged. After such a copy run
+`vrfdir check` first, it reports a damaged file as modified (`M`)
+also when its time is new.
 
 ### Repositories of an older vrfdir
 
