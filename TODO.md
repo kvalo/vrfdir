@@ -98,8 +98,13 @@ file of its own, for example `.vrfdir/checked.json`, which check
 saves under the lock at the end, also after Ctrl-C. It is not
 precious: when it is missing or damaged, the files count as never
 checked, and the time of the add (`added` in manifest.json) counts as
-a check. A failure to save it is a warning. See also the item of a
-read-only filesystem below.
+a check. A failure to save it is a warning, also on a read-only
+filesystem, where check has to keep working and only does not save
+the times (the files then count as never checked, or as checked at the
+time of their add). `tests/unit/test_data_untouched.py` fails when a
+command which only reads reaches a function which writes, so the save
+has to be a function of its own and is then allowed there with this
+reason.
 
 ## add standard python packaging
 
@@ -166,52 +171,14 @@ then used instead of `CASE_INSENSITIVE` (also for the output of
 Linux, see the item of the filesystems of a moved disk below: the
 tests of `tests/specs-caseless/` should then pass there too.
 
-## status and check on a read-only filesystem
+## test a read-only filesystem on macOS
 
-Decide whether vrfdir supports status and check (and the other
-commands which only read: list, export, info, scan) on a read-only
-filesystem, and document the decision in the help texts and
-README.md either way. It is a real use: a backup disk mounted
-read-only, a snapshot of btrfs or ZFS (read-only by design), an
-image or an optical disc of an archive.
-
-Today it most likely works, but by accident and without a test or a
-promise:
-
-- The commands which only read do not take the lock.
-  `writer_active()` opens `.vrfdir/lock` with `O_RDONLY` and takes
-  any error as no writer, and only the commands which change the
-  repository create the file.
-- An old format of manifest.json (or hashes.json) is converted only
-  in memory, the next write converts the file.
-- The temporary files of an interrupted save are only warned about,
-  not removed.
-
-If it is supported:
-
-- Say it in the help texts of those commands and in README.md, and
-  that add, refresh, upgrade and init need a writable filesystem.
-- Check that add, refresh and upgrade fail on it with a clear message
-  and `EXIT_ERROR`, not a stacktrace: the lock is the first write,
-  `os.open()` with `O_CREAT` of `.vrfdir/lock` gives EROFS.
-- Test it. A read-only filesystem needs root to mount on Linux (a
-  loop mount, or `mount --bind -o ro` in a CI step with sudo, like
-  the item of the filesystems of a moved disk below). macOS can make
-  and attach a read-only image without root (`hdiutil attach
-  -readonly`). A directory without the write permission (chmod 555
-  of the repository and of `.vrfdir`, in `tests/specs-unix/`) is
-  close and needs no root, but it gives EACCES, not EROFS, so it does
-  not test the same messages.
-- Keep it working: a new write in a command which only reads, for
-  example a cache or the times of the checks of the item of
-  `--time-limit` above, would break it. check has to work also when
-  it cannot save those, with a warning.
-  `tests/unit/test_data_untouched.py` lists the writes of every
-  function and could check that the commands which only read have
-  none.
-
-If it is not supported, say that in README.md too, so that nobody
-relies on it working now.
+status, check and the other commands which only read are supported on
+a read-only filesystem (see README.md), and Linux is tested with a
+read-only bind mount in CI (`tests/readonly-mount`). macOS can make
+and attach a read-only image without root (`hdiutil attach
+-readonly`), and the BSDs can mount one with root, so a test there
+would check the error text of EROFS on those systems too.
 
 ## test on the filesystems of a disk which is moved
 
