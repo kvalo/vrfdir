@@ -70,39 +70,39 @@ def test_error_reason_without_a_strerror(vrfdir):
     1024 * 1024,
     5 * 1024 * 1024 + 3,
 ])
-def test_checksum_file(vrfdir, tmp_path, size, algorithm):
+def test_checksum(vrfdir, tmp_path, size, algorithm):
     data = bytes(i % 251 for i in range(size))
     path = tmp_path / 'data'
     path.write_bytes(data)
 
-    assert vrfdir.checksum_file(str(path), algorithm) == \
+    assert vrfdir.checksum_and_size(str(path), algorithm)[0] == \
         hashlib.new(algorithm, data).hexdigest()
 
 
-def test_checksum_file_known_values(vrfdir, tmp_path):
+def test_checksum_known_values(vrfdir, tmp_path):
     path = tmp_path / 'data'
 
     path.write_bytes(b'')
-    assert vrfdir.checksum_file(str(path), 'md5') == \
+    assert vrfdir.checksum_and_size(str(path), 'md5')[0] == \
         'd41d8cd98f00b204e9800998ecf8427e'
-    assert vrfdir.checksum_file(str(path), 'sha256') == \
+    assert vrfdir.checksum_and_size(str(path), 'sha256')[0] == \
         'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'
 
     path.write_bytes(b'a')
-    assert vrfdir.checksum_file(str(path), 'md5') == \
+    assert vrfdir.checksum_and_size(str(path), 'md5')[0] == \
         '0cc175b9c0f1b6a831c399e269772661'
-    assert vrfdir.checksum_file(str(path), 'sha256') == \
+    assert vrfdir.checksum_and_size(str(path), 'sha256')[0] == \
         'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb'
 
 
-def test_checksum_file_missing(vrfdir, tmp_path):
+def test_checksum_missing(vrfdir, tmp_path):
     with pytest.raises(FileNotFoundError):
-        vrfdir.checksum_file(str(tmp_path / 'missing'), 'sha256')
+        vrfdir.checksum_and_size(str(tmp_path / 'missing'), 'sha256')
 
 
-def test_checksum_file_directory(vrfdir, tmp_path):
+def test_checksum_directory(vrfdir, tmp_path):
     with pytest.raises(OSError):
-        vrfdir.checksum_file(str(tmp_path), 'sha256')
+        vrfdir.checksum_and_size(str(tmp_path), 'sha256')
 
 
 def test_checksum_and_size(vrfdir, tmp_path):
@@ -112,6 +112,25 @@ def test_checksum_and_size(vrfdir, tmp_path):
     assert vrfdir.checksum_and_size(str(path), 'sha256') == (
         'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb',
         1)
+
+
+def test_checksums_and_size_reads_once(vrfdir, tmp_path, monkeypatch):
+    data = bytes(i % 251 for i in range(3 * 1024 * 1024 + 7))
+    path = tmp_path / 'data'
+    path.write_bytes(data)
+    file_digest = hashlib.file_digest
+    calls = []
+
+    def counted(*args):
+        calls.append(args)
+        return file_digest(*args)
+
+    monkeypatch.setattr(hashlib, 'file_digest', counted)
+
+    assert vrfdir.checksums_and_size(str(path), ['sha256', 'md5']) == (
+        [hashlib.sha256(data).hexdigest(), hashlib.md5(data).hexdigest()],
+        len(data))
+    assert len(calls) == 1
 
 
 # The file is changed in the middle of the read, after the size was

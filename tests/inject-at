@@ -17,6 +17,10 @@
 #   append-hash     a byte is appended to the Nth file just before
 #                   it is hashed, as if another program wrote it
 #                   while vrfdir read it
+#   append-open     a byte is appended to the file of the Nth open()
+#                   of a name in the data directory just before it,
+#                   as if another program wrote it after vrfdir
+#                   compared its size
 #   enoent-stat     the Nth os.stat() of a name in the data directory
 #                   fails as if the file had just been deleted
 #   eacces-stat     the same, but with EACCES
@@ -90,6 +94,16 @@ def append_to_file(f, *args):
         g.write(b'x')
 
 
+# The same before the file is opened, with the name which open() gets.
+# Not with open(), which is the hooked one.
+def append_to_path(path, *args):
+    fd = os.open(path, os.O_WRONLY | os.O_APPEND)
+    try:
+        os.write(fd, b'x')
+    finally:
+        os.close(fd)
+
+
 # Python itself calls os.stat() and open() with absolute paths, for
 # example to find the translations, and that depends on the machine.
 # Count only the names vrfdir has in the current directory.
@@ -151,8 +165,8 @@ def always(args):
 
 # KIND: (module, function, action, counted). The action is called
 # with the arguments of the function before it, on the Nth call
-# counted(args) is true for. The signal ones, append-hash and
-# corrupt-fsync do not stop the function itself.
+# counted(args) is true for. The signal ones, append-hash, append-open
+# and corrupt-fsync do not stop the function itself.
 def kinds():
     eio = OSError(errno.EIO, os.strerror(errno.EIO))
     enoent = FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT))
@@ -166,6 +180,8 @@ def kinds():
         'bug-hash': (hashlib, 'file_digest',
                      fail_with(RuntimeError('injected bug')), always),
         'append-hash': (hashlib, 'file_digest', append_to_file, always),
+        'append-open': (builtins, 'open', append_to_path,
+                        lambda args: is_data_name(args[0])),
         'enoent-stat': (os, 'stat', fail_with(enoent),
                         lambda args: is_data_name(args[0])),
         'eacces-stat': (os, 'stat', fail_with(eacces),

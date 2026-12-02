@@ -1,0 +1,56 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test a file which another program changes while check or upgrade
+# runs. check and upgrade compare the sizes first and read the files
+# after that. A file which has a new size when it is read was changed
+# after the comparison: that is a difference (S, exit value 1), not
+# corruption. A file which changes while it is read is an error (exit
+# value 3). Only a file with the same size and another checksum is
+# corruption (exit value 2).
+
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+"$SRCDIR/vrfdir" add --quiet a
+
+echo check, a grows after the sizes were compared
+"$SRCDIR/tests/inject-at" append-open 1 "$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+"$SRCDIR/vrfdir" status
+echo aaaa > a
+
+echo check, a grows while it is read
+"$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/vrfdir" check --quiet
+echo "exit value: $?"
+echo aaaa > a
+
+# format version 2 with the MD5 checksum of a
+rm -r .vrfdir
+mkdir .vrfdir
+printf '[{"version": 2, "files": {"a": {"checksum": "md5:%s", "size": 5}}}]\n' \
+    e5828c564f71fea3a12dde8bd5d27063 > .vrfdir/manifest.json
+
+echo upgrade, a grows after the sizes were compared
+"$SRCDIR/tests/inject-at" append-open 1 "$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+"$SRCDIR/vrfdir" list
+echo aaaa > a
+
+echo upgrade, a grows while it is read
+"$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+"$SRCDIR/vrfdir" list
+echo aaaa > a
+
+echo upgrade, nothing changes
+"$SRCDIR/vrfdir" upgrade --quiet
+echo "exit value: $?"
+"$SRCDIR/vrfdir" list
+
+# cleanup
+rm -fr .vrfdir a

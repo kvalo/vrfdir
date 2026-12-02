@@ -161,36 +161,10 @@ WINDOWS_DEVICE_NAMES = frozenset(
 CASE_INSENSITIVE = sys.platform in ('win32', 'darwin')
 
 
-# Returns the same checksum as the md5sum or the sha256sum command
-# prints, without the algorithm.
-def checksum_file(filename, algorithm):
-    # unbuffered, file_digest() reads the file in big blocks itself
-    with open(filename, 'rb', buffering=0) as f:
-        return hashlib.file_digest(f, algorithm).hexdigest()
-
-
 # A file which changed while vrfdir read it, an OSError so that the
 # callers handle it like a file which cannot be read.
 class FileChangedError(OSError):
     pass
-
-
-# The checksum as checksum_file() and the size of the same open file,
-# as (checksum, size). A file which is changed while it is read,
-# also one which is renamed over, would give a size which does not
-# match the checksum: FileChangedError when the size or the
-# modification time differs after the file was read.
-def checksum_and_size(filename, algorithm):
-    with open(filename, 'rb', buffering=0) as f:
-        before = os.fstat(f.fileno())
-        digest = hashlib.file_digest(f, algorithm).hexdigest()
-        after = os.fstat(f.fileno())
-
-    if ((before.st_size, before.st_mtime_ns) !=
-            (after.st_size, after.st_mtime_ns)):
-        raise FileChangedError('it changed while it was read')
-
-    return (digest, before.st_size)
 
 
 # The checksums of several algorithms from one read of a file, for
@@ -206,6 +180,32 @@ class Digests:
 
     def hexdigests(self):
         return [h.hexdigest() for h in self.hashes]
+
+
+# The checksums of the algorithms, as the md5sum or the sha256sum
+# command prints them, and the size of the same open file, as
+# ([checksum, ...], size). The file is read once. A file which is
+# changed while it is read, also one which is renamed over, would give
+# a size which does not match the checksum: FileChangedError when the
+# size or the modification time differs after the file was read.
+def checksums_and_size(filename, algorithms):
+    # unbuffered, file_digest() reads the file in big blocks itself
+    with open(filename, 'rb', buffering=0) as f:
+        before = os.fstat(f.fileno())
+        digests = hashlib.file_digest(f, lambda: Digests(*algorithms))
+        after = os.fstat(f.fileno())
+
+    if ((before.st_size, before.st_mtime_ns) !=
+            (after.st_size, after.st_mtime_ns)):
+        raise FileChangedError('it changed while it was read')
+
+    return (digests.hexdigests(), before.st_size)
+
+
+# The same with one algorithm, as (checksum, size)
+def checksum_and_size(filename, algorithm):
+    ([digest], size) = checksums_and_size(filename, [algorithm])
+    return (digest, size)
 
 
 # The stored checksum 'sha256:abc...' as ('sha256', 'abc...')
@@ -1121,12 +1121,16 @@ class VrfdirRepo:
         return (changed_files(stats_different, conflicted, deleted),
                 unreadable)
 
-    # Check the checksum of each file in repo. Returns the number of the files
-    # with a wrong checksum and the number of the files which could
-    # not be read.
+    # Check the checksum of each file in repo. Returns the number of the
+    # files with a wrong checksum, the number of the files which could
+    # not be read and the number of the files whose size is not the one
+    # in the repository anymore. The caller has compared the sizes
+    # before, so these were changed after that, and their checksum
+    # tells nothing of corruption.
     def check(self, progress):
         modified = 0
         failed = 0
+        resized = 0
 
         files_checked = 0
         bytes_checked = 0
@@ -1141,7 +1145,7 @@ class VrfdirRepo:
             # only the read, a failed write of the output is not a
             # file which cannot be read
             try:
-                digest = checksum_file(name, algorithm)
+                (digest, size) = checksum_and_size(name, algorithm)
             except OSError as e:
                 progress.interrupt()
                 logger.error('cannot read %s: %s' %
@@ -1149,7 +1153,12 @@ class VrfdirRepo:
                 failed = failed + 1
                 bytes_unread = bytes_unread + self.files[name]['size']
             else:
-                if digest != expected:
+                if size != self.files[name]['size']:
+                    # changed after the sizes were compared
+                    progress.interrupt()
+                    print_named('S ', name)
+                    resized = resized + 1
+                elif digest != expected:
                     # modified file
                     progress.interrupt()
                     print_named('M ', name)
@@ -1162,27 +1171,29 @@ class VrfdirRepo:
                         bytes_checked, self.stats['Size'], done=True,
                         unread=bytes_unread)
 
-        return (modified, failed)
+        return (modified, failed, resized)
 
     # Replace the MD5 checksum of the files in names, which have one,
     # with the SHA-256 checksum. The checksums cannot be converted, the
-    # file is read again, and the file may be corrupted already. So the
-    # SHA-256 is calculated first and the entry is changed only if the
-    # MD5 of the same open file, calculated after it, is the stored
-    # one. A file which changes in between is not upgraded.
+    # file is read again, and the file may be corrupted already. So both
+    # are calculated from the same read and the entry is changed only
+    # if the MD5 is the stored one. A file which changes while it is
+    # read is not upgraded.
     #
     # The caller gives only the names of the files which the walk of
     # the directory found, like check() does, never a name from the
     # manifest which is outside of the directory.
     #
     # Returns the number of the upgraded files, the number of the files
-    # which do not match and the number of the files which could not be
-    # read. A file which does not match, or cannot be read, keeps its
-    # MD5 checksum.
+    # which do not match, the number of the files which could not be
+    # read and the number of the files whose size has changed since the
+    # caller compared it, as in check(). These keep their MD5
+    # checksum.
     def upgrade(self, names, progress):
         upgraded = 0
         modified = 0
         failed = 0
+        resized = 0
 
         size_total = sum(self.files[name]['size'] for name in names)
 
@@ -1196,12 +1207,8 @@ class VrfdirRepo:
 
             # only the read, see check()
             try:
-                with open(name, 'rb', buffering=0) as f:
-                    hashes = hashlib.file_digest(
-                        f, lambda: Digests('sha256', 'md5'))
-                    size = os.fstat(f.fileno()).st_size
-
-                (sha256, md5) = hashes.hexdigests()
+                ((sha256, md5), size) = checksums_and_size(
+                    name, ['sha256', 'md5'])
             except OSError as e:
                 progress.interrupt()
                 logger.error('cannot read %s: %s' %
@@ -1209,8 +1216,12 @@ class VrfdirRepo:
                 failed = failed + 1
                 bytes_unread = bytes_unread + entry['size']
             else:
-                if size != entry['size'] or md5 != split_checksum(
-                        entry['checksum'])[1]:
+                if size != entry['size']:
+                    # changed after the sizes were compared, as in check
+                    progress.interrupt()
+                    print_named('S ', name)
+                    resized = resized + 1
+                elif md5 != split_checksum(entry['checksum'])[1]:
                     progress.interrupt()
                     print_named('M ', name)
                     modified = modified + 1
@@ -1224,7 +1235,7 @@ class VrfdirRepo:
         progress.update(files_checked, len(names), bytes_checked,
                         size_total, done=True, unread=bytes_unread)
 
-        return (upgraded, modified, failed)
+        return (upgraded, modified, failed, resized)
 
     # The names of the added files which the paths of refresh select:
     # the file of the path or the files below it, '.' selects all of
@@ -2102,7 +2113,7 @@ def cmd_check(args):
     progress = ProgressMeter('Checking', args.quiet)
 
     try:
-        (modified, failed) = repo.check(progress)
+        (modified, failed, resized) = repo.check(progress)
     except KeyboardInterrupt:
         # main() handles this
         progress.interrupt()
@@ -2110,6 +2121,9 @@ def cmd_check(args):
 
     if modified > 0:
         print('%d file(s) modified' % (modified))
+
+    if resized > 0:
+        print('%d file(s) changed size during the check' % (resized))
 
     if failed > 0:
         print('%d file(s) could not be checked' % (failed))
@@ -2120,6 +2134,9 @@ def cmd_check(args):
 
     if failed > 0:
         sys.exit(EXIT_ERROR)
+
+    if resized > 0:
+        sys.exit(EXIT_DIFFERENCES)
 
 
 def cmd_upgrade(args):
@@ -2166,7 +2183,11 @@ def upgrade_repo(args):
                                if is_md5_entry(repo.files[name]))
 
     try:
-        (upgraded, modified, failed) = repo.upgrade(names, progress)
+        (upgraded, modified, failed, resized) = repo.upgrade(names,
+                                                             progress)
+
+        # changed since the walk, the same as the ones it found
+        skipped = skipped + resized
     except KeyboardInterrupt:
         progress.interrupt()
         interrupted = True
@@ -2536,19 +2557,25 @@ a newline is escaped, see 'vrfdir --help'):
 
   M  the content of the file has changed
 
+A file whose size is not the one in the repository when it is read
+was changed by another program after the sizes were compared. It is
+printed with S and is a difference, not corruption.
+
 A file which cannot be read is an error and the rest of the files are
-still checked. If a directory cannot be read, the checksums are not
+still checked. A file which another program changes while it is read
+is an error too. If a directory cannot be read, the checksums are not
 checked at all. The changed files found elsewhere are still printed,
 as 'vrfdir status' does.
 
 exit codes:
   0    the checksums of all the files match
   1    differences: a file is deleted, its size has changed or it is
-       not a regular file anymore, the checksums were not checked
+       not a regular file anymore, the checksums were not checked, or
+       the size of a file changed during the check
   2    corruption: the checksum of a file does not match
-  3    error: a file could not be read and no checksum was wrong,
-       a directory could not be read, or the repository is missing
-       or cannot be read
+  3    error: a file could not be read or changed while it was read
+       and no checksum was wrong, a directory could not be read, or
+       the repository is missing or cannot be read
   64   wrong command line
   130  interrupted
 '''
@@ -2598,7 +2625,10 @@ changed or deleted, are listed. The rest of the files are still
 upgraded. Run 'vrfdir status' or 'vrfdir check' to see what is wrong
 with them. A name with a newline is escaped, see 'vrfdir --help'. If
 both a changed file and an error are found, the exit code is the one
-of the changed file.
+of the changed file. A file whose size changes after the sizes were
+compared is printed with S, as in 'vrfdir check', and not upgraded,
+and a file which another program changes while it is read is an
+error.
 
 exit codes:
   0    the repository is up to date
@@ -2606,9 +2636,9 @@ exit codes:
        not upgraded
   2    corruption: the content of a file has changed, it was not
        upgraded
-  3    error: a file or a directory could not be read, the
-       repository is missing or cannot be read, or another vrfdir is
-       changing the repository
+  3    error: a file or a directory could not be read, a file changed
+       while it was read, the repository is missing or cannot be
+       read, or another vrfdir is changing the repository
   64   wrong command line
   130  interrupted, what was upgraded so far is saved
 '''
