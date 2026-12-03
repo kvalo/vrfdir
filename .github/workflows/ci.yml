@@ -43,7 +43,8 @@ env:
   COVERAGE_PIP: coverage==7.17.5
 
 # What runs when. A push to any branch runs the Linux jobs (test,
-# lint, readonly-mount), FreeBSD and Windows, so that a failure of
+# lint, readonly-mount), FreeBSD and Windows (x86 only, the ARM one
+# is slow), so that a failure of
 # another system is seen before main. The other systems (macOS,
 # OpenBSD, NetBSD) run on a push to main and on a tag. The Python
 # versions, Debian, Ubuntu 26.04 and ARM only run in the daily run.
@@ -471,7 +472,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, windows-11-arm]
+        # windows-11-arm is slow: a push to a branch other than main
+        # only runs the x86 one.
+        os: ${{ fromJSON(github.event_name == 'push' &&
+                github.ref != 'refs/heads/main' &&
+                !startsWith(github.ref, 'refs/tags/') &&
+                '["windows-latest"]' ||
+                '["windows-latest", "windows-11-arm"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:

@@ -46,7 +46,8 @@ checksums), the tests use them to check that.
 - CI: `.github/workflows/ci.yml`. A push to any branch runs
   the Linux jobs (`test` with `./check` and `./unit`, `lint` with
   `./lint`, `readonly-mount`), FreeBSD and Windows (`windows-latest`
-  and `windows-11-arm`, in the Git Bash of Git for Windows, which run
+  only, `windows-11-arm` is slow and runs on `main`, tags and full
+  runs; in the Git Bash of Git for Windows, which run
   `./check -t long-paths` again with the long paths disabled), and
   cancels the run of the push before it. A push to `main` and a tag
   also run macOS, OpenBSD and NetBSD. The BSDs and macOS use GNU
