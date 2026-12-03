@@ -383,3 +383,12 @@ def test_save_state_keeps_the_newer_record(vrfdir, workdir):
 
     assert vrfdir.load_state().checks['full'] == {'time': T3,
                                                   'duration': 8}
+
+
+@pytest.mark.parametrize('secs, text', [
+    (0, '0s'), (59, '59s'), (60, '1m00s'), (63, '1m03s'),
+    (3599, '59m59s'), (3600, '1h00m'), (5233, '1h27m'),
+    (90000, '25h00m'),
+])
+def test_duration2human(vrfdir, secs, text):
+    assert vrfdir.duration2human(secs) == text

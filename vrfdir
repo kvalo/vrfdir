@@ -774,6 +774,21 @@ def seconds2human(secs):
     return '%d:%02d' % (minutes, secs)
 
 
+# The duration as 3s, 1m03s or 1h27m: the seconds are left out from one
+# hour on
+def duration2human(secs):
+    (minutes, secs) = divmod(int(secs), 60)
+    (hours, minutes) = divmod(minutes, 60)
+
+    if hours > 0:
+        return '%dh%02dm' % (hours, minutes)
+
+    if minutes > 0:
+        return '%dm%02ds' % (minutes, secs)
+
+    return '%ds' % secs
+
+
 # On Windows a file cannot be replaced while another program has it
 # open, and virus scanners and indexers open every file which has just
 # been written. They are done quickly, so try again a few times.
@@ -3272,7 +3287,7 @@ def cmd_info(args):
         if kind in checks:
             print('%-14s%s, took %s' %
                   (label, time_for_info(checks[kind]['time']),
-                   seconds2human(checks[kind]['duration'])))
+                   duration2human(checks[kind]['duration'])))
         else:
             print('%-14snever' % label)
 
@@ -3778,9 +3793,10 @@ Show information about the repository:
                on this system, only shown when there are any
   Last full, Last partial
                when the last 'vrfdir check' without and with
-               --time-limit ended (UTC) and how long it took (M:SS or
-               H:MM:SS), or never. A check which was interrupted is
-               not recorded. They are kept in .vrfdir/state.json
+               --time-limit ended (UTC) and how long it took (3s, 1m03s
+               or 1h27m, no seconds from one hour on), or never. A check
+               which was interrupted is not recorded. They are kept
+               in .vrfdir/state.json
 
 Info shows no file names. Sizes are shown in KiB, MiB and so on. With
 --machine-readable the exact values are printed as key=value lines
