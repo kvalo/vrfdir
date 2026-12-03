@@ -5,7 +5,6 @@
 import argparse
 import errno
 import hashlib
-import heapq
 import itertools
 import logging
 import json
@@ -229,9 +228,6 @@ REPLACE_RETRY_DELAY = 0.1
 # seconds to wait in between, see RepoLock
 LOCK_RETRIES = 10
 LOCK_RETRY_DELAY = 0.1
-
-# how many files 'vrfdir info' lists as the largest, HELP_INFO says it
-LARGEST_FILES = 5
 
 # Two modification times are the same when they are at most this far
 # apart, in nanoseconds. A disk which is moved can have a coarser time
@@ -1801,19 +1797,13 @@ class VrfdirRepo:
 
     # What 'vrfdir info' shows in addition to get_stats(). It is not in
     # the stats as it goes through all the entries, which only info
-    # needs. The foreign names are not names on this system, so only
-    # the native files are in the largest list.
+    # needs.
     def get_details(self):
         entries = itertools.chain(self.files.values(),
                                   self.foreign.values())
         md5 = sum(1 for entry in entries if is_md5_entry(entry))
 
-        largest = heapq.nsmallest(
-            LARGEST_FILES, self.files,
-            key=lambda name: (-self.files[name]['size'], name))
-
-        return {'Md5': md5,
-                'Largest': [(self.files[n]['size'], n) for n in largest]}
+        return {'Md5': md5}
 
     # All entries of the manifest as (name, entry), also the ones whose
     # file cannot exist on this system.
@@ -3069,9 +3059,6 @@ def cmd_info(args):
         print('created.version=%s' % created.get('version', ''))
         print('modified=%s' % modified.get('time', ''))
         print('modified.writer=%s' % modified.get('writer', ''))
-        for (i, (size, name)) in enumerate(stats['Largest'], 1):
-            (marker, name) = escape_name(name)
-            print('largest.%d=%s%d %s' % (i, marker, size, name))
         if args.full:
             for (key, _, value) in environment_info():
                 print('env.%s=%s' % (key, value))
@@ -3110,13 +3097,6 @@ def cmd_info(args):
 
     if stats['Foreign'] > 0:
         print('Foreign:      %d entries' % stats['Foreign'])
-
-    if stats['Largest']:
-        print()
-        print('Largest files:')
-        for (size, name) in stats['Largest']:
-            (marker, name) = escape_name(name)
-            print('  %9s  %s%s' % (bytes2human(size), marker, name))
 
     if args.full:
         print()
@@ -3196,9 +3176,8 @@ line. A name with a newline or a carriage return would look like
 several lines, so it is escaped like md5sum and sha256sum do: the
 line starts with a backslash and the name has \\n, \\r and \\\\ for
 the newline, the carriage return and the backslash. Other names are
-printed as they are. 'vrfdir info' puts the backslash in front of
-the size, or of the name in the list of the largest files. The error
-messages show the escaped name, without the backslash in front.
+printed as they are. The error messages show the escaped name,
+without the backslash in front.
 
 add, refresh, check and upgrade show how far they are with a progress
 meter on stderr, only when stderr is a terminal, so that it is never
@@ -3616,17 +3595,14 @@ Show information about the repository:
                checksum, the latter are replaced by 'vrfdir upgrade'
   Foreign      the number of entries whose name cannot be a file name
                on this system, only shown when there are any
-  Largest files
-               the five largest files, biggest first
 
-A name with a newline is escaped, see 'vrfdir --help'. Sizes are
-shown in KiB, MiB and so on. With --machine-readable the exact values
-are printed as key=value lines instead, in the order version,
+Info shows no file names. Sizes are shown in KiB, MiB and so on. With
+--machine-readable the exact values are printed as key=value lines
+instead, in the order version,
 manifest (empty when there is no checksum), files, size, sha256, md5,
 foreign, created (the time as in manifest.json, 2026-01-31T12:00:00Z),
 created.writer, created.version, modified, modified.writer (empty
-when not known) and largest.N (size in bytes, a space and the name),
-without the hints.
+when not known), without the hints.
 
 With --full the output ends with an Environment section, for bug
 reports: the version of vrfdir, Python and the system, the encoding

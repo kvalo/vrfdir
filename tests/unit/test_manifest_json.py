@@ -191,7 +191,7 @@ def test_empty_repo(vrfdir):
     assert repo.foreign == {}
     assert repo.get_stats() == {'Files': 0, 'Size': 0, 'FileVersion': 4,
                                 'Foreign': 0}
-    assert repo.get_details() == {'Md5': 0, 'Largest': []}
+    assert repo.get_details() == {'Md5': 0}
     assert repo.checksum is None
     assert repo.created is None
     assert repo.modified is None
@@ -227,9 +227,7 @@ def test_golden_file_loads(vrfdir):
     assert repo.modified == GOLDEN_MODIFIED
     assert repo.get_stats() == {'Files': 3, 'Size': 2, 'FileVersion': 4,
                                 'Foreign': 0}
-    assert repo.get_details() == {'Md5': 1,
-                                  'Largest': [(1, 'café'), (1, 'dir/a'),
-                                              (0, 'empty')]}
+    assert repo.get_details() == {'Md5': 1}
 
 
 def test_golden_file_is_written_as_it_was(vrfdir):
@@ -789,8 +787,7 @@ def test_stats(vrfdir):
 
     assert repo.get_stats() == {'Files': 3, 'Size': 15, 'FileVersion': 4,
                                 'Foreign': 0}
-    assert repo.get_details() == {
-        'Md5': 1, 'Largest': [(10, 'a'), (5, 'b'), (0, 'c')]}
+    assert repo.get_details() == {'Md5': 1}
 
 
 def test_stats_count_the_foreign_entries(vrfdir):
@@ -802,7 +799,7 @@ def test_stats_count_the_foreign_entries(vrfdir):
 
     assert repo.get_stats() == {'Files': 2, 'Size': 15, 'FileVersion': 4,
                                 'Foreign': 1}
-    assert repo.get_details() == {'Md5': 0, 'Largest': [(10, 'a')]}
+    assert repo.get_details() == {'Md5': 0}
 
 
 def test_entries_list_the_foreign_ones_too(vrfdir):

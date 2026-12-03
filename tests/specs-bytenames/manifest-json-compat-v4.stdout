@@ -6,13 +6,6 @@ Modified:     2026-12-02 11:50:21 UTC by vrfdir 0.2.0+git.7a4832dc
 Files:        7
 Total size:   30 B
 Checksums:    7 sha256, 0 md5
-
-Largest files:
-        5 B  KEVM-CM-^DT
-        5 B  a
-        5 B  back\slash
-        5 B  dir/b
-        5 B  iso8859-1: M-D
 exit value: 0
 created=2026-12-02T11:50:20Z
 created.writer=0.2.0+git.7a4832dc

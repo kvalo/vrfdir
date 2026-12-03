@@ -4,13 +4,6 @@ Manifest:     no checksum (run 'vrfdir upgrade')
 Files:        7
 Total size:   30 B
 Checksums:    7 sha256, 0 md5
-
-Largest files:
-        5 B  KEVM-CM-^DT
-        5 B  a
-        5 B  back\slash
-        5 B  dir/b
-        5 B  iso8859-1: M-D
 exit value: 0
 
 vrfdir status

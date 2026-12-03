@@ -18,11 +18,6 @@ Manifest:     no checksum (run 'vrfdir upgrade')
 Files:        3
 Total size:   113.5 TiB
 Checksums:    3 sha256, 0 md5
-
-Largest files:
-  112.3 TiB  c
-    1.1 TiB  b
-  115.0 GiB  a
 exit value: 0
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  123456789012 -                    a
@@ -47,7 +42,4 @@ created.writer=
 created.version=
 modified=
 modified.writer=
-largest.1=123456789012345 c
-largest.2=1234567890123 b
-largest.3=123456789012 a
 exit value: 0

@@ -52,9 +52,6 @@ Files:        2
 Total size:   10 B
 Checksums:    0 sha256, 2 md5 (run 'vrfdir upgrade')
 Foreign:      1 entries
-
-Largest files:
-        5 B  a
 exit value: 0
 vrfdir upgrade
 exit value: 0

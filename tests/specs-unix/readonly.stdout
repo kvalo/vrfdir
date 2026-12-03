@@ -17,10 +17,6 @@ Files:        2
 Total size:   10 B
 Checksums:    2 sha256, 0 md5
 
-Largest files:
-        5 B  a
-        5 B  dir/b
-
 the repository is not changed
 lock
 manifest.json

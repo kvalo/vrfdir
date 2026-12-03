@@ -26,18 +26,6 @@ Files:        5
 Total size:   25 B
 Checksums:    5 sha256, 0 md5
 
-Largest files:
-        5 B  \a\nb
-        5 B  back\nslash
-        5 B  back\slash
-        5 B  \c\rd
-        5 B  \x\nM fake
-largest.1=\5 a\nb
-largest.2=5 back\nslash
-largest.3=5 back\slash
-largest.4=\5 c\rd
-largest.5=\5 x\nM fake
-
 vrfdir status, nothing changed
 exit value: 0
 

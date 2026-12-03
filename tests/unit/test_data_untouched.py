@@ -15,7 +15,7 @@ from conftest import SRCDIR
 
 # Nothing which can copy, move or delete files by itself or run
 # another program. Every module vrfdir imports is listed.
-ALLOWED_IMPORTS = {'argparse', 'errno', 'fcntl', 'hashlib', 'heapq',
+ALLOWED_IMPORTS = {'argparse', 'errno', 'fcntl', 'hashlib',
                    'itertools', 'locale', 'logging', 'json', 'msvcrt', 'os',
                    'platform', 're', 'signal', 'stat', 'sys', 'time',
                    'unicodedata'}

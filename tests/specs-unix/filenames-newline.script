@@ -48,7 +48,6 @@ echo
 
 echo vrfdir info
 "$SRCDIR/vrfdir" info | cat -v
-"$SRCDIR/vrfdir" info --machine-readable | grep largest | cat -v
 echo
 
 echo vrfdir status, nothing changed
