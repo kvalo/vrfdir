@@ -3,6 +3,7 @@
 
 import argparse
 import ast
+import hashlib
 import logging
 import re
 import sys
@@ -248,6 +249,17 @@ def test_version_string_of_a_release(vrfdir, monkeypatch):
     monkeypatch.setattr(vrfdir, 'VERSION', '1.2.3')
 
     assert vrfdir.version_string() == '1.2.3'
+
+
+# a git build has the hash of the script, whatever VERSION is now, so
+# that this runs also on the commit of a release
+def test_version_string_of_a_git_build(vrfdir, monkeypatch):
+    monkeypatch.setattr(vrfdir, 'VERSION', '1.2.3+git')
+
+    with open(vrfdir.__file__, 'rb') as f:
+        digest = hashlib.sha256(f.read()).hexdigest()[:8]
+
+    assert vrfdir.version_string() == '1.2.3+git.' + digest
 
 
 def test_version_string_without_the_script(vrfdir, monkeypatch, tmp_path):
