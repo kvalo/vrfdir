@@ -7,10 +7,12 @@ on:
   # A branch is pushed to this repository, so push covers it and a
   # pull_request run would only repeat it.
   push:
-  # Catch breakage from new Python releases and runner image updates
-  # even when the repository is quiet.
+  # Run every job once a day, when main has a commit which the last
+  # successful scheduled run did not test (the changed job). It also
+  # catches breakage from new Python releases and runner image
+  # updates, when main changes.
   schedule:
-    - cron: "43 5 12 * *"
+    - cron: "43 5 * * *"
   workflow_dispatch:
     inputs:
       coverage:
@@ -32,7 +34,7 @@ concurrency:
 env:
   # cmdspecs is not in apt or on PyPI, install it from this tag.
   CMDSPECS: git+https://github.com/kvalo/cmdspecs@v0.36.0
-  # The coverage run, by hand (the input) and once a month (the
+  # The coverage run, by hand (the input) and every day (the
   # schedule): the jobs of test, macOS, the BSDs and Windows run
   # ./coverage instead of ./check and ./unit, and the coverage job
   # combines their data. Every job has the same version of coverage,
@@ -44,11 +46,39 @@ env:
 # (test, lint, readonly-mount), which takes about 2 minutes. The
 # other systems (macOS, the BSDs, Windows) run on a push to main and
 # on a tag. The Python versions, Debian, Ubuntu 26.04 and ARM only
-# run in the monthly run. A run started by hand
-# (gh workflow run ci.yml --ref staging) and the monthly run
+# run in the daily run. A run started by hand
+# (gh workflow run ci.yml --ref staging) and the daily run
 # have every job, and -f coverage=true measures the coverage too.
 jobs:
+  changed:
+    # The daily run has nothing to do when main is the commit which
+    # the last successful scheduled run tested. A failed run does not
+    # count, so it is repeated the next day until it passes. Every
+    # other job needs this one, and every other event always runs.
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          run=true
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh run list --repo "$GITHUB_REPOSITORY" \
+              --workflow ci.yml --event schedule --status success \
+              --limit 1 --json headSha --jq '.[0].headSha // ""')
+            [ "$last" = "$GITHUB_SHA" ] && run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "run=$run (last tested: ${last:-none}, now: $GITHUB_SHA)"
+
   test:
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -85,6 +115,11 @@ jobs:
           if-no-files-found: error
 
   lint:
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            (!cancelled() && needs.changed.outputs.run == 'true' &&
+            (github.event_name == 'schedule' ||
+            inputs.coverage == true)) }}
     # Its own job, so that it runs at the same time as the tests.
     runs-on: ubuntu-24.04
     steps:
@@ -105,6 +140,8 @@ jobs:
         run: ./lint
 
   readonly-mount:
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' }}
     # a real EROFS needs root to mount, ./check never uses it
     runs-on: ubuntu-24.04
     steps:
@@ -113,7 +150,9 @@ jobs:
         run: ./tests/readonly-mount
 
   test-python:
-    if: ${{ github.event_name != 'push' }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            github.event_name != 'push' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -132,7 +171,9 @@ jobs:
         run: ./unit
 
   test-ubuntu-26:
-    if: ${{ github.event_name != 'push' }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            github.event_name != 'push' }}
     # The sha256sum of uutils on 26.04 cannot read the names which it
     # escapes, so the tests which need that skip themselves, see
     # TODO.md.
@@ -150,7 +191,9 @@ jobs:
         run: ./unit
 
   test-arm:
-    if: ${{ github.event_name != 'push' }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            github.event_name != 'push' }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
@@ -165,7 +208,9 @@ jobs:
         run: ./unit
 
   test-debian:
-    if: ${{ github.event_name != 'push' }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            github.event_name != 'push' }}
     # Debian's own Python and pytest, on the stable and oldstable
     # releases (bookworm has Python 3.11, the oldest which vrfdir
     # supports).
@@ -211,8 +256,10 @@ jobs:
         run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./unit
 
   test-macos:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/') }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/')) }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -249,8 +296,10 @@ jobs:
           if-no-files-found: error
 
   test-freebsd:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/') }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/')) }}
     # GitHub has no BSD runners, the tests run in a VM.
     runs-on: ubuntu-24.04
     steps:
@@ -309,8 +358,10 @@ jobs:
           if-no-files-found: error
 
   test-openbsd:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/') }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/')) }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
     steps:
@@ -362,8 +413,10 @@ jobs:
           if-no-files-found: error
 
   test-netbsd:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/') }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/')) }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
     steps:
@@ -414,8 +467,10 @@ jobs:
           if-no-files-found: error
 
   test-windows:
-    if: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/') }}
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' &&
+            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+            startsWith(github.ref, 'refs/tags/')) }}
     strategy:
       fail-fast: false
       matrix:
@@ -485,10 +540,8 @@ jobs:
     # a test, so the job fails when one is missed. Also when a system
     # failed, with the data of the others, which then miss the lines
     # of that system.
-    needs: [test, test-macos, test-freebsd, test-openbsd, test-netbsd,
-            test-windows]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' ||
-            inputs.coverage == true) }}
+    needs: [changed, test, test-macos, test-freebsd, test-openbsd,
+            test-netbsd, test-windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7

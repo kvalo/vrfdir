@@ -51,9 +51,11 @@ checksums), the tests use them to check that.
   `windows-11-arm`, in the Git Bash of Git for Windows, which run
   `./check -t long-paths` again with the long paths disabled), with
   GNU coreutils and sed from brew or the packages. A run started by
-  hand (`gh workflow run ci.yml --ref staging`) and the monthly run
-  have every job: also `./check` and `./unit` on Python 3.11 to
-  3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read escaped
+  hand (`gh workflow run ci.yml --ref staging`) and the daily run
+  (only when `main` has a commit which the last successful daily run
+  did not test, the `changed` job) have every job: also `./check`
+  and `./unit` on Python 3.11 to 3.15, on Ubuntu 26.04 (its uutils
+  `sha256sum` cannot read escaped
   names, so the tests which need that skip themselves), on Linux
   ARM and on Debian bookworm and trixie (containers with the Python
   and pytest of Debian, run as a normal user as `./check` refuses
@@ -61,7 +63,7 @@ checksums), the tests use them to check that.
   which are only for one system (`tests/specs-windows/` and the
   like), and before a release. It installs `cmdspecs` from a pinned
   tag, bump the tag when needed
-- Coverage on every system: the monthly run of `ci.yml`, and a run
+- Coverage on every system: the daily run of `ci.yml`, and a run
   started by hand with
   `gh workflow run ci.yml --ref staging -f coverage=true`, run
   `./coverage --data-file` instead of `./check` and `./unit` on
