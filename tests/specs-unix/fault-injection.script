@@ -10,7 +10,9 @@ cd "$DATADIR" || exit 1
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 "$SRCDIR/vrfdir" add --quiet a
 
 # The backup is saved first (the first fsync), then manifest.json (the

@@ -24,8 +24,11 @@ print("returncode: %d" % subprocess.run(sys.argv[1:]).returncode)
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 echo cccc > c
+TZ=UTC0 touch -t 202601010000 c
 
 echo add, the files added so far are saved and the lock is released
 interrupted 2 add --quiet a b c
@@ -37,6 +40,7 @@ interrupted 1 check
 
 echo refresh, the files removed so far are saved
 echo bigger > b
+TZ=UTC0 touch -t 202601010000 b
 rm c
 interrupted 1 refresh --quiet .
 "$SRCDIR/vrfdir" list

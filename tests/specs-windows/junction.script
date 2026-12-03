@@ -13,6 +13,7 @@ cd "$DATADIR" || exit 1
 "$SRCDIR/vrfdir" init
 mkdir dir
 echo aaaa > dir/a
+TZ=UTC0 touch -t 202601010000 dir/a
 python3 -c 'import _winapi, os; _winapi.CreateJunction(os.path.abspath("dir"), "junction")'
 
 echo add everything

@@ -20,6 +20,7 @@ socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$1"
 
 mkdir dir
 echo aaaa > dir/a
+TZ=UTC0 touch -t 202601010000 dir/a
 ln -s no-such-file dir/dangling
 ln -s a dir/link-to-a
 mkfifo dir/fifo
@@ -46,7 +47,9 @@ echo "exit value: $?"
 
 echo added files are replaced with a named pipe and a socket
 echo bbbb > dir/b
+TZ=UTC0 touch -t 202601010000 dir/b
 echo cccc > dir/c
+TZ=UTC0 touch -t 202601010000 dir/c
 "$SRCDIR/vrfdir" add --quiet dir
 rm dir/b dir/c
 mkfifo dir/b

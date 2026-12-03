@@ -11,10 +11,13 @@ cd "$DATADIR" || exit 1
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 mkdir dir
 echo bbbb > dir/b
+TZ=UTC0 touch -t 202601010000 dir/b
 mkdir dir/sub
 echo dddd > dir/sub/d
+TZ=UTC0 touch -t 202601010000 dir/sub/d
 ln -s a link-to-file
 ln -s dir link-to-dir
 ln -s no-such-file dangling
@@ -39,6 +42,7 @@ echo "exit value: $?"
 echo links in a directory are ignored
 mkdir top
 echo cccc > top/c
+TZ=UTC0 touch -t 202601010000 top/c
 ln -s ../a top/link-to-file
 ln -s ../dir top/link-to-dir
 ln -s no-such-file top/dangling

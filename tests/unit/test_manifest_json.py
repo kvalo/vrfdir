@@ -966,6 +966,16 @@ def test_format_time(vrfdir, secs, text):
         text.replace('T', ' ').replace('Z', ' UTC')
 
 
+@pytest.mark.parametrize('entry, text', [
+    ({'mtime': 0}, '1970-01-01T00:00:00Z'),
+    ({'mtime': NOW * 10**9 + 999999999}, NOW_TEXT),
+    ({'mtime': -1}, '1969-12-31T23:59:59Z'),
+    ({}, '-' + ' ' * 19),
+])
+def test_mtime_for_list(vrfdir, entry, text):
+    assert vrfdir.mtime_for_list(entry) == text
+
+
 # The example of FORMAT.md, which describes the format for other
 # programs: the manifest.json in it is what vrfdir writes, and its
 # checksum is the SHA-256 of the bytes which it lists.

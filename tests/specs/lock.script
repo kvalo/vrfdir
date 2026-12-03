@@ -30,7 +30,9 @@ ls .vrfdir
 echo init works after the lock is released
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 # the modification time is in the checksum of manifest.json
 TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a
@@ -69,6 +71,7 @@ echo refresh works after the lock is released
 "$SRCDIR/vrfdir" refresh --quiet .
 "$SRCDIR/vrfdir" list
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 "$SRCDIR/vrfdir" add --quiet b
 
 echo a temporary file of a save which is running now is no stale file
@@ -81,6 +84,7 @@ rm .vrfdir/manifest.json.tmp
 # Only the first line is compared, the rest is the stacktrace.
 echo add which crashes does not leave the lock behind
 echo cccc > c
+TZ=UTC0 touch -t 202601010000 c
 "$SRCDIR/tests/inject-at" bug-hash 1 "$SRCDIR/vrfdir" add --quiet c \
     2> stderr.txt
 echo "exit value: $?"

@@ -157,7 +157,8 @@ a file which the copy damaged as modified (`M`):
 Older versions stored the MD5 checksum. Such a repository still
 works, `check` compares the MD5 checksums as before, and the files
 you add now get SHA-256 checksums. `list` shows the algorithm in front
-of every checksum (`md5:` or `sha256:`). To replace the MD5 checksums
+of every checksum (`md5:` or `sha256:`) and `-` for a modification
+time which was not stored. To replace the MD5 checksums
 run:
 
     $ vrfdir upgrade

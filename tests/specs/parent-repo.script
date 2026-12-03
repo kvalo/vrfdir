@@ -22,6 +22,7 @@ echo "exit value: $?"
 echo aaaa > a
 echo bbbb > dir/b
 echo cccc > dir/sub/c
+TZ=UTC0 touch -t 202601010000 a dir/b dir/sub/c
 
 cd dir/sub || exit 1
 

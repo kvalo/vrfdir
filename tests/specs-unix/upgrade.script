@@ -28,8 +28,10 @@ make_v1() {
 }
 
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 mkdir .vrfdir dir
 echo cccc > dir/c
+TZ=UTC0 touch -t 202601010000 dir/c
 
 echo a directory which cannot be read is an error, its files are not upgraded
 make_v1 a dir/c

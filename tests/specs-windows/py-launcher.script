@@ -40,6 +40,7 @@ cd repo || exit 1
 echo aaaa > a
 mkdir dir
 echo bbbb > 'dir/ä'
+TZ=UTC0 touch -t 202601010000 a 'dir/ä'
 
 echo from cmd
 from_cmd init

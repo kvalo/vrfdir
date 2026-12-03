@@ -10,7 +10,9 @@
 cd "$DATADIR" || exit 1
 
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 
 echo the old file cannot be removed
 "$SRCDIR/vrfdir" init

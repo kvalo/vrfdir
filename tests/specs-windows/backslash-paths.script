@@ -14,6 +14,7 @@ cd "$DATADIR" || exit 1
 mkdir -p dir/sub
 echo aaaa > dir/sub/a
 echo bbbb > dir/sub/b
+TZ=UTC0 touch -t 202601010000 dir/sub/a dir/sub/b
 
 echo a file
 "$SRCDIR/vrfdir" add --quiet 'dir\sub\a'

@@ -1,7 +1,7 @@
 special files in a directory are ignored
 exit value: 0
 vrfdir list
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            dir/a
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z dir/a
 vrfdir status
 exit value: 0
 vrfdir check
@@ -30,5 +30,5 @@ C dir/c
 2 file(s) removed, 0 file(s) updated
 exit value: 0
 vrfdir list
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            dir/a
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z dir/a
 exit value: 0

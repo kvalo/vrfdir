@@ -1,17 +1,17 @@
 add, the files added so far are saved and the lock is released
 returncode: -2
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
-sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            b
-sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            c
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
+sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            2026-01-01T00:00:00Z c
 check
 returncode: -2
 refresh, the files removed so far are saved
 D c
 1 file(s) removed, 0 file(s) updated
 returncode: -2
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
-sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            b
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
 upgrade, the files upgraded so far are saved
 returncode: -2
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
-md5:9a38d87f35dd68e573b1984f1104d25c  7            b
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
+md5:9a38d87f35dd68e573b1984f1104d25c  7            2026-01-01T00:00:00Z b

@@ -26,6 +26,7 @@ printf 'cccc\n' > 'space name'
 printf 'dddd\n' > "$(printf 'KEV\xc3\x84T')"
 printf 'eeee\n' > "$(printf 'iso8859-1: \xc4')"
 printf 'ffff\n' > 'back\slash'
+TZ=UTC0 touch -t 202601010000 a dir/b 'space name' empty "$(printf 'KEV\303\204T')" "$(printf 'iso8859-1: \304')" 'back\slash'
 
 mkdir .vrfdir
 cp "$SRCDIR/tests/data/hashes-v0.json" .vrfdir/hashes.json
@@ -52,6 +53,7 @@ echo
 
 echo a file is corrupted
 printf 'xxxx\n' > a
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" check --quiet
 echo "exit value: $?"
 echo
@@ -81,6 +83,7 @@ echo "exit value: $?"
 echo
 echo the file is repaired and upgrade replaces all the checksums
 printf 'aaaa\n' > a
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/vrfdir" list | cat -v

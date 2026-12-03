@@ -12,12 +12,12 @@ repository converted to the latest format (version 4)
 1 file(s) got their modification time
 1 file(s) not upgraded because they are deleted or changed. Run 'vrfdir status' to see them
 exit value: 1
-md5:e5828c564f71fea3a12dde8bd5d27063  5            a
+md5:e5828c564f71fea3a12dde8bd5d27063  5            2026-01-01T00:00:00Z a
 upgrade, a grows while it is read
 1 file(s) could not be upgraded
 exit value: 3
-md5:e5828c564f71fea3a12dde8bd5d27063  5            a
+md5:e5828c564f71fea3a12dde8bd5d27063  5            2026-01-01T00:00:00Z a
 upgrade, nothing changes
 1 file(s) upgraded to SHA-256
 exit value: 0
-sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            a
+sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a

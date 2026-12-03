@@ -30,6 +30,7 @@ add_refused() {
 mkdir dir
 echo aaaa > a
 echo bbbb > dir/b
+TZ=UTC0 touch -t 202601010000 a dir/b
 
 echo ./a
 add_ok ./a

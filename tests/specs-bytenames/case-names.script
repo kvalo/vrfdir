@@ -22,6 +22,7 @@ nfc=$(printf '\xc3\xa4')
 nfd=$(printf 'a\xcc\x88')
 echo nfc > "$nfc"
 echo nfd > "$nfd"
+TZ=UTC0 touch -t 202601010000 a A "$nfc" "$nfd"
 
 echo add
 "$SRCDIR/vrfdir" add --quiet .

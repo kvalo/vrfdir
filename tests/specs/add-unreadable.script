@@ -16,6 +16,7 @@ cd "$DATADIR" || exit 1
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
+TZ=UTC0 touch -t 202601010000 a b c
 "$SRCDIR/tests/unreadable" b
 
 "$SRCDIR/vrfdir" add --quiet a b c

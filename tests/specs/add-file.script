@@ -12,6 +12,7 @@ cd "$DATADIR"
 
 echo aaaa > a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 a b
 
 "$SRCDIR/vrfdir" add --quiet a b
 

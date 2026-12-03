@@ -28,10 +28,14 @@ make_v1() {
 }
 
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 mkdir dir
 echo cccc > dir/c
+TZ=UTC0 touch -t 202601010000 dir/c
 : > empty
+TZ=UTC0 touch -t 202601010000 empty
 
 echo nothing to upgrade in a new repository
 "$SRCDIR/vrfdir" init
@@ -64,7 +68,9 @@ echo
 echo files which have changed keep the MD5 checksum, the others are upgraded
 make_v1 a b dir/c empty
 echo xxxx > a
+TZ=UTC0 touch -t 202601010000 a
 echo yyyyyy > b
+TZ=UTC0 touch -t 202601010000 b
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/vrfdir" list
@@ -75,13 +81,16 @@ echo "exit value: $?"
 echo
 echo a file which is deleted is not upgraded and the others are
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 make_v1 a b dir/c empty
 rm b
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/vrfdir" list
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 
 echo
 echo a file which cannot be read is an error and the others are upgraded
@@ -96,11 +105,13 @@ echo
 echo corruption is more important than an error
 make_v1 a b dir/c empty
 echo xxxx > a
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/tests/unreadable" b
 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/tests/unreadable" --undo b
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 
 echo
 echo a name outside of the directory is not read, also if the file exists

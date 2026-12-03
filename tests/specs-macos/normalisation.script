@@ -20,6 +20,7 @@ cd "$DATADIR" || exit 1
 nfc=$(printf '\xc3\xa4')
 nfd=$(printf 'a\xcc\x88')
 echo nfc > "$nfc"
+TZ=UTC0 touch -t 202601010000 "$nfc"
 
 echo add with the other form
 "$SRCDIR/vrfdir" add --quiet "$nfd"

@@ -16,6 +16,7 @@ echo aaaa > dir/a
 echo bbbb > .vrfdir-notes
 mkdir .vrfdirs
 echo cccc > .vrfdirs/c
+TZ=UTC0 touch -t 202601010000 dir/a .vrfdir-notes .vrfdirs/c
 
 # a file given twice is added once
 "$SRCDIR/vrfdir" add --quiet . dir dir/a

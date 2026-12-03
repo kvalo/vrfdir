@@ -36,6 +36,7 @@ compare() {
 
 echo aaaa > a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 a b
 echo "init with -d"
 "$SRCDIR/vrfdir" --debug init 2> /dev/null
 echo "exit value: $?"

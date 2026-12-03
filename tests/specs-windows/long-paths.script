@@ -89,7 +89,10 @@ echo a repository which has the long path
 cp "$SRCDIR/tests/data/long-paths.json" .vrfdir/manifest.json
 
 if [ $long_paths = on ]; then
-    if ! "$SRCDIR/vrfdir" list | cmp -s - ../added; then
+    # the manifest has no modification times, the added files have
+    "$SRCDIR/vrfdir" list > ../listed
+    if ! sed 's/ [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}T[0-9:]\{8\}Z / -                    /' \
+            ../added | cmp -s - ../listed; then
         echo "the files of tests/data/long-paths.json differ from the added"
     fi
 fi
@@ -98,4 +101,4 @@ run "check" 0 0 3 1 check --quiet
 
 # cleanup
 cd .. || exit 1
-rm -fr repo out err added
+rm -fr repo out err added listed

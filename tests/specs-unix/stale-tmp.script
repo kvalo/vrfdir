@@ -12,11 +12,14 @@ cd "$DATADIR" || exit 1
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 "$SRCDIR/vrfdir" add --quiet a b
 
 echo write fails
 echo cccc > c
+TZ=UTC0 touch -t 202601010000 c
 mkdir .vrfdir/manifest.json.tmp
 "$SRCDIR/vrfdir" add --quiet c
 retval=$?

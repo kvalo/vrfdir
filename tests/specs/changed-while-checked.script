@@ -16,6 +16,7 @@ cd "$DATADIR" || exit 1
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a
 
 echo check, a grows after the sizes were compared
@@ -23,11 +24,13 @@ echo check, a grows after the sizes were compared
 echo "exit value: $?"
 "$SRCDIR/vrfdir" status
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 
 echo check, a grows while it is read
 "$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/vrfdir" check --quiet
 echo "exit value: $?"
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 
 # format version 2 with the MD5 checksum of a
 rm -r .vrfdir
@@ -40,12 +43,14 @@ echo upgrade, a grows after the sizes were compared
 echo "exit value: $?"
 "$SRCDIR/vrfdir" list
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 
 echo upgrade, a grows while it is read
 "$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/vrfdir" list
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 
 echo upgrade, nothing changes
 "$SRCDIR/vrfdir" upgrade --quiet

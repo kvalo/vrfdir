@@ -26,13 +26,17 @@ run() {
 "$SRCDIR/vrfdir" init
 mkdir -p dir/sub locked
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > dir/sub/b
+TZ=UTC0 touch -t 202601010000 dir/sub/b
 echo cccc > locked/c
+TZ=UTC0 touch -t 202601010000 locked/c
 TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a locked
 
 # a is a difference, the error still wins
 echo aaaaaaaa > a
+TZ=UTC0 touch -t 202601010000 a
 chmod 000 locked
 
 run status
@@ -45,6 +49,7 @@ run add --quiet .
 # without a difference the files elsewhere are still added, a is
 # back as it was
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 TZ=UTC0 touch -t 202601010000 a
 run add --quiet .
 echo vrfdir list

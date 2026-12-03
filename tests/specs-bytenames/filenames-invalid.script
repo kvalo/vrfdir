@@ -19,6 +19,7 @@ cd "$DATADIR" || exit 1
 echo "test iso-8859-1 character"
 file_8859=$(printf 'iso8859-1-a-with-diaeresis: \xc4')
 echo 0000000000 > "$file_8859"
+TZ=UTC0 touch -t 202601010000 "$file_8859"
 "$SRCDIR/vrfdir" add --quiet "$file_8859"
 echo
 
@@ -27,11 +28,13 @@ subdir=$(printf 'dir-\xe4')
 mkdir "$subdir"
 file_subdir=$subdir/$(printf 'KEV\xc3\x84T-\xc4')
 echo 1111111111 > "$file_subdir"
+TZ=UTC0 touch -t 202601010000 "$file_subdir"
 "$SRCDIR/vrfdir" add --quiet "$subdir"
 echo
 
 file_unknown=$(printf 'unknown-\xf6')
 echo 2222222222 > "$file_unknown"
+TZ=UTC0 touch -t 202601010000 "$file_unknown"
 
 echo ls --escape
 LC_ALL=C ls --escape

@@ -13,7 +13,7 @@ exit value: 3
 links in a directory are ignored
 exit value: 0
 vrfdir list
-sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            top/c
+sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            2026-01-01T00:00:00Z top/c
 vrfdir status
 ? a
 ? dir/b

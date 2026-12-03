@@ -21,12 +21,17 @@ run() {
 "$SRCDIR/vrfdir" init
 mkdir locked other
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 echo cccc > locked/c
+TZ=UTC0 touch -t 202601010000 locked/c
 echo dddd > locked/d
+TZ=UTC0 touch -t 202601010000 locked/d
 # here, add refuses after the files below are deleted
 mkdir links
 echo eeee > links/e
+TZ=UTC0 touch -t 202601010000 links/e
 "$SRCDIR/vrfdir" add --quiet .
 
 echo the added files in a directory which cannot be read keep their entries
@@ -43,6 +48,7 @@ echo a symbolic link is not a file, also a link to a file
 rm b links/e
 ln -s other b
 echo ffffff > other/f
+TZ=UTC0 touch -t 202601010000 other/f
 ln -s ../other/f links/e
 run refresh --quiet .
 "$SRCDIR/vrfdir" list

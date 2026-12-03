@@ -24,23 +24,28 @@ echo bbbb > b
 echo cccc > c
 echo eeee > e
 mkdir dir
+TZ=UTC0 touch -t 202601010000 a b c e dir
 "$SRCDIR/vrfdir" add --quiet .
 
 echo a new file is added while nothing has changed
 echo nnnn > dir/n
+TZ=UTC0 touch -t 202601010000 dir/n
 run add --quiet dir
 
 echo the same size and time and other content does not stop add
 printf 'xxxx\n' | "$SRCDIR/tests/corrupt" e
 echo oooo > dir/o
+TZ=UTC0 touch -t 202601010000 dir/o
 run add --quiet dir/o
 
 # a deleted, b has a new size, c is a directory now
 rm a
 echo bigger > b
+TZ=UTC0 touch -t 202601010000 b
 rm c
 mkdir c
 echo pppp > dir/p
+TZ=UTC0 touch -t 202601010000 dir/p
 
 echo the changes outside of the path stop add
 run add --quiet dir

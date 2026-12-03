@@ -18,6 +18,7 @@ echo aaaa > a
 echo AAAA > A
 mkdir Dir
 echo aaaa > Dir/File
+TZ=UTC0 touch -t 202601010000 a A Dir/File
 
 echo add A
 "$SRCDIR/vrfdir" add --quiet A

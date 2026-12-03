@@ -20,6 +20,7 @@ vrfdir_ascii() {
 
 file_utf8=$(printf 'KEV\303\204TJUHLA')
 echo 0000000000 > "$file_utf8"
+TZ=UTC0 touch -t 202601010000 "$file_utf8"
 
 echo "add in utf-8"
 "$SRCDIR/vrfdir" init

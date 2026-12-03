@@ -12,6 +12,7 @@ cd "$DATADIR"
 
 echo add empty file
 touch empty
+TZ=UTC0 touch -t 202601010000 empty
 "$SRCDIR/vrfdir" add empty
 echo
 

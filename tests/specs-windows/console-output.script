@@ -19,6 +19,7 @@ in_console() {
 echo aaaa > 'ä'
 echo bbbb > '€uro'
 echo cccc > 'Ωmega'
+TZ=UTC0 touch -t 202601010000 'ä' '€uro' 'Ωmega'
 "$SRCDIR/vrfdir" add --quiet .
 
 echo vrfdir list

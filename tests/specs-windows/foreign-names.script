@@ -16,6 +16,7 @@ cd "$DATADIR" || exit 1
 mkdir .vrfdir
 echo aaaa > a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 a b
 
 # version 2 has no checksum of the content, so it can be written here
 cat > .vrfdir/manifest.json << 'EOF'
@@ -70,6 +71,7 @@ echo a repository with an MD5 checksum of a foreign name
 rm -r .vrfdir
 mkdir .vrfdir
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 cat > .vrfdir/manifest.json << 'EOF'
 [{"version": 2, "files": {
 "a": {"checksum": "md5:e5828c564f71fea3a12dde8bd5d27063", "size": 5},

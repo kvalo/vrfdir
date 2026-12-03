@@ -24,6 +24,7 @@ usage() {
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a
 
 usage init foo

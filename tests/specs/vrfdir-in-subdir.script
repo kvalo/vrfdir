@@ -14,10 +14,12 @@ cd "$DATADIR" || exit 1
 # another one
 mkdir sub
 echo bbbb > sub/b
+TZ=UTC0 touch -t 202601010000 sub/b
 (cd sub && "$SRCDIR/vrfdir" init && "$SRCDIR/vrfdir" add --quiet b)
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a
 
 echo vrfdir status
@@ -34,6 +36,7 @@ echo vrfdir list
 
 # the inner repository changes, the outer one does not see it
 echo cccc > sub/c
+TZ=UTC0 touch -t 202601010000 sub/c
 (cd sub && "$SRCDIR/vrfdir" add --quiet c)
 echo vrfdir status after the inner add
 "$SRCDIR/vrfdir" status

@@ -14,6 +14,9 @@ project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- `vrfdir list` also prints the modification time of each file (UTC,
+  `2026-01-01T00:00:00Z`, or `-` when the manifest has none), between
+  the size and the name
 - `vrfdir check --time-limit TIME` (`-l`) stops the check after TIME
   (`90`, `90s`, `10m`, `2h`, `1h30m`), so that a repository which
   takes long to read can be checked in parts, for example every day

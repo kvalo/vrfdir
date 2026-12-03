@@ -28,6 +28,7 @@ mkdir -p dir/sub locked
 echo aaaa > a
 echo bbbb > dir/sub/b
 echo cccc > locked/c
+TZ=UTC0 touch -t 202601010000 dir/sub/b locked/c
 TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/vrfdir" add --quiet a locked
 

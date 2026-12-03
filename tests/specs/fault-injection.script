@@ -37,8 +37,11 @@ list_backup() {
 
 "$SRCDIR/vrfdir" init
 echo aaaa > a
+TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 echo cccc > c
+TZ=UTC0 touch -t 202601010000 c
 "$SRCDIR/vrfdir" add --quiet a b c
 
 echo check: disk error on the second file, the others are still checked
@@ -79,14 +82,17 @@ inject append-hash 2 3 add --quiet a b c
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 
 echo refresh: the file is written while it is read, the old entry is kept
 "$SRCDIR/vrfdir" add --quiet b
 echo bbbbbb > b
+TZ=UTC0 touch -t 202601010000 b
 inject append-hash 1 3 refresh --quiet b
 echo vrfdir list
 "$SRCDIR/vrfdir" list
 echo bbbb > b
+TZ=UTC0 touch -t 202601010000 b
 
 # The backup is written first (the first fsync), then manifest.json
 # (the second one). Only then manifest.json is renamed over the old
@@ -223,11 +229,13 @@ inject eio-entry 2 3 add --quiet .
 # no command catches this, main() has to
 echo an error with a file name which no command handles
 echo new > new
+TZ=UTC0 touch -t 202601010000 new
 inject eio-fsencode 1 3 status
 rm new
 
 echo add: the filesystem cannot lock, add warns and saves without the lock
 echo dddd > d
+TZ=UTC0 touch -t 202601010000 d
 inject enolck-lock 1 0 add --quiet d
 echo vrfdir list
 "$SRCDIR/vrfdir" list

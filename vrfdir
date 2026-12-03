@@ -125,6 +125,14 @@ def format_time(secs):
     return time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(secs))
 
 
+# the modification time of a file entry as 'vrfdir list' shows it, '-'
+# when the entry has none (older versions of manifest.json)
+def mtime_for_list(entry):
+    if 'mtime' not in entry:
+        return '-'.ljust(20)
+    return format_time(entry['mtime'] // 10**9)
+
+
 # a time of manifest.json as 'vrfdir info' shows it
 def time_for_info(text):
     return '%s %s UTC' % (text[:10], text[11:19])
@@ -2768,7 +2776,8 @@ def cmd_list(args):
     repo = open_repo()
 
     for (name, entry) in repo.sorted_entries():
-        print_named('%s  %-12d ' % (entry['checksum'], entry['size']), name)
+        print_named('%s  %-12d %s ' % (entry['checksum'], entry['size'],
+                                       mtime_for_list(entry)), name)
 
 
 def cmd_export(args):
@@ -3490,11 +3499,14 @@ exit codes:
 '''
 
 HELP_LIST = '''\
-Print the checksum, the size in bytes and the name of every added
-file, one file per line, sorted by the bytes of the name. The
-checksum starts with its algorithm, sha256: or md5: (files added by an
-older vrfdir). The files are not read, the output is what was stored
-when they were added. A name with a newline is escaped, see 'vrfdir
+Print the checksum, the size in bytes, the modification time and the
+name of every added file, one file per line, sorted by the bytes of
+the name. The modification time is the one stored when the file was
+added, in UTC as 2026-01-01T00:00:00Z, or - when none is stored
+(files added by an older vrfdir). The checksum starts with its
+algorithm, sha256: or md5: (for files added by an older vrfdir). The
+files are not read, the output is what was stored when they were
+added. A name with a newline is escaped, see 'vrfdir
 --help'.
 
 It works on a read-only filesystem (a disk mounted read-only, a
