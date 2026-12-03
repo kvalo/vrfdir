@@ -324,3 +324,62 @@ def test_sigint_while_the_state_fails_to_save(vrfdir, workdir, caplog,
         (logging.ERROR, 'interrupted')]
     assert signal.getsignal(signal.SIGINT) is before
     assert sorted(os.listdir(workdir / '.vrfdir')) == ['lock']
+
+
+def test_checks_are_parsed_and_written(vrfdir):
+    full = {'time': T1, 'duration': 63}
+    state = vrfdir.RepoState.parse(state_text(
+        {'a': {'checked': T1}}, other=1, checks={'full': full}))
+
+    assert state.checks == {'full': full}
+    # checks is not an unknown key which is kept as it is
+    assert state.extra == {'other': 1}
+
+    again = vrfdir.RepoState.parse(state.dump_json({'a'}))
+
+    assert again.checks == {'full': full}
+    assert again.extra == {'other': 1}
+
+
+@pytest.mark.parametrize('checks', [
+    None, 1, [], {'full': 1}, {'full': {}},
+    {'full': {'time': 'yesterday', 'duration': 1}},
+    {'full': {'time': T1}},
+    {'full': {'time': T1, 'duration': -1}},
+    {'full': {'time': T1, 'duration': 1.5}},
+    {'full': {'time': T1, 'duration': True}},
+    {'full': {'time': 5, 'duration': 1}},
+])
+def test_invalid_checks_are_dropped(vrfdir, checks):
+    state = vrfdir.RepoState.parse(state_text({}, checks=checks))
+
+    assert state.checks == {}
+
+
+def test_valid_check_stays_beside_an_invalid_one(vrfdir):
+    partial = {'time': T2, 'duration': 5}
+    state = vrfdir.RepoState.parse(state_text({}, checks={
+        'full': {'time': 'x', 'duration': 1}, 'partial': partial,
+        'other': partial}))
+
+    assert state.checks == {'partial': partial}
+
+
+def test_save_state_keeps_the_newer_record(vrfdir, workdir):
+    path = workdir / '.vrfdir' / 'state.json'
+    repo = repo_of(vrfdir, a=T1)
+
+    vrfdir.save_state(repo, {}, ('full', T2, 7))
+    vrfdir.save_state(repo, {}, ('partial', T1, 3))
+    # an older run which ended later in the file does not replace it
+    vrfdir.save_state(repo, {}, ('full', T1, 99))
+
+    assert path.read_text() == (
+        '{"version": 1, "checks": {"full": {"time": "%s", "duration": 7}, '
+        '"partial": {"time": "%s", "duration": 3}}, "files": {\n'
+        '}}\n' % (T2, T1))
+
+    vrfdir.save_state(repo, {}, ('full', T3, 8))
+
+    assert vrfdir.load_state().checks['full'] == {'time': T3,
+                                                  'duration': 8}

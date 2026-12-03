@@ -52,6 +52,7 @@ VRFDIR_LOCK_PATH = '%s/%s' % (VRFDIR_DIRECTORY, 'lock')
 VRFDIR_STATE_PATH = '%s/%s' % (VRFDIR_DIRECTORY, 'state.json')
 VRFDIR_STATE_TMP_PATH = VRFDIR_STATE_PATH + '.tmp'
 STATE_VERSION = 1
+CHECK_KINDS = ('full', 'partial')
 
 # The release of vrfdir, following Semantic Versioning. It has nothing to
 # do with MANIFEST_VERSION. '+git' marks a version which is not
@@ -2326,6 +2327,10 @@ class RepoState:
         self.extra = {}
         self.files = {}
 
+        # kind ('full' or 'partial') -> {'time': ..., 'duration': ...},
+        # the last finished check of that kind
+        self.checks = {}
+
     # The time of the last check of the file of key, or None
     def checked(self, key):
         return self.files.get(key, {}).get('checked')
@@ -2355,7 +2360,8 @@ class RepoState:
 
         state = RepoState()
         state.extra = {k: v for (k, v) in j.items()
-                       if k not in ('version', 'files')}
+                       if k not in ('version', 'files', 'checks')}
+        state.checks = RepoState.parse_checks(j.get('checks'))
 
         for (key, attributes) in j['files'].items():
             if not isinstance(attributes, dict):
@@ -2371,12 +2377,37 @@ class RepoState:
 
         return state
 
+    # The valid records of value, the 'checks' of the file. What is
+    # not valid is dropped, the file is not precious.
+    @staticmethod
+    def parse_checks(value):
+        checks = {}
+
+        if not isinstance(value, dict):
+            return checks
+
+        for kind in CHECK_KINDS:
+            record = value.get(kind)
+
+            if (isinstance(record, dict) and
+                    isinstance(record.get('time'), str) and
+                    TIME_RE.fullmatch(record['time']) and
+                    type(record.get('duration')) is int and
+                    record['duration'] >= 0):
+                checks[kind] = {'time': record['time'],
+                                'duration': record['duration']}
+
+        return checks
+
     # The content of the file with the entries of the keys in names:
     # the object on the first line, then the files one per line, sorted
     # by the bytes of the name, like manifest.json.
     def dump_json(self, keys):
         a = {'version': STATE_VERSION}
         a.update(self.extra)
+
+        if self.checks:
+            a['checks'] = self.checks
 
         lines = [VrfdirRepo.json_text(a)[:-1] + ', "files": {']
 
@@ -2428,10 +2459,11 @@ def load_state(warn=True):
     return RepoState()
 
 
-# Add the times in checked (key: time) to the state in the file, under
-# the lock, so that two checks do not lose each other's times. Raises
-# VrfdirError.
-def write_state(repo, checked):
+# Add the times in checked (key: time) and the record of a finished
+# check (kind, time, duration, or None) to the state in the file,
+# under the lock, so that two checks do not lose each other's data.
+# Raises VrfdirError.
+def write_state(repo, checked, check=None):
     with RepoLock():
         state = load_state(warn=False)
 
@@ -2439,6 +2471,12 @@ def write_state(repo, checked):
             attributes = state.files.setdefault(key, {})
             if attributes.get('checked', '') < time_checked:
                 attributes['checked'] = time_checked
+
+        if check is not None:
+            (kind, time_ended, duration) = check
+            if state.checks.get(kind, {}).get('time', '') <= time_ended:
+                state.checks[kind] = {'time': time_ended,
+                                      'duration': duration}
 
         # a file which is not in the repository anymore is dropped
         keys = {name_to_json(name) for name in repo.files}
@@ -2473,13 +2511,13 @@ def write_state(repo, checked):
 # repository: a failure, also of a filesystem which is read-only, is
 # only a warning and the exit value of the command is not changed.
 # Ctrl-C while it is saved is told after the save, like write_repo().
-def save_state(repo, checked):
-    if not checked:
+def save_state(repo, checked, check=None):
+    if not checked and check is None:
         return
 
     try:
         with DeferredSigint('the times of the checks were saved'):
-            write_state(repo, checked)
+            write_state(repo, checked, check)
     except VrfdirError as e:
         logger.warning('%s. The times of the checks are not saved' % e)
 
@@ -2980,6 +3018,9 @@ def cmd_check(args):
 
     state = load_state()
     checked = {}
+    # now(), not the monotonic clock, so that the tests get the same
+    # duration every time
+    started = now()
 
     try:
         (modified, failed, resized, edited, left) = repo.check(
@@ -2990,7 +3031,12 @@ def cmd_check(args):
         save_state(repo, checked)
         raise
 
-    save_state(repo, checked)
+    # a check with a time limit is a partial one, also when it was
+    # long enough for every file
+    kind = 'full' if args.time_limit is None else 'partial'
+    ended = now()
+    save_state(repo, checked, (kind, format_time(ended),
+                               max(0, int(ended - started))))
 
     if modified > 0:
         print('%d file(s) modified' % (modified))
@@ -3160,6 +3206,9 @@ def cmd_info(args):
     stats = dict(repo.get_stats(), **repo.get_details())
     sha256 = stats['Files'] - stats['Md5']
 
+    # read only, so that info works on a read-only filesystem
+    checks = load_state(warn=False).checks
+
     if args.machine_readable:
         print('version=%d' % stats['FileVersion'])
         print('manifest=%s' % (repo.checksum or ''))
@@ -3175,6 +3224,10 @@ def cmd_info(args):
         print('created.version=%s' % created.get('version', ''))
         print('modified=%s' % modified.get('time', ''))
         print('modified.writer=%s' % modified.get('writer', ''))
+        for kind in CHECK_KINDS:
+            print('%s_check=%s' % (kind, checks.get(kind, {}).get('time', '')))
+            print('%s_check.duration=%s' %
+                  (kind, checks.get(kind, {}).get('duration', '')))
         if args.full:
             for (key, _, value) in environment_info('.'):
                 print('env.%s=%s' % (key, value))
@@ -3213,6 +3266,15 @@ def cmd_info(args):
 
     if stats['Foreign'] > 0:
         print('Foreign:      %d entries' % stats['Foreign'])
+
+    for kind in CHECK_KINDS:
+        label = 'Last %s:' % kind
+        if kind in checks:
+            print('%-14s%s, took %s' %
+                  (label, time_for_info(checks[kind]['time']),
+                   seconds2human(checks[kind]['duration'])))
+        else:
+            print('%-14snever' % label)
 
     if args.full:
         print()
@@ -3583,6 +3645,9 @@ checked.
 
 The time of the last check of each file is kept in .vrfdir/state.json
 (see FORMAT.md), which check saves at its end, also after Ctrl-C. It
+also keeps when the last check without and the last one with
+--time-limit ended and how long they took, which 'vrfdir info' shows
+(not after Ctrl-C). It
 is not precious: when it is missing or damaged a warning tells it and
 the files count as not checked since they were added. When it cannot
 be saved, for example on a read-only filesystem, check only warns and
@@ -3711,6 +3776,11 @@ Show information about the repository:
                checksum, the latter are replaced by 'vrfdir upgrade'
   Foreign      the number of entries whose name cannot be a file name
                on this system, only shown when there are any
+  Last full, Last partial
+               when the last 'vrfdir check' without and with
+               --time-limit ended (UTC) and how long it took (M:SS or
+               H:MM:SS), or never. A check which was interrupted is
+               not recorded. They are kept in .vrfdir/state.json
 
 Info shows no file names. Sizes are shown in KiB, MiB and so on. With
 --machine-readable the exact values are printed as key=value lines
@@ -3718,7 +3788,9 @@ instead, in the order version,
 manifest (empty when there is no checksum), files, size, sha256, md5,
 foreign, created (the time as in manifest.json, 2026-01-31T12:00:00Z),
 created.writer, created.version, modified, modified.writer (empty
-when not known), without the hints.
+when not known), full_check (the time as in manifest.json, empty
+when never), full_check.duration (seconds), partial_check and
+partial_check.duration, without the hints.
 
 With --full the output ends with an Environment section, for bug
 reports: the version of vrfdir, Python (and the compiler which built

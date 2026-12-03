@@ -4,7 +4,7 @@ lock
 manifest.json
 manifest.json.bak
 vrfdir check --quiet (day 1)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-02T00:00:00Z"},
 "b": {"checked": "2026-01-02T00:00:00Z"},
 "c": {"checked": "2026-01-02T00:00:00Z"},
@@ -13,7 +13,7 @@ vrfdir check --quiet (day 1)
 
 with the limit one file is checked, the one checked longest ago
 vrfdir check --quiet --time-limit 0s (day 2)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}, "partial": {"time": "2026-01-03T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-03T00:00:00Z"},
 "b": {"checked": "2026-01-02T00:00:00Z"},
 "c": {"checked": "2026-01-02T00:00:00Z"},
@@ -24,7 +24,7 @@ the next run goes on with the next one
 vrfdir check --quiet -l 0 (day 3)
 vrfdir check --quiet --time-limit 0 (day 4)
 vrfdir check --quiet --time-limit 0 (day 5)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}, "partial": {"time": "2026-01-06T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-03T00:00:00Z"},
 "b": {"checked": "2026-01-04T00:00:00Z"},
 "c": {"checked": "2026-01-05T00:00:00Z"},
@@ -33,7 +33,7 @@ vrfdir check --quiet --time-limit 0 (day 5)
 
 a limit which is not reached checks everything
 vrfdir check --quiet --time-limit 1h30m (day 6)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}, "partial": {"time": "2026-01-07T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-07T00:00:00Z"},
 "b": {"checked": "2026-01-07T00:00:00Z"},
 "c": {"checked": "2026-01-07T00:00:00Z"},
@@ -52,7 +52,7 @@ vrfdir check --quiet --time-limit 0s (day 11)
 vrfdir check --quiet --time-limit 0s (day 12)
 vrfdir check --quiet --time-limit 0s (day 13)
 vrfdir check --quiet --time-limit 0s (day 14)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}, "partial": {"time": "2026-01-15T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-12T00:00:00Z"},
 "b": {"checked": "2026-01-13T00:00:00Z"},
 "c": {"checked": "2026-01-14T00:00:00Z"},
@@ -60,7 +60,7 @@ vrfdir check --quiet --time-limit 0s (day 14)
 }}
 the fifth is e, the one with the newest add
 vrfdir check --quiet --time-limit 0s (day 15)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}, "partial": {"time": "2026-01-16T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-12T00:00:00Z"},
 "b": {"checked": "2026-01-13T00:00:00Z"},
 "c": {"checked": "2026-01-14T00:00:00Z"},
@@ -73,7 +73,7 @@ vrfdir check --quiet --time-limit 0s (day 16)
 D e
 1 file(s) deleted or changed, checksums not checked
 vrfdir check --quiet --time-limit 0s (day 17)
-{"version": 1, "files": {
+{"version": 1, "checks": {"full": {"time": "2026-01-02T00:00:00Z", "duration": 0}, "partial": {"time": "2026-01-18T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-18T00:00:00Z"},
 "b": {"checked": "2026-01-13T00:00:00Z"},
 "c": {"checked": "2026-01-14T00:00:00Z"},
@@ -82,18 +82,18 @@ vrfdir check --quiet --time-limit 0s (day 17)
 
 the state is damaged or has the wrong version: a warning and no times
 vrfdir check --quiet --time-limit 0s (day 18)
-{"version": 1, "files": {
+{"version": 1, "checks": {"partial": {"time": "2026-01-19T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-19T00:00:00Z"}
 }}
 vrfdir check --quiet --time-limit 0s (day 19)
-{"version": 1, "files": {
+{"version": 1, "checks": {"partial": {"time": "2026-01-20T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-20T00:00:00Z"}
 }}
 vrfdir check --quiet --time-limit 0s (day 20)
 
 the keys which are not known are kept
 vrfdir check --quiet --time-limit 0s (day 21)
-{"version": 1, "x": [1], "files": {
+{"version": 1, "x": [1], "checks": {"partial": {"time": "2026-01-22T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-22T00:00:00Z", "y": null}
 }}
 
@@ -115,7 +115,7 @@ exit value: 130
 
 Ctrl-C while the state is saved does not stop the save
 exit value: 130
-{"version": 1, "files": {
+{"version": 1, "checks": {"partial": {"time": "2026-01-01T00:00:00Z", "duration": 0}}, "files": {
 "a": {"checked": "2026-01-01T00:00:00Z"}
 }}
 

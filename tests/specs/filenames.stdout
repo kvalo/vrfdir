@@ -12,6 +12,8 @@ Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        3
 Total size:   33 B
 Checksums:    3 sha256, 0 md5
+Last full:    never
+Last partial: never
 
 vrfdir list
 sha256:4bfe8d30bc206a0054877e8ccc694e0c6dd0e16e0ea16af59c3a60e72a60f79d  11           2026-01-01T00:00:00Z -dash

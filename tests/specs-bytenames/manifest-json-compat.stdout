@@ -4,6 +4,8 @@ Manifest:     no checksum (run 'vrfdir upgrade')
 Files:        7
 Total size:   30 B
 Checksums:    0 sha256, 7 md5 (run 'vrfdir upgrade')
+Last full:    never
+Last partial: never
 exit value: 0
 
 vrfdir status
@@ -43,6 +45,8 @@ Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        8
 Total size:   35 B
 Checksums:    1 sha256, 7 md5 (run 'vrfdir upgrade')
+Last full:    2026-01-01 00:00:00 UTC, took 0:00
+Last partial: never
 lock
 manifest.json
 manifest.json.bak

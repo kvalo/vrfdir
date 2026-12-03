@@ -1,0 +1,67 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that check records the last full and the last partial check in
+# .vrfdir/state.json and that info shows them. The duration is always 0
+# as VRFDIR_TEST_NOW does not change during a run.
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+DAY0=1767225600
+DAY=86400
+
+# run EXPECTED-EXIT DAYS COMMAND [ARGS...]
+run() {
+    expected=$1
+    days=$2
+    shift 2
+    echo "day $days"
+    VRFDIR_TEST_NOW=$((DAY0 + days * DAY)) "$@"
+    retval=$?
+
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+"$SRCDIR/vrfdir" init
+for f in a b c; do
+    echo "$f$f$f$f" > $f
+done
+TZ=UTC0 touch -t 202601010000 a b c
+"$SRCDIR/vrfdir" add --quiet a b c
+
+echo
+echo before any check
+"$SRCDIR/vrfdir" info | tail -n 2
+
+echo
+echo a partial check
+run 0 1 "$SRCDIR/vrfdir" check --quiet --time-limit 0
+"$SRCDIR/vrfdir" info | tail -n 2
+
+echo
+echo a full check, the partial one stays
+run 0 2 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/vrfdir" info | tail -n 2
+"$SRCDIR/vrfdir" info --machine-readable | tail -n 4
+
+echo
+echo an interrupted check records nothing
+run 130 3 "$SRCDIR/tests/sigint-at" 2 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/vrfdir" info | tail -n 2
+
+echo
+echo a check which finds corruption is recorded
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" b
+run 2 4 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/vrfdir" info | tail -n 2
+
+echo
+echo a damaged state.json is not an error, there is only no record
+echo '{' > .vrfdir/state.json
+"$SRCDIR/vrfdir" info 2>&1 | tail -n 2
+
+rm -fr .vrfdir a b c

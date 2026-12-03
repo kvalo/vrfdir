@@ -190,10 +190,10 @@ refuses to print anything while a file still has an MD5 checksum.
 `status`, `check`, `list`, `export`, `scan` and `info` work on a
 read-only filesystem, for example a backup disk mounted read-only, a
 snapshot or an image of an archive: they write nothing, except that
-`check` tries to save the time of the check of each file in
-`.vrfdir/state.json` and only warns when it cannot. `init`, `add`,
-`refresh` and `upgrade` need a filesystem which can be written, and
-fail with an error on a read-only one.
+`check` tries to save the time of the check of each file and of the
+whole check in `.vrfdir/state.json` and only warns when it cannot.
+`init`, `add`, `refresh` and `upgrade` need a filesystem which can be
+written, and fail with an error on a read-only one.
 
 ### Reporting a bug
 

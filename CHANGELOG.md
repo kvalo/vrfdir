@@ -12,6 +12,15 @@ project adheres to [Semantic Versioning][semver].
 
 ## [Unreleased]
 
+### Added
+
+- `vrfdir check` records when the last full check (without
+  `--time-limit`) and the last partial one (with it) ended and how
+  long they took, in `.vrfdir/state.json`. `vrfdir info` shows them
+  as `Last full` and `Last partial`, and `info --machine-readable`
+  as `full_check`, `full_check.duration`, `partial_check` and
+  `partial_check.duration`.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added
