@@ -102,7 +102,7 @@ echo bigger > h
 TZ=UTC0 touch -t 202601010000 h
 rm i
 "$SRCDIR/tests/unreadable" h
-run refresh --quiet .
+run refresh .
 "$SRCDIR/tests/unreadable" --undo h
 "$SRCDIR/vrfdir" list
 

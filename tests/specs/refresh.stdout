@@ -44,6 +44,8 @@ exit value: 3
 manifest.json is the same
 exit value: 0
 a file which cannot be read keeps its entry, the rest is refreshed
+D i
+1 file(s) removed, 0 file(s) updated, 1 file(s) could not be refreshed
 exit value: 3
 sha256:613438e39b2ff00e3ba187e54229c9d76b86d0b1b17a6e2e9e9fe01c3d40fd88  7            2026-01-01T00:00:00Z dir/f
 sha256:5a1ee8d6aa25343ae0435ead1f7d8b48359e6e1a810685def96dae5b4b6c1c57  5            2026-01-01T00:00:00Z h
