@@ -43,14 +43,14 @@ checksums), the tests use them to check that.
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
   workflow and `reuse lint` (REUSE compliance, see License)
-- CI: `.github/workflows/ci.yml`. A push to any branch runs only
+- CI: `.github/workflows/ci.yml`. A push to any branch runs
   the Linux jobs (`test` with `./check` and `./unit`, `lint` with
-  `./lint`, `readonly-mount`), about 2 minutes, and cancels the run
-  of the push before it. A push to `main` and a tag also run macOS,
-  FreeBSD, OpenBSD, NetBSD and Windows (`windows-latest` and
-  `windows-11-arm`, in the Git Bash of Git for Windows, which run
-  `./check -t long-paths` again with the long paths disabled), with
-  GNU coreutils and sed from brew or the packages. A run started by
+  `./lint`, `readonly-mount`), FreeBSD and Windows (`windows-latest`
+  and `windows-11-arm`, in the Git Bash of Git for Windows, which run
+  `./check -t long-paths` again with the long paths disabled), and
+  cancels the run of the push before it. A push to `main` and a tag
+  also run macOS, OpenBSD and NetBSD. The BSDs and macOS use GNU
+  coreutils and sed from brew or the packages. A run started by
   hand (`gh workflow run ci.yml --ref staging`) and the daily run
   (only when `main` has a commit which the last successful daily run
   did not test, the `changed` job) have every job: also `./check`
@@ -409,7 +409,8 @@ like `v0.1.0`.
    system (see Constraints), so every run has to pass on all of them.
    If the commit changes afterwards, e.g. by amending, all the runs
    have to pass again and the tag must point at the new hash.
-   - A push to `staging` runs only the Linux jobs. Wait for the run
+   - A push to `staging` runs only the Linux, FreeBSD and
+     Windows jobs. Wait for the run
      whose `headSha` is the release commit (not the newest run: it
      may still be the one of the commit before) with `gh run watch`.
    - Claude then starts the run with every system and the coverage
