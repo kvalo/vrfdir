@@ -14,6 +14,14 @@ project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- `vrfdir --version` and `vrfdir info --full` also print the compiler
+  of Python (`Python build`) and the operating system (`OS`: the
+  distribution on Linux and FreeBSD, like
+  `Debian GNU/Linux 13 (trixie)`, the version of macOS or of Windows,
+  the kernel of OpenBSD and NetBSD). `info --full` also prints the type
+  of the filesystem of the repository (`Filesystem`, only known on
+  Linux), as `env.python_build`, `env.os` and `env.filesystem` with
+  `--machine-readable`
 - `vrfdir list` also prints the modification time of each file (UTC,
   `2026-01-01T00:00:00Z`, or `-` when the manifest has none), between
   the size and the name

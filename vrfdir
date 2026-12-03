@@ -76,19 +76,129 @@ def version_string():
     return '%s.%s' % (VERSION, digest)
 
 
-def environment_info():
-    '''Return (key, label, value) of the system for a bug report.
+def os_release_name():
+    '''Return the name of the Linux distribution, like Debian GNU/Linux
+    13 (trixie), or None when it is not known.'''
 
-    Nothing personal: no user name, host name, directory or environment
-    variable.
+    try:
+        release = platform.freedesktop_os_release()
+    except OSError:
+        return None
+
+    if release.get('PRETTY_NAME'):
+        return release['PRETTY_NAME']
+
+    name = ' '.join(release[key] for key in ('NAME', 'VERSION_ID')
+                    if release.get(key))
+
+    return name or None
+
+
+def bsd_kernel_name(version):
+    '''Return what is safe to print of platform.version() of a BSD, or
+    None. Some of them have the user and the host of the build there
+    (NetBSD: "NetBSD 11.1 (GENERIC) #0: Mon Nov 2 ... user@host:/usr/src"),
+    so only the text before " #" is used, and only when it has no
+    user, host or path. OpenBSD has just "GENERIC.MP#84".'''
+
+    text = version.split(' #')[0].strip()
+
+    if re.fullmatch(r'[\w.]+#\d+', text):
+        return 'kernel ' + text
+
+    if not text or '\n' in text or '@' in text or '/' in text:
+        return None
+
+    return text
+
+
+def os_name():
+    '''Return the name and version of the operating system for a bug
+    report, or "unknown".'''
+
+    name = None
+
+    if sys.platform == 'darwin':
+        version = platform.mac_ver()[0]
+        name = 'macOS %s' % version if version else None
+    elif sys.platform == 'win32':
+        (release, version) = platform.win32_ver()[:2]
+        name = 'Windows %s %s' % (release, version) if release else None
+    else:
+        # Linux and FreeBSD have it, the other BSDs have none
+        name = os_release_name()
+
+        if not name and sys.platform.startswith(('freebsd', 'openbsd',
+                                                 'netbsd')):
+            name = bsd_kernel_name(platform.version())
+
+    return name or 'unknown'
+
+
+def mountinfo_filesystem(mountinfo, path):
+    '''Return the type of the filesystem which has path, from the text
+    of /proc/self/mountinfo, or None. The mount point with the longest
+    name which contains the path wins.'''
+
+    best = None
+    best_length = -1
+
+    for line in mountinfo.splitlines():
+        (before, separator, after) = line.partition(' - ')
+        fields = before.split()
+        types = after.split()
+        if not separator or len(fields) < 5 or not types:
+            continue
+
+        # the spaces and the like of the mount point are octal escapes
+        mount = re.sub(r'\\([0-7]{3})', lambda m: chr(int(m.group(1), 8)),
+                       fields[4])
+        prefix = mount.rstrip('/')
+
+        if (path == mount or path.startswith(prefix + '/')) and \
+                len(prefix) > best_length:
+            best = types[0]
+            best_length = len(prefix)
+
+    return best
+
+
+def filesystem_name(directory, mountinfo='/proc/self/mountinfo'):
+    '''Return the type of the filesystem of the directory, like ext4,
+    or "unknown" when this system cannot tell (only Linux can, with
+    /proc/self/mountinfo).'''
+
+    name = None
+
+    if sys.platform.startswith('linux'):
+        try:
+            with open(mountinfo, encoding='utf-8',
+                      errors='surrogateescape') as f:
+                name = mountinfo_filesystem(f.read(),
+                                            os.path.realpath(directory))
+        except OSError:
+            pass
+
+    return name or 'unknown'
+
+
+def environment_info(directory=None):
+    '''Return (key, label, value) of the system for a bug report. The
+    filesystem of the directory is there only when there is one.
+
+    Nothing personal: no user name, host name, directory, file name or
+    environment variable.
     '''
 
-    return [
+    info = [
         ('vrfdir', 'vrfdir', version_string()),
         ('python', 'Python', '%s (%s)' % (
             platform.python_version(), platform.python_implementation())),
+        ('python_build', 'Python build',
+         platform.python_compiler().strip()),
         ('system', 'System', '%s %s %s' % (
             platform.system(), platform.release(), platform.machine())),
+        ('os', 'OS', os_name()),
         ('fs_encoding', 'Name encoding', '%s (%s)' % (
             sys.getfilesystemencoding(), sys.getfilesystemencodeerrors())),
         ('locale_encoding', 'Locale',
@@ -97,10 +207,16 @@ def environment_info():
          else 'sensitive'),
     ]
 
+    if directory is not None:
+        info.append(('filesystem', 'Filesystem',
+                     filesystem_name(directory)))
 
-def print_environment():
+    return info
+
+
+def print_environment(directory=None):
     print('Environment:')
-    for (_, label, value) in environment_info():
+    for (_, label, value) in environment_info(directory):
         print('  %-15s%s' % (label + ':', value))
 
 
@@ -3060,7 +3176,7 @@ def cmd_info(args):
         print('modified=%s' % modified.get('time', ''))
         print('modified.writer=%s' % modified.get('writer', ''))
         if args.full:
-            for (key, _, value) in environment_info():
+            for (key, _, value) in environment_info('.'):
                 print('env.%s=%s' % (key, value))
         return
 
@@ -3100,7 +3216,7 @@ def cmd_info(args):
 
     if args.full:
         print()
-        print_environment()
+        print_environment('.')
 
 
 # The descriptions for --help. They are printed as they are, so keep
@@ -3605,14 +3721,18 @@ created.writer, created.version, modified, modified.writer (empty
 when not known), without the hints.
 
 With --full the output ends with an Environment section, for bug
-reports: the version of vrfdir, Python and the system, the encoding
-of the file names and of the locale and whether the names are case
-sensitive. It has nothing about the user, the host or the directory.
-'vrfdir --version' prints the version and the same section without
-a repository, for when the repository is the problem.
-With --machine-readable these are the last lines, as env.vrfdir,
-env.python, env.system, env.fs_encoding, env.locale_encoding and
-env.case_insensitive.
+reports: the version of vrfdir, Python (and the compiler which built
+it), the system and the name of the distribution or the version of
+the operating system, the encoding of the file names and of the
+locale, whether the names are case sensitive and the type of the
+filesystem of the repository (only Linux knows it, 'unknown' on the
+other systems). It has nothing about the user, the host, the
+directory or the files. 'vrfdir --version' prints the same section
+without the filesystem and without a repository, for when the
+repository is the problem. With --machine-readable these are the
+last lines, as env.vrfdir, env.python, env.python_build, env.system,
+env.os, env.fs_encoding, env.locale_encoding, env.case_insensitive
+and env.filesystem.
 
 It works on a read-only filesystem (a disk mounted read-only, a
 snapshot, an optical disc) and changes nothing.
@@ -3789,7 +3909,8 @@ def build_parser():
                              help='print exact values as key=value lines')
     parser_info.add_argument('-f', '--full', action='store_true',
                              help='also print the version of vrfdir, '
-                             'Python and the system, for bug reports')
+                             'Python, the system and the filesystem, '
+                             'for bug reports')
     parser_info.set_defaults(func=cmd_info)
 
     parser_scan = subparsers.add_parser(

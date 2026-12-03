@@ -259,8 +259,8 @@ def test_replace_file_gives_up_when_the_file_stays_open(vrfdir, tmp_path,
 def test_environment_info(vrfdir):
     info = vrfdir.environment_info()
     assert [key for (key, _, _) in info] == [
-        'vrfdir', 'python', 'system', 'fs_encoding', 'locale_encoding',
-        'case_insensitive']
+        'vrfdir', 'python', 'python_build', 'system', 'os', 'fs_encoding',
+        'locale_encoding', 'case_insensitive']
     values = {key: value for (key, _, value) in info}
     assert values['vrfdir'] == vrfdir.version_string()
     assert values['python'].startswith('%d.%d.%d ' % sys.version_info[:3])
@@ -268,6 +268,94 @@ def test_environment_info(vrfdir):
     # nothing personal
     for value in values.values():
         assert os.path.expanduser('~') not in value
+
+
+def test_environment_info_has_the_filesystem_of_a_directory(vrfdir,
+                                                            tmp_path):
+    info = vrfdir.environment_info(str(tmp_path))
+    assert [key for (key, _, _) in info][-1] == 'filesystem'
+    values = {key: value for (key, _, value) in info}
+    assert values['filesystem']
+    # nothing personal
+    assert str(tmp_path) not in ''.join(values.values())
+
+
+MOUNTINFO = r"""
+22 28 0:21 / /sys rw,nosuid shared:7 - sysfs sysfs rw
+28 1 8:2 / / rw,relatime shared:1 - ext4 /dev/sda2 rw
+40 28 0:35 / /mnt/my\040disk rw,relatime - vfat /dev/sdb1 rw
+41 28 0:36 / /mnt rw,relatime - tmpfs tmpfs rw
+42 28 0:37 / /mntx rw,relatime - xfs /dev/sdc1 rw
+broken line
+43 28 0:38 / /x rw,relatime -
+"""
+
+
+@pytest.mark.parametrize('path, expected', [
+    ('/', 'ext4'),
+    ('/home/user', 'ext4'),
+    ('/sys', 'sysfs'),
+    ('/sys/kernel', 'sysfs'),
+    ('/mnt', 'tmpfs'),
+    ('/mnt/data', 'tmpfs'),
+    ('/mnt/my disk/a', 'vfat'),
+    ('/mntx', 'xfs'),
+    ('/x', 'ext4'),
+])
+def test_mountinfo_filesystem(vrfdir, path, expected):
+    assert vrfdir.mountinfo_filesystem(MOUNTINFO, path) == expected
+
+
+def test_mountinfo_filesystem_unknown(vrfdir):
+    assert vrfdir.mountinfo_filesystem('', '/a') is None
+
+
+@pytest.mark.parametrize('release, expected', [
+    ({'PRETTY_NAME': 'Debian GNU/Linux 13 (trixie)', 'NAME': 'Debian'},
+     'Debian GNU/Linux 13 (trixie)'),
+    ({'NAME': 'Arch Linux', 'VERSION_ID': 'rolling'},
+     'Arch Linux rolling'),
+    ({'NAME': 'Arch Linux'}, 'Arch Linux'),
+    ({'ID': 'x'}, None),
+])
+def test_os_release_name(vrfdir, monkeypatch, release, expected):
+    monkeypatch.setattr(vrfdir.platform, 'freedesktop_os_release',
+                        lambda: release)
+    assert vrfdir.os_release_name() == expected
+
+
+def test_os_release_name_without_os_release(vrfdir, monkeypatch):
+    def missing():
+        raise FileNotFoundError('os-release')
+
+    monkeypatch.setattr(vrfdir.platform, 'freedesktop_os_release', missing)
+    assert vrfdir.os_release_name() is None
+
+
+@pytest.mark.skipif(not sys.platform.startswith('linux'),
+                    reason='only Linux has mountinfo')
+def test_filesystem_name_without_mountinfo(vrfdir, tmp_path):
+    assert vrfdir.filesystem_name(
+        str(tmp_path), str(tmp_path / 'missing')) == 'unknown'
+
+
+@pytest.mark.parametrize('version, expected', [
+    ('FreeBSD 15.1-RELEASE releng/15.1-n283562-96841ea08dcf GENERIC', None),
+    ('GENERIC.MP#84', 'kernel GENERIC.MP#84'),
+    ('NetBSD 11.1 (GENERIC) #0: Mon Nov  2 16:34:32 UTC 2026  '
+     'mkrepro@mkrepro.NetBSD.org:/usr/src/sys/arch/amd64/compile/GENERIC',
+     'NetBSD 11.1 (GENERIC)'),
+    ('NetBSD 11.1 (GENERIC) #0: user@host', 'NetBSD 11.1 (GENERIC)'),
+    ('user@host #1', None),
+    ('line\nline #1', None),
+    ('', None),
+])
+def test_bsd_kernel_name(vrfdir, version, expected):
+    assert vrfdir.bsd_kernel_name(version) == expected
+
+
+def test_os_name_is_never_empty(vrfdir):
+    assert vrfdir.os_name()
 
 
 @pytest.mark.skipif(sys.platform == 'win32', reason='no execute bits')

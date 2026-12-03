@@ -9,7 +9,9 @@ There is NO WARRANTY, to the extent permitted by law.
 Environment
   vrfdir
   Python
+  Python build
   System
+  OS
   Name encoding
   Locale
   Case

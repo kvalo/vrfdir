@@ -199,8 +199,9 @@ fail with an error on a read-only one.
 
 Please report bugs on the [Issues page][issues] of the project in
 GitHub and attach the output of `vrfdir info --full`. Its last lines
-have the version of vrfdir, Python and the system, and nothing about
-you or your files. If the repository is broken and `info` cannot read
+have the version of vrfdir, Python and the system (the Linux
+distribution, the filesystem), and nothing about you or your
+files. If the repository is broken and `info` cannot read
 it, `vrfdir --version` prints the same without a repository.
 
 [issues]: https://github.com/kvalo/vrfdir/issues

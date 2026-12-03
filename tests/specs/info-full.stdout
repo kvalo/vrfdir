@@ -4,17 +4,23 @@
 Environment
   vrfdir
   Python
+  Python build
   System
+  OS
   Name encoding
   Locale
   Case
+  Filesystem
 same as info
 --- -f -m
 env.vrfdir
 env.python
+env.python_build
 env.system
+env.os
 env.fs_encoding
 env.locale_encoding
 env.case_insensitive
+env.filesystem
 --- -m only
 0
