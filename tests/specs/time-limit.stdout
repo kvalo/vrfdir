@@ -13,7 +13,6 @@ vrfdir check --quiet (day 1)
 
 with the limit one file is checked, the one checked longest ago
 vrfdir check --quiet --time-limit 0s (day 2)
-time limit reached: 3 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-03T00:00:00Z"},
 "b": {"checked": "2026-01-02T00:00:00Z"},
@@ -23,11 +22,8 @@ time limit reached: 3 file(s) not checked
 
 the next run goes on with the next one
 vrfdir check --quiet -l 0 (day 3)
-time limit reached: 3 file(s) not checked
 vrfdir check --quiet --time-limit 0 (day 4)
-time limit reached: 3 file(s) not checked
 vrfdir check --quiet --time-limit 0 (day 5)
-time limit reached: 3 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-03T00:00:00Z"},
 "b": {"checked": "2026-01-04T00:00:00Z"},
@@ -46,22 +42,16 @@ vrfdir check --quiet --time-limit 1h30m (day 6)
 
 the corruption which the limit does not reach is found later
 vrfdir check --quiet --time-limit 0s (day 7)
-time limit reached: 3 file(s) not checked
 vrfdir check --quiet --time-limit 0s (day 8)
-time limit reached: 3 file(s) not checked
 vrfdir check --quiet --time-limit 1d (day 9)
 M c
 1 file(s) modified
 
 a file which was added after the last check of the others is the last
 vrfdir check --quiet --time-limit 0s (day 11)
-time limit reached: 4 file(s) not checked
 vrfdir check --quiet --time-limit 0s (day 12)
-time limit reached: 4 file(s) not checked
 vrfdir check --quiet --time-limit 0s (day 13)
-time limit reached: 4 file(s) not checked
 vrfdir check --quiet --time-limit 0s (day 14)
-time limit reached: 4 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-12T00:00:00Z"},
 "b": {"checked": "2026-01-13T00:00:00Z"},
@@ -70,7 +60,6 @@ time limit reached: 4 file(s) not checked
 }}
 the fifth is e, the one with the newest add
 vrfdir check --quiet --time-limit 0s (day 15)
-time limit reached: 4 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-12T00:00:00Z"},
 "b": {"checked": "2026-01-13T00:00:00Z"},
@@ -83,10 +72,7 @@ a file which is not added anymore is dropped from the state
 vrfdir check --quiet --time-limit 0s (day 16)
 D e
 1 file(s) deleted or changed, checksums not checked
-D e
-1 file(s) removed, 0 file(s) updated
 vrfdir check --quiet --time-limit 0s (day 17)
-time limit reached: 3 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-18T00:00:00Z"},
 "b": {"checked": "2026-01-13T00:00:00Z"},
@@ -96,32 +82,26 @@ time limit reached: 3 file(s) not checked
 
 the state is damaged or has the wrong version: a warning and no times
 vrfdir check --quiet --time-limit 0s (day 18)
-time limit reached: 3 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-19T00:00:00Z"}
 }}
 vrfdir check --quiet --time-limit 0s (day 19)
-time limit reached: 3 file(s) not checked
 {"version": 1, "files": {
 "a": {"checked": "2026-01-20T00:00:00Z"}
 }}
 vrfdir check --quiet --time-limit 0s (day 20)
-time limit reached: 3 file(s) not checked
 
 the keys which are not known are kept
 vrfdir check --quiet --time-limit 0s (day 21)
-time limit reached: 3 file(s) not checked
 {"version": 1, "x": [1], "files": {
 "a": {"checked": "2026-01-22T00:00:00Z", "y": null}
 }}
 
 check does not change manifest.json and its backup
 vrfdir check --quiet --time-limit 0s (day 22)
-time limit reached: 3 file(s) not checked
 the same
 
 a state which cannot be saved is a warning, the exit value is the same
-time limit reached: 3 file(s) not checked
 exit value: 0
 lock
 manifest.json

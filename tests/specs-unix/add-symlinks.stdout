@@ -39,7 +39,5 @@ an added file is replaced with a dangling link
 C top/c
 exit value: 1
 refresh removes it
-C top/c
-1 file(s) removed, 0 file(s) updated
 exit value: 0
 exit value: 0

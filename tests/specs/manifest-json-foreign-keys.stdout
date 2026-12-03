@@ -42,12 +42,6 @@ C d//b
 5 file(s) would be removed, 0 file(s) would be updated
 exit value: 1
 vrfdir refresh .
-C ../outside
-C ./a
-C .vrfdir/manifest.json
-D /no-such-dir/file
-C d//b
-5 file(s) removed, 0 file(s) updated
 exit value: 0
 vrfdir status after refresh
 ? a

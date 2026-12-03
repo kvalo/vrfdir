@@ -35,8 +35,6 @@ reading does not change the file
 exit value: 0
 
 upgrade converts the file and stores the modification times
-repository converted to the latest format (version 4)
-7 file(s) got their modification time
 exit value: 0
 "version": 4
 Manifest:     sha256:d79b3458c591a1d7ee1ca0e0c4b6eea0c6691c177db8c9ee670fc134e4fdcf28

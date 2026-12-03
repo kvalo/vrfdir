@@ -25,9 +25,6 @@ C dir/c
 2 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
 exit value: 1
 vrfdir refresh removes them
-C dir/b
-C dir/c
-2 file(s) removed, 0 file(s) updated
 exit value: 0
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z dir/a

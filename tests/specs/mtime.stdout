@@ -9,14 +9,11 @@ T a
 exit value: 1
 M a
 1 file(s) modified
-1 of them have a new modification time and were most likely edited. Run 'vrfdir refresh' if they were
 exit value: 2
 T a
 0 file(s) would be removed, 1 file(s) would be updated
 exit value: 1
 4
-T a
-0 file(s) removed, 1 file(s) updated
 exit value: 0
 exit value: 0
 exit value: 0
@@ -25,8 +22,6 @@ only the time is new
 T b
 exit value: 1
 exit value: 0
-T b
-0 file(s) removed, 1 file(s) updated
 exit value: 0
 "b": {"size": 5, "mtime": 1767398400000000000, "added": "2026-01-01T00:00:00Z"}
 exit value: 0
@@ -37,7 +32,6 @@ exit value: 0
 M c
 1 file(s) modified
 exit value: 2
-0 file(s) removed, 0 file(s) updated
 exit value: 0
 M c
 1 file(s) modified
@@ -68,7 +62,6 @@ refresh --times-only only stores the times, never reads the files
 T a
 T c
 T d
-3 file(s) got a new modification time
 1 other file(s) are deleted or changed, refresh them without --times-only
 exit value: 0
 S b
@@ -77,12 +70,9 @@ exit value: 1
 "c": {"checksum": "sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd", "size": 5, "added": "2026-01-01T00:00:00Z"}
 "mtime": 1767657600000000000
 nothing has a new time anymore, nothing is saved
-0 file(s) got a new modification time
 exit value: 0
 manifest.json is the same
 the normal refresh for b, it does not read c
-S b
-0 file(s) removed, 1 file(s) updated
 exit value: 0
 the damaged file is still modified, it does not look like an edit
 M c

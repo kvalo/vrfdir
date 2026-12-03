@@ -33,8 +33,6 @@ refresh --dry-run only reads the repository, it works while locked
 D b
 1 file(s) would be removed, 0 file(s) would be updated
 refresh works after the lock is released
-D b
-1 file(s) removed, 0 file(s) updated
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
 a temporary file of a save which is running now is no stale file
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
@@ -57,8 +55,5 @@ manifest.json
 upgrade: the repository is locked, nothing is upgraded
 manifest.json is the same
 upgrade works after the lock is released
-repository converted to the latest format (version 4)
-1 file(s) got their modification time
-1 file(s) upgraded to SHA-256
 exit value: 0
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a

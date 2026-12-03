@@ -35,8 +35,6 @@ D dir/b
 S dir/sub/c
 1 file(s) would be removed, 1 file(s) would be updated
 exit value: 1
-S dir/sub/c
-0 file(s) removed, 1 file(s) updated
 exit value: 0
 D dir/b
 exit value: 1

@@ -2718,10 +2718,11 @@ def refresh_repo(args):
         write_repo(repo, 'the refreshed files were not saved')
 
     # only now, nothing was changed if the save failed
-    summary = report(done, '%d file(s) removed, %d file(s) updated')
-    if failed > 0:
-        summary += ', %d file(s) could not be refreshed' % failed
-    print(summary)
+    if not args.quiet:
+        summary = report(done, '%d file(s) removed, %d file(s) updated')
+        if failed > 0:
+            summary += ', %d file(s) could not be refreshed' % failed
+        print(summary)
 
     if interrupted:
         if done:
@@ -2757,7 +2758,9 @@ def refresh_times(args, repo, ok, changes, unreadable):
 
         # only now, nothing was changed if the save failed
         print_changes({name: 'T' for name in touched})
-        print('%d file(s) got a new modification time' % len(touched))
+
+        if not args.quiet:
+            print('%d file(s) got a new modification time' % len(touched))
 
     if others > 0:
         print('%d other file(s) are deleted or changed, refresh them '
@@ -2887,7 +2890,7 @@ def cmd_check(args):
         print('%d file(s) modified' % (modified))
 
     # still corruption, the time is only a hint
-    if edited > 0:
+    if edited > 0 and not args.quiet:
         print('%d of them have a new modification time and were most '
               'likely edited. Run \'vrfdir refresh\' if they were' % edited)
 
@@ -2897,7 +2900,7 @@ def cmd_check(args):
     if failed > 0:
         print('%d file(s) could not be checked' % (failed))
 
-    if left > 0:
+    if left > 0 and not args.quiet:
         print('time limit reached: %d file(s) not checked' % left)
 
     # corruption is the more important one to tell
@@ -3006,14 +3009,14 @@ def upgrade_repo(args):
 
         raise Interrupted()
 
-    if converted:
+    if converted and not args.quiet:
         print('repository converted to the latest format (version %d)' %
               (MANIFEST_VERSION))
 
-    if stamped > 0:
+    if stamped > 0 and not args.quiet:
         print('%d file(s) got their modification time' % (stamped))
 
-    if upgraded > 0:
+    if upgraded > 0 and not args.quiet:
         print('%d file(s) upgraded to SHA-256' % (upgraded))
 
     if modified > 0:
@@ -3199,7 +3202,11 @@ messages show the escaped name, without the backslash in front.
 
 add, refresh, check and upgrade show how far they are with a progress
 meter on stderr, only when stderr is a terminal, so that it is never
-in the output or in a log. --quiet turns it off.
+in the output or in a log. --quiet turns it off and also leaves out
+the lines which only tell what was done or that nothing is wrong,
+so that only the errors, the warnings and the files which differ
+are printed. refresh --dry-run prints what it would do, and
+refresh --times-only still lists the files with a new time.
 
 exit codes, the same in every command:
   0    success, nothing to report
@@ -3413,6 +3420,9 @@ exit codes:
   64   wrong command line
   130  interrupted
 '''
+
+HELP_QUIET = ('only print errors, warnings and the files which differ, '
+              'no progress meter and no summary of what was done')
 
 HELP_CHECK = '''\
 Read every added file and compare its checksum with the one in the
@@ -3739,7 +3749,7 @@ def build_parser():
         'add', formatter_class=raw, description=HELP_ADD,
         help='add files, or all files below a directory')
     parser_add.add_argument('-q', '--quiet', action='store_true',
-                            help='do not show the progress meter')
+                            help=HELP_QUIET)
     parser_add.add_argument('files', metavar='FILE', nargs='+',
                             help='file to add, or a directory to add all '
                             'files below it')
@@ -3749,7 +3759,7 @@ def build_parser():
         'refresh', formatter_class=raw, description=HELP_REFRESH,
         help='update the deleted and the resized files in the repository')
     parser_refresh.add_argument('-q', '--quiet', action='store_true',
-                                help='do not show the progress meter')
+                                help=HELP_QUIET)
     parser_refresh.add_argument('-n', '--dry-run', action='store_true',
                                 help='only print what would be changed, '
                                 'change nothing')
@@ -3771,7 +3781,7 @@ def build_parser():
         'check', formatter_class=raw, description=HELP_CHECK,
         help='verify the checksums of all added files')
     parser_check.add_argument('-q', '--quiet', action='store_true',
-                              help='do not show the progress meter')
+                              help=HELP_QUIET)
     parser_check.add_argument('-l', '--time-limit', type=time_limit,
                               metavar='TIME',
                               help='stop after TIME (90s, 10m, 2h, 1h30m), '
@@ -3793,7 +3803,7 @@ def build_parser():
         'upgrade', formatter_class=raw, description=HELP_UPGRADE,
         help='upgrade the repository to the latest format')
     parser_upgrade.add_argument('-q', '--quiet', action='store_true',
-                                help='do not show the progress meter')
+                                help=HELP_QUIET)
     parser_upgrade.set_defaults(func=cmd_upgrade)
 
     parser_info = subparsers.add_parser(

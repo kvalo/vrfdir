@@ -77,6 +77,11 @@ project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- `--quiet` of `add`, `refresh`, `check` and `upgrade` now prints only
+  errors, warnings and the files which differ, not only no progress
+  meter: the lines which tell what was done (the summary of `refresh`,
+  what `upgrade` converted) and the end of the time limit of `check`
+  are left out. The exit code is the same.
 - The format of `.vrfdir/manifest.json` is version 4. It is a JSON
   object, not a list with the object in it, the names are written in
   UTF-8 and not as `\u` escapes, and every file is on a line of its

@@ -1,0 +1,61 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test --quiet: only errors, warnings and the files which differ are
+# printed, not the lines which tell what was done or that a limit was
+# reached. Each command runs without and with --quiet.
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# run EXPECTED-EXIT vrfdir-arguments
+run() {
+    expected=$1
+    shift
+    echo "vrfdir $*"
+    "$SRCDIR/vrfdir" "$@"
+    retval=$?
+
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+"$SRCDIR/vrfdir" init
+for f in a b c d; do
+    echo "$f$f$f$f" > $f
+done
+TZ=UTC0 touch -t 202601010000 a b c d
+"$SRCDIR/vrfdir" add --quiet a b c d
+
+echo
+echo the time limit
+run 0 check --time-limit 0
+run 0 check --quiet --time-limit 0
+
+echo
+echo corruption with a new time: the file is printed, the hint is not
+printf 'xxxx\n' > a
+TZ=UTC0 touch -t 202601020000 a
+run 2 check
+run 2 check --quiet
+
+echo
+echo refresh --times-only
+run 1 refresh --dry-run --times-only a
+run 0 refresh --times-only a
+TZ=UTC0 touch -t 202601030000 a
+run 0 refresh --quiet --times-only a
+
+echo
+echo refresh
+printf 'yyyyyy\n' > b
+TZ=UTC0 touch -t 202601030000 b
+run 0 refresh b
+printf 'zzzzzzz\n' > b
+TZ=UTC0 touch -t 202601040000 b
+run 0 refresh --quiet b
+run 0 status
+
+rm -rf .vrfdir a b c d

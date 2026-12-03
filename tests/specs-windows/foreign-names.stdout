@@ -34,8 +34,6 @@ the names in the new manifest.json
 "dir/nul": {"checksum"
 "x.": {"checksum"
 refresh does not remove them
-D a
-1 file(s) removed, 0 file(s) updated
 exit value: 0
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            -                    a:b
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
@@ -59,9 +57,6 @@ Largest files:
         5 B  a
 exit value: 0
 vrfdir upgrade
-repository converted to the latest format (version 4)
-1 file(s) got their modification time
-1 file(s) upgraded to SHA-256
 exit value: 0
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a

@@ -6,9 +6,6 @@ sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5      
 sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0            2026-01-01T00:00:00Z empty
 
 all the files are upgraded
-repository converted to the latest format (version 4)
-4 file(s) got their modification time
-4 file(s) upgraded to SHA-256
 exit value: 0
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
@@ -22,9 +19,6 @@ exit value: 0
 
 files which have changed keep the MD5 checksum, the others are upgraded
 M a
-repository converted to the latest format (version 4)
-3 file(s) got their modification time
-2 file(s) upgraded to SHA-256
 1 file(s) modified, they still have the MD5 checksum
 1 file(s) not upgraded because they are deleted or changed. Run 'vrfdir status' to see them
 exit value: 2
@@ -38,9 +32,6 @@ S b
 exit value: 1
 
 a file which is deleted is not upgraded and the others are
-repository converted to the latest format (version 4)
-3 file(s) got their modification time
-3 file(s) upgraded to SHA-256
 1 file(s) not upgraded because they are deleted or changed. Run 'vrfdir status' to see them
 exit value: 1
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
@@ -49,9 +40,6 @@ sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5      
 sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0            2026-01-01T00:00:00Z empty
 
 a file which cannot be read is an error and the others are upgraded
-repository converted to the latest format (version 4)
-4 file(s) got their modification time
-3 file(s) upgraded to SHA-256
 1 file(s) could not be upgraded
 exit value: 3
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
@@ -61,17 +49,11 @@ sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  0      
 
 corruption is more important than an error
 M a
-repository converted to the latest format (version 4)
-4 file(s) got their modification time
-2 file(s) upgraded to SHA-256
 1 file(s) modified, they still have the MD5 checksum
 1 file(s) could not be upgraded
 exit value: 2
 
 a name outside of the directory is not read, also if the file exists
-repository converted to the latest format (version 4)
-2 file(s) got their modification time
-2 file(s) upgraded to SHA-256
 1 file(s) not upgraded because they are deleted or changed. Run 'vrfdir status' to see them
 exit value: 1
 md5:b26795c69684a7c9cc4a94ff70a95b71  5            -                    ../outside
@@ -91,7 +73,6 @@ md5:9448a1bf333fadd2a57965ec38487b89  5            2026-01-01T00:00:00Z b
 md5:b26795c69684a7c9cc4a94ff70a95b71  5            2026-01-01T00:00:00Z dir/c
 md5:d41d8cd98f00b204e9800998ecf8427e  0            2026-01-01T00:00:00Z empty
 the next upgrade continues
-3 file(s) upgraded to SHA-256
 exit value: 0
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
@@ -109,12 +90,10 @@ again, now nothing is saved
 exit value: 130
 
 a repository without MD5 checksums is converted to the latest format
-repository converted to the latest format (version 4)
 exit value: 0
 {"version": 4, "checksum": "sha256:b923d8b69f5b22b580527aa72b94aab5a707830f510e8d9a1065e8860b6d1c8a", "created": null, "modified": {"time": "2026-01-01T00:00:00Z", "writer": "test"}, "files": {
 }}
 the old name is removed
-repository converted to the latest format (version 4)
 exit value: 0
 lock
 manifest.json
@@ -125,8 +104,6 @@ and the next upgrade does not write
 exit value: 0
 
 a file without a modification time which is deleted is not upgraded
-repository converted to the latest format (version 4)
-1 file(s) got their modification time
 1 file(s) not upgraded because they are deleted or changed. Run 'vrfdir status' to see them
 exit value: 1
 files with a modification time: 1
