@@ -762,18 +762,6 @@ def bytes2human(val):
     return '%.1f %s' % (val, unit)
 
 
-# M:SS, or H:MM:SS from one hour on
-def seconds2human(secs):
-    secs = int(secs)
-    (minutes, secs) = divmod(secs, 60)
-    (hours, minutes) = divmod(minutes, 60)
-
-    if hours > 0:
-        return '%d:%02d:%02d' % (hours, minutes, secs)
-
-    return '%d:%02d' % (minutes, secs)
-
-
 # The duration as 3s, 1m03s or 1h27m: the seconds are left out from one
 # hour on
 def duration2human(secs):
@@ -971,10 +959,10 @@ class ProgressMeter:
             details += ', %s/s' % (bytes2human(speed))
 
             if done:
-                details += ', %s' % (seconds2human(elapsed))
+                details += ', %s' % (duration2human(elapsed))
             elif self.limit is None:
                 left = (size_total - size) / speed
-                details += ', %s left' % (seconds2human(left))
+                details += ', %s left' % (duration2human(left))
 
         if self.limit is None:
             fraction = float(size) / size_total
@@ -989,7 +977,7 @@ class ProgressMeter:
             # the check stops at the limit, which is what is left
             if not done:
                 details += ', %s left' % (
-                    seconds2human(max(self.limit - elapsed, 0)))
+                    duration2human(max(self.limit - elapsed, 0)))
 
         line = '%s: %d%% (%s)' % (self.title, min(fraction, 1) * 100,
                                   details)

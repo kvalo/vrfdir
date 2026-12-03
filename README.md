@@ -84,7 +84,7 @@ Create the repository and add all the files:
     $ cd /data/photos
     $ vrfdir init
     $ vrfdir add .
-    Adding files: 100% (3/3 files, 12 B of 12 B, 12 B/s, 0:01)
+    Adding files: 100% (3/3 files, 12 B of 12 B, 12 B/s, 1s)
 
 Later, check that the files have not changed. `status` is the quick
 check which compares only the names, the sizes and the modification
@@ -93,7 +93,7 @@ times, `check` reads every file and compares the checksum:
     $ vrfdir status
     $ vrfdir check
     M photos/a.jpg
-    Checking: 100% (3/3 files, 12 B of 12 B, 12 B/s, 0:01)
+    Checking: 100% (3/3 files, 12 B of 12 B, 12 B/s, 1s)
     1 file(s) modified
 
 A repository which takes too long to read in one go can be checked in

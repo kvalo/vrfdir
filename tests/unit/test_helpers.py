@@ -29,19 +29,6 @@ def test_bytes2human(vrfdir, size, expected):
     assert vrfdir.bytes2human(size) == expected
 
 
-@pytest.mark.parametrize('secs, expected', [
-    (0, '0:00'),
-    (0.9, '0:00'),
-    (59, '0:59'),
-    (60, '1:00'),
-    (3599, '59:59'),
-    (3600, '1:00:00'),
-    (36000 + 125, '10:02:05'),
-])
-def test_seconds2human(vrfdir, secs, expected):
-    assert vrfdir.seconds2human(secs) == expected
-
-
 def test_error_reason_is_the_strerror(vrfdir):
     e = OSError(errno.ENOENT, 'No such file or directory', 'some/name')
 

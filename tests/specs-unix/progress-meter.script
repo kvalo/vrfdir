@@ -15,7 +15,7 @@ cd "$DATADIR" || exit 1
 # used depend on the machine, they are cut off when there are any.
 last_line() {
     tr '\r' '\n' | grep . | tail -n 1 |
-        sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9:]+\)$|)|'
+        sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9hms]+\)$|)|'
 }
 
 # the same for the meter of --time-limit, without the line which tells
@@ -97,7 +97,7 @@ rm -r .vrfdir
 
 # the whole output, with the speed and the time used cut off
 whole() {
-    cat -v output.txt | sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9:]+\)$|)|'
+    cat -v output.txt | sed -E 's|, [0-9.]+ [A-Za-z]+/s, [0-9hms]+\)$|)|'
 }
 
 echo an interrupt ends the line of the meter
