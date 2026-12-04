@@ -55,6 +55,9 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install "$CMDSPECS" \
             "$COVERAGE_PIP"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: ./vrfdir --version
       - name: Run tests
         if: env.COVERAGE != 'true'
         run: ./check
@@ -120,6 +123,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Install cmdspecs and pytest
         run: pip install "$CMDSPECS" pytest
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: ./vrfdir --version
       - name: Run tests
         run: ./check
       - name: Run unit tests
@@ -139,6 +145,9 @@ jobs:
           python-version: "3.14"
       - name: Install cmdspecs and pytest
         run: pip install "$CMDSPECS" pytest
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: ./vrfdir --version
       - name: Run tests
         run: ./check
       - name: Run unit tests
@@ -155,6 +164,9 @@ jobs:
           python-version: "3.14"
       - name: Install cmdspecs and pytest
         run: pip install "$CMDSPECS" pytest
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: ./vrfdir --version
       - name: Run tests
         run: ./check
       - name: Run unit tests
@@ -200,6 +212,9 @@ jobs:
         run: |
           useradd -m tester
           chown -R tester: .
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./vrfdir --version
       - name: Run tests
         run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./check
       - name: Run unit tests
@@ -226,6 +241,9 @@ jobs:
           echo "$prefix/opt/gnu-sed/libexec/gnubin" >> "$GITHUB_PATH"
       - name: Install cmdspecs, pytest and coverage
         run: pip install "$CMDSPECS" pytest "$COVERAGE_PIP"
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: ./vrfdir --version
       - name: Run tests
         if: env.COVERAGE != 'true'
         run: ./check
@@ -287,6 +305,8 @@ jobs:
           # each step is a new session, set PATH again
           PATH="$HOME/gnubin:$HOME/venv/bin:$PATH"
           export PATH
+          # the Python, the system and the locale of the tests
+          ./vrfdir --version
           if [ "$COVERAGE" = true ]; then
             # the data goes back from the VM to the runner after
             # the step, so it has to be in the workspace
@@ -340,6 +360,8 @@ jobs:
           # each step is a new session, set PATH again
           PATH="$HOME/gnubin:$HOME/venv/bin:$PATH"
           export PATH
+          # the Python, the system and the locale of the tests
+          ./vrfdir --version
           if [ "$COVERAGE" = true ]; then
             # the data goes back from the VM to the runner after
             # the step, so it has to be in the workspace
@@ -392,6 +414,8 @@ jobs:
           # each step is a new session, set PATH again
           PATH="/usr/pkg/gnu/bin:$HOME/venv/bin:$PATH"
           export PATH
+          # the Python, the system and the locale of the tests
+          ./vrfdir --version
           if [ "$COVERAGE" = true ]; then
             # the data goes back from the VM to the runner after
             # the step, so it has to be in the workspace
@@ -435,6 +459,9 @@ jobs:
           python-version: "3.14"
       - name: Install cmdspecs, pytest and coverage
         run: pip install "$CMDSPECS" pytest "$COVERAGE_PIP"
+      - name: Show the environment
+        # the Python, the system and the locale of the tests
+        run: ./vrfdir --version
       - name: Run tests
         if: env.COVERAGE != 'true'
         run: ./check
