@@ -41,7 +41,7 @@ never pip; CI may use pip.
 - Run the pytest unit tests: `./unit [pytest options]` (needs
   python3-pytest, works as root too as no unit test needs an
   unreadable file)
-- Coverage of `vrfdir` by both kinds of tests:
+- Coverage of `vrfdir` and `vrfdir-gui` by both kinds of tests:
   `./coverage [--data-file FILE] [./check options]` (needs
   python3-coverage, prints the lines which no test ran).
   `--data-file` keeps the data in FILE and adds to it when it exists
@@ -86,6 +86,10 @@ never pip; CI may use pip.
   `# pragma: no cover` with a comment of why is only the last
   resort.
   `COVERAGE_PIP` pins one version of coverage for every job
+- PySide6 on CI: `PYSIDE_PIP` (pip) on the `test` job, macOS and
+  `windows-latest`, `python3-pyside6.qtwidgets` (apt) on Debian
+  trixie. The other jobs skip the tests of `vrfdir-gui`. A change
+  of `vrfdir-gui` needs `full` for macOS and Windows
 
 There is no build step. The scripts have no file extensions to glob on,
 so when you add a new Python or shell script, or a markdown file, add

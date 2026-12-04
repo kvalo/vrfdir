@@ -36,6 +36,11 @@ env:
   # so that the data can be combined.
   COVERAGE: ${{ inputs.full }}
   COVERAGE_PIP: coverage==7.17.5
+  # PySide6 for vrfdir-gui and its tests, which are skipped without it.
+  # From pip on Ubuntu, macOS and Windows x86, from apt on Debian
+  # trixie (bookworm has none). The other jobs skip the tests of the
+  # GUI, these run them.
+  PYSIDE_PIP: PySide6==6.12.1
 
 jobs:
   test:
@@ -44,16 +49,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install pytest
+        # and the libraries which Qt needs for vrfdir-gui
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-pytest
-      - name: Install cmdspecs and coverage
+          sudo apt-get install -y python3-pytest libegl1 libgl1 \
+            libxkbcommon0 libfontconfig1 libdbus-1-3
+      - name: Install cmdspecs, coverage and PySide6
         # The system Python is externally managed, so use a venv. It
         # sees the apt package of pytest for ./unit.
         run: |
           python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install "$CMDSPECS" \
-            "$COVERAGE_PIP"
+            "$COVERAGE_PIP" "$PYSIDE_PIP"
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Show the environment
         # the Python, the system and the locale of the tests
@@ -199,6 +206,11 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends \
             git ca-certificates python3 python3-venv python3-pytest
+          # PySide6 for vrfdir-gui, bookworm has none
+          if [ "${{ matrix.release }}" = trixie ]; then
+            apt-get install -y --no-install-recommends \
+              python3-pyside6.qtwidgets
+          fi
       - uses: actions/checkout@v7
       - name: Install cmdspecs
         # The system Python is externally managed, so use a venv. It
@@ -239,8 +251,8 @@ jobs:
           prefix="$(brew --prefix)"
           echo "$prefix/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
           echo "$prefix/opt/gnu-sed/libexec/gnubin" >> "$GITHUB_PATH"
-      - name: Install cmdspecs, pytest and coverage
-        run: pip install "$CMDSPECS" pytest "$COVERAGE_PIP"
+      - name: Install cmdspecs, pytest, coverage and PySide6
+        run: pip install "$CMDSPECS" pytest "$COVERAGE_PIP" "$PYSIDE_PIP"
       - name: Show the environment
         # the Python, the system and the locale of the tests
         run: ./vrfdir --version
@@ -459,6 +471,10 @@ jobs:
           python-version: "3.14"
       - name: Install cmdspecs, pytest and coverage
         run: pip install "$CMDSPECS" pytest "$COVERAGE_PIP"
+      - name: Install PySide6
+        # not on ARM, see PYSIDE_PIP
+        if: matrix.os == 'windows-latest'
+        run: pip install "$PYSIDE_PIP"
       - name: Show the environment
         # the Python, the system and the locale of the tests
         run: ./vrfdir --version
@@ -538,8 +554,8 @@ jobs:
           path: coverage-data
           merge-multiple: true
       - name: Combine the coverage data
-        # The data has the path of vrfdir on each runner, [paths]
-        # maps them to the one here.
+        # The data has the path of vrfdir and vrfdir-gui on each
+        # runner, [paths] maps them to the one here.
         run: |
           rc="$RUNNER_TEMP/coveragerc"
           cat > "$rc" << RC

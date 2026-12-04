@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Kalle Valo
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Run the tests and print which lines of vrfdir they did not run.
+# Run the tests and print which lines of vrfdir and vrfdir-gui they did
+# not run. vrfdir-gui is in the report only when PySide6 is installed.
 # Arguments are the ones of ./check. Requires python3-coverage.
 #
 # --data-file FILE keeps the data of the run in FILE, for combining the
@@ -94,7 +95,9 @@ cat > "$tmp/rc" << RC
 [run]
 parallel = True
 data_file = $(native "$tmp/.coverage")
-include = $(native "$srcdir/vrfdir")
+include =
+    $(native "$srcdir/vrfdir")
+    $(native "$srcdir/vrfdir-gui")
 # Where coverage has no compiled tracer, as on FreeBSD, every process
 # would warn about it on stderr, which the tests compare.
 disable_warnings = no-ctracer
