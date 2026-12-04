@@ -332,6 +332,14 @@ disagree, one of them has a bug.
   an exception: use `error_reason()` for an `OSError` and write the
   rest of the text yourself. A problem in the content of
   `manifest.json` uses `damaged_error()`.
+- The reason which `error_reason()` gives is the text of the system.
+  On Linux, the BSDs and macOS it is always English, as Python never
+  sets `LC_MESSAGES`. On Windows an error of the Windows API has the
+  text in the language of Windows, so a message can be English with
+  the reason in another language (and not ASCII). That is accepted,
+  the user reads the language of the system anyway. The CI runners
+  are English, so a test which expects a reason of Windows works
+  only there.
 - A file name in a message goes through `name_for_message()`, and
   a key of `manifest.json` through `foreign_name()`.
 - The message of a `VrfdirError` is printed to the user as it is.
