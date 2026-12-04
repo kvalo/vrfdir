@@ -9,7 +9,8 @@ vrfdir stores the repository in `.vrfdir/manifest.json`. This file
 describes the format version 4, which vrfdir writes, and the older
 versions, which it still reads, so that the file can be read and
 checked without vrfdir. `MANIFEST_VERSION` in `vrfdir` is the version
-it writes. A format change needs a new version.
+it writes. A format change needs a new version. It also describes
+`.vrfdir/state.json` and the output of `--json`.
 
 ## Version 4
 
@@ -176,6 +177,135 @@ per line, sorted by the bytes of the name:
 check writes the file under the lock `.vrfdir/lock`, after it read
 the file again and took the newer `checked` of each file and the
 newer record of each kind in `checks`.
+
+## The output of --json
+
+`vrfdir --json COMMAND` (or `-j`, before the command) writes the
+output for a program which runs vrfdir, for example `vrfdir-gui`.
+It is not stored anywhere, but it is a format for other programs
+like the files above and changes only in a compatible way: new event
+types, new keys and new `kind`s of a summary can appear, and a reader
+ignores the ones it does not know.
+
+stdout is JSON Lines: every line is one JSON object (RFC 8259) and
+ends with a newline (`\n`, also on Windows), and nothing else is
+written there. The line is ASCII: every character outside of it is
+written as `\uXXXX` (two for one outside of the Basic Multilingual
+Plane). The object has no whitespace outside of its strings and its
+first key is `event`, which tells what the line is. The keys of every
+event are below, a key which is `null` is still there.
+
+A name is a file name relative to the top directory of the
+repository, with `/` between the directories, as in `manifest.json`:
+its bytes decoded as UTF-8, and a byte which is not part of valid
+UTF-8 as the code point U+DC80 + the byte (U+DC80..U+DCFF), written
+as `\udcXX`. Such a code point is a lone surrogate, which a strict
+JSON parser may refuse; a program which handles such names has to
+read the escapes itself or with a parser which keeps them. A newline
+in a name is `\n` of JSON, there is no escaping with a backslash in
+front of the line as in the text output.
+
+The events, in the order a command writes them:
+
+    file      code  "S"            one letter, see below
+              name  "dir/a"        a name
+    summary   kind  "modified"     which line it is, see below
+              counts {"modified": 2}   its numbers, ints
+              text  "2 file(s) modified"   the line of the text output
+    entry     name, checksum "sha256:<hex>" or "md5:<hex>",
+              size (int, bytes), mtime "2026-01-01T00:00:00Z" or null
+    export    name, checksum "<hex>"   the SHA-256, without sha256:
+    info      see below
+    progress  see below
+    message   level "error" or "warning"
+              text  "cannot read a: Input/output error"
+    version   version "0.3.0", env {...} as in info
+    end       exit  0              the exit code, always the last line
+
+`file` is a file which `status`, `check`, `add`, `refresh`, `upgrade`
+or `scan` prints with a letter: `S` new size, `T` new modification
+time, `D` deleted, `C` not a regular file anymore, `?` not added, `M`
+the checksum does not match, `E` a name which is not valid in the
+encoding of the file names (scan, a directory ends with `/`). The
+`--help` of the command tells when it prints them.
+
+`summary` is one of the lines which tell a result in numbers. `text`
+is the English line which the command prints without `--json`, for a
+program which only shows it. The kinds and their counts:
+
+    not_added            changed       add, nothing was added
+    refresh              removed, updated, failed
+    refresh_dry_run      removed, updated
+    times                touched       refresh --times-only
+    times_dry_run        touched
+    times_others         others        S, C and D with --times-only
+    not_checked          (none)        check, a directory unreadable
+    changed_not_checked  changed       check
+    modified             modified      check
+    edited               edited        check, M with a new time
+    resized              resized       check
+    failed               failed        check
+    time_limit           left          check --time-limit
+    converted            version       upgrade
+    stamped              stamped       upgrade
+    upgraded             upgraded      upgrade
+    upgrade_modified     modified      upgrade
+    upgrade_failed       failed        upgrade
+    upgrade_skipped      skipped       upgrade
+    scanned              files         scan
+
+`info` has the values of `info --machine-readable` as numbers and
+objects. `--machine-readable` changes nothing with `--json`:
+
+    format         4                     int
+    manifest       "sha256:<hex>" or null
+    files, size, sha256, md5, foreign    int
+    created        {"time", "writer", "version"} or null
+    modified       {"time", "writer"} or null
+    full_check     {"time", "duration"} or null
+    partial_check  {"time", "duration"} or null
+    env            null, or with --full an object of strings with the
+                   keys of the env. lines of --machine-readable
+
+`progress` is written by `add`, `refresh`, `check` and `upgrade`
+while they read the files, at the start, at most once a second and
+when they are done, not with `--quiet` and not when there are no
+bytes to read (except with `--time-limit`):
+
+    title       "Checking"     what the command does
+    files       1              files done so far
+    files_total 4              files to read (all of them, also
+                               with --time-limit)
+    size        5              bytes done so far
+    size_total  20             bytes to read
+    unread      0              bytes of the files which could not be
+                               read, part of size
+    elapsed     1.25           seconds since the first event, number
+    limit       null           --time-limit in seconds or null
+    percent     25             int 0..100, with a limit the larger of
+                               the part of the time and of the data
+    done        false          true in the last one
+
+`message` is an error or a warning, the text without the `Error:` or
+`Warning:` of the text output, a name in it as in the text output.
+`--debug` messages and the stacktrace of a bug in vrfdir are text on
+stderr. When stdout cannot be written, the errors go to stderr as
+text.
+
+`end` is the last line, also after an error of the command line, and
+before vrfdir ends itself with SIGINT after Ctrl-C (`exit` 130). A
+program which gets no `end` saw vrfdir crash or be killed.
+
+With `--json` vrfdir reads stdin, and the line `cancel` stops it like
+Ctrl-C: what was done so far is saved as after Ctrl-C, and the exit
+code is 130. That works on every system, also on Windows, where a
+program without a console cannot send Ctrl-C to vrfdir alone. Other
+lines and the end of stdin are ignored, a program which does not
+cancel can leave stdin as it is or close it. vrfdir ignores the
+cancel, like Ctrl-C, when it was started with SIGINT ignored.
+
+`--json` after the command is an error of the command line, which is
+text then. `--help` is always text.
 
 ## Older versions
 

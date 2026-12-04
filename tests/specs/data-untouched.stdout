@@ -37,6 +37,35 @@ vrfdir refresh: exit value 0
 vrfdir refresh: names and content are the same
 vrfdir refresh: modification times are the same
 
+the same with the output as JSON
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+vrfdir --json: exit value 0
+vrfdir --json: names and content are the same
+vrfdir --json: modification times are the same
+
 a file with the same size and other content
 vrfdir status: exit value 0
 vrfdir status: names and content are the same

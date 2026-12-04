@@ -18,7 +18,7 @@ from conftest import SRCDIR
 ALLOWED_IMPORTS = {'argparse', 'errno', 'fcntl', 'hashlib',
                    'itertools', 'locale', 'logging', 'json', 'msvcrt', 'os',
                    'platform', 're', 'signal', 'stat', 'sys', 'time',
-                   'unicodedata'}
+                   'unicodedata', '_thread'}
 
 # functions of os which change a file, a directory or what is run
 OS_WRITERS = {

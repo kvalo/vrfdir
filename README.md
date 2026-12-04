@@ -195,6 +195,14 @@ whole check in `.vrfdir/state.json` and only warns when it cannot.
 `init`, `add`, `refresh` and `upgrade` need a filesystem which can be
 written, and fail with an error on a read-only one.
 
+### Output for other programs
+
+With `--json` before the command, `vrfdir --json status`, the output
+is JSON Lines for a program which runs vrfdir: the files, the
+summary lines with their numbers, the errors, the warnings, the
+progress and, as the last line, the exit code.
+[FORMAT.md](FORMAT.md) describes it.
+
 ### Reporting a bug
 
 Please report bugs on the [Issues page][issues] of the project in

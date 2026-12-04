@@ -189,6 +189,14 @@ of this repository. It is available from
   a test which leaves it open, set `MTIME_TOLERANCE_NS = 0` in
   vrfdir for a run of `./check` (never commit it): only `mtime` and
   `manifest-json-compat-v4` may then fail.
+- The line `cancel` which a program writes to the stdin of
+  `vrfdir --json` is made with `$SRCDIR/tests/cancel-at N SCRIPT
+  [ARGS...]`, which writes it when the Nth file is hashed, like
+  `sigint-at`.
+- The output of `--json` (FORMAT.md) is tested in
+  `tests/specs/json-*.script` and `tests/unit/test_json_output.py`.
+  The progress events have the time and are left out with
+  `grep -v '^{"event":"progress",'`.
 - A file which another program keeps open is made with
   `$SRCDIR/tests/held-open FILE SCRIPT [ARGS...]`. Only Windows
   refuses to replace such a file, so its tests are in

@@ -1,0 +1,107 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test --json when something goes wrong: a file which cannot be read,
+# a full disk, a bug, Ctrl-C and the cancel line on stdin, a locked
+# repository and a repository of an older format with MD5 checksums. The errors are message events on
+# stdout and the end event is still the last line, also after Ctrl-C.
+# The progress events are left out, they have the time.
+#
+# Note: this script must use bash, not dash, for make_v1().
+#
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# show EXPECTED-EXIT COMMAND...: run the command, print its stdout
+# without the progress and its stderr. The command is printed without
+# the directories, $SRCDIR is a path of Windows there.
+show() {
+    local expected=$1 retval arg
+    shift
+    for arg in "$@"; do
+        printf '%s ' "${arg##*/}"
+    done
+    echo
+    "$@" > ../out 2> ../err
+    retval=$?
+    grep -v '^{"event":"progress",' ../out
+    # the stacktrace of the bug has the paths of this system
+    grep -E '^(Error|Warning|Debug|[A-Za-z]*Error):' ../err
+    rm ../out ../err
+
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+# write a manifest.json of format version 1, which has only MD5
+# checksums, for the files, like upgrade.script
+make_v1() {
+    local sep='' f sum size
+    printf '[{"version": 1, "files": {' > .vrfdir/manifest.json
+    for f in "$@"; do
+        sum=$(md5sum "$f" | cut -d' ' -f1)
+        size=$(wc -c < "$f" | tr -d ' ')
+        printf '%s"%s": {"md5sum": "%s", "size": %d}' "$sep" "$f" "$sum" \
+            "$size" >> .vrfdir/manifest.json
+        sep=', '
+    done
+    printf '}}]\n' >> .vrfdir/manifest.json
+}
+
+mkdir data
+cd data || exit 1
+
+V="$SRCDIR/vrfdir"
+
+echo aaaa > a
+echo bbbb > b
+echo cccc > c
+TZ=UTC0 touch -t 202601010000 a b c
+
+show 0 "$V" -j init
+
+echo a file which cannot be read while it is added and checked
+show 3 "$SRCDIR/tests/inject-at" eio-hash 2 "$V" -j add a b c
+show 0 "$V" -j add b
+show 3 "$SRCDIR/tests/inject-at" eio-hash 1 "$V" -j check
+
+echo a full disk when the repository is saved
+echo dddd > d
+TZ=UTC0 touch -t 202601010000 d
+show 3 "$SRCDIR/tests/inject-at" enospc-fsync 1 "$V" -j add d
+
+echo a bug, the stacktrace is text on stderr
+show 3 "$SRCDIR/tests/inject-at" bug-hash 1 "$V" -j check
+
+echo Ctrl-C, the first file is saved
+echo eeee > e
+TZ=UTC0 touch -t 202601010000 e
+show 130 "$SRCDIR/tests/sigint-at" 2 "$V" -j add d e
+show 130 "$SRCDIR/tests/sigint-at" 1 "$V" -j check
+
+echo the line cancel on stdin is the same as Ctrl-C, e and f are saved
+echo ffff > f
+echo gggg > g
+TZ=UTC0 touch -t 202601010000 f g
+show 130 "$SRCDIR/tests/cancel-at" 3 "$V" -j add e f g
+show 130 "$SRCDIR/tests/cancel-at" 1 "$V" -j check
+show 0 "$V" -j list
+
+echo another vrfdir is changing the repository
+show 3 "$SRCDIR/tests/locked" "$V" -j add d
+
+echo a repository of format version 1
+rm d e f g
+make_v1 a b c
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" c
+show 0 "$V" -j info
+show 3 "$V" -j export
+show 0 "$V" -j list
+show 2 "$V" -j upgrade
+show 0 "$V" -j list
+
+cd .. || exit 1
+rm -rf data

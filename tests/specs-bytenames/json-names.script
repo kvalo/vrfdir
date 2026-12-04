@@ -1,0 +1,49 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test the names in the output of --json: a name is its bytes decoded
+# as UTF-8, the bytes which are not valid UTF-8 as \udcNN, as in
+# manifest.json, also in the ASCII of the C locale. A newline is \n,
+# there is no escaping of the text output. A name in a message is the
+# one of the text output. The rest of --json is in tests/specs.
+#
+# Note: this script must use bash, not dash, to be able to correctly
+# create weird filenames!
+
+set -e
+set -o pipefail
+
+cd "$DATADIR"
+
+vrfdir_ascii() {
+    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/vrfdir" "$@"
+}
+
+progress() {
+    grep -v '^{"event":"progress",'
+}
+
+file_8859=$(printf 'iso8859-1: \xc4')
+file_utf8=$(printf 'utf-8: \xc3\xa4')
+file_newline=$(printf 'new\nline')
+for f in "$file_8859" "$file_utf8" "$file_newline"; do
+    echo 1111 > "$f"
+    TZ=UTC0 touch -t 202601010000 "$f"
+done
+
+"$SRCDIR/vrfdir" -j init
+echo "status in utf-8"
+"$SRCDIR/vrfdir" -j status || true
+echo "status in ascii"
+vrfdir_ascii -j status || true
+echo "add in ascii"
+vrfdir_ascii -j add . | progress
+echo "list in utf-8"
+"$SRCDIR/vrfdir" -j list
+echo "scan in utf-8"
+"$SRCDIR/vrfdir" -j scan
+echo "a path which has no added files"
+"$SRCDIR/vrfdir" -j refresh "$(printf 'no\xff')" || true
+
+rm -rf .vrfdir -- "$file_8859" "$file_utf8" "$file_newline"

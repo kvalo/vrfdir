@@ -17,6 +17,7 @@ import stat
 import sys
 import time
 import unicodedata
+import _thread
 
 # the lock of the repository, see RepoLock
 if sys.platform == 'win32':
@@ -628,6 +629,8 @@ def print_named(head, name):
 # has the object which the commands use.
 class TextOutput:
 
+    json = False
+
     # a file with the letter of status, check or scan
     def file(self, code, name):
         print_named('%s ' % code, name)
@@ -725,8 +728,135 @@ class TextOutput:
             print()
             print_environment(info['env'])
 
+    # the end of the command, the text has nothing for it
+    def end(self, code):
+        pass
+
+
+# The output of --json: every line is one JSON object, an event, see
+# FORMAT.md. The names are their bytes as in manifest.json, the text
+# is ASCII with the escapes of JSON, so that the encoding of stdout
+# does not matter.
+class JsonOutput(TextOutput):
+
+    json = True
+
+    def __init__(self):
+        self.ended = False
+
+    def write(self, event, **fields):
+        line = json.dumps(dict(event=event, **fields), ensure_ascii=True,
+                          separators=(',', ':'))
+        sys.stdout.write(line + '\n')
+        sys.stdout.flush()
+
+    def file(self, code, name):
+        self.write('file', code=code, name=name_to_json(name))
+
+    def summary(self, kind, text, **counts):
+        self.write('summary', kind=kind, counts=counts, text=text)
+
+    def entry(self, name, entry):
+        mtime = None
+        if 'mtime' in entry:
+            mtime = format_time(entry['mtime'] // 10**9)
+
+        self.write('entry', name=name_to_json(name),
+                   checksum=entry['checksum'], size=entry['size'],
+                   mtime=mtime)
+
+    def export(self, name, checksum):
+        self.write('export', name=name_to_json(name), checksum=checksum)
+
+    # the same values as --machine-readable, as numbers and objects
+    def info(self, info, machine_readable):
+        env = None
+        if info['env'] is not None:
+            env = {key: value for (key, _, value) in info['env']}
+
+        self.write('info', format=info['format'],
+                   manifest=info['manifest'], files=info['files'],
+                   size=info['size'], sha256=info['sha256'],
+                   md5=info['md5'], foreign=info['foreign'],
+                   created=info['created'], modified=info['modified'],
+                   full_check=info['checks']['full'],
+                   partial_check=info['checks']['partial'], env=env)
+
+    def version(self, version, env):
+        self.write('version', version=version,
+                   env={key: value for (key, _, value) in env})
+
+    def progress(self, **fields):
+        self.write('progress', **fields)
+
+    def message(self, level, text):
+        self.write('message', level=level, text=text)
+
+    # The last line, with the exit code. When stdout cannot be written,
+    # the exit code is the only result.
+    def end(self, code):
+        if self.ended:
+            return
+
+        self.ended = True
+        try:
+            self.write('end', exit=code)
+        except (OSError, ValueError):
+            pass
+
+
+# The messages of --json: the errors and the warnings are events on
+# stdout, the debug messages and the stacktrace of a bug stay text on
+# stderr.
+class JsonLogHandler(logging.Handler):
+
+    formatException = logging.Formatter().formatException
+
+    def emit(self, record):
+        try:
+            if record.levelno >= logging.WARNING:
+                self.message(record)
+            else:
+                sys.stderr.write('Debug: %s\n' % record.getMessage())
+
+            if record.exc_info:
+                sys.stderr.write(self.formatException(record.exc_info) +
+                                 '\n')
+            sys.stderr.flush()
+        except Exception:
+            self.handleError(record)
+
+    # When stdout cannot be written, for example the error which tells
+    # that, the message is text on stderr so that it is not lost.
+    def message(self, record):
+        level = 'error' if record.levelno >= logging.ERROR else 'warning'
+
+        try:
+            output.message(level, record.getMessage())
+        except OSError:
+            sys.stderr.write('%s: %s\n' % (level.capitalize(),
+                                           record.getMessage()))
+
 
 output = TextOutput()
+
+
+# With --json the program which runs vrfdir stops it like Ctrl-C with
+# the line 'cancel' on stdin. That works the same on every system, also
+# on Windows, where a program without a console cannot send Ctrl-C to
+# vrfdir alone. Any other line, the end of stdin and a stdin which
+# cannot be read are ignored, so that a terminal, /dev/null or a closed
+# stdin change nothing.
+def watch_stdin(stream):
+    try:
+        for line in stream:
+            if line.strip() == 'cancel':
+                # the same as SIGINT, its handler runs in the main
+                # thread and DeferredSigint holds it during a save
+                _thread.interrupt_main(signal.SIGINT)
+                return
+    except (OSError, ValueError):
+        pass
 
 
 # Why an operating system call failed, for an error message. str() of
@@ -1087,6 +1217,11 @@ class ProgressMeter:
                 details += ', %s left' % (
                     duration2human(max(self.limit - elapsed, 0)))
 
+        if self.json:
+            self.event(files, files_total, size, size_total, unread,
+                       elapsed, fraction, done)
+            return
+
         line = '%s: %d%% (%s)' % (self.title, min(fraction, 1) * 100,
                                   details)
 
@@ -1109,6 +1244,19 @@ class ProgressMeter:
         self.width = 0
         self.write('\n')
 
+    # The progress event of --json, the numbers of the meter. Like the
+    # meter it is turned off when it cannot be written.
+    def event(self, files, files_total, size, size_total, unread, elapsed,
+              fraction, done):
+        try:
+            output.progress(title=self.title, files=files,
+                            files_total=files_total, size=size,
+                            size_total=size_total, unread=unread,
+                            elapsed=round(elapsed, 3), limit=self.limit,
+                            percent=int(min(fraction, 1) * 100), done=done)
+        except OSError:
+            self.quiet = True
+
     # The meter only shows how far the command is. When it cannot be
     # written, it is turned off and the command goes on, so that the
     # work done so far is not lost.
@@ -1123,12 +1271,15 @@ class ProgressMeter:
     # The meter goes to stream, stderr by default, and only when it is
     # a terminal: stdout has only the output of the command, and a log
     # or a mail of cron does not get the lines of the meter. limit is
-    # the --time-limit in seconds, see update().
+    # the --time-limit in seconds, see update(). With --json the
+    # progress is an event on stdout instead, also without a terminal,
+    # as the program which reads it shows it.
     def __init__(self, title, quiet, stream=None, limit=None):
         self.title = title
         self.limit = limit
         self.stream = sys.stderr if stream is None else stream
-        self.quiet = quiet or not self.stream.isatty()
+        self.json = output.json
+        self.quiet = quiet or not (self.json or self.stream.isatty())
         self.updated = None
         self.started = None
         self.width = 0
@@ -3441,6 +3592,13 @@ so that only the errors, the warnings and the files which differ
 are printed. refresh --dry-run prints what it would do, and
 refresh --times-only still lists the files with a new time.
 
+--json (before the command) writes the output for another program,
+for example vrfdir-gui, as JSON Lines on stdout: the files, the
+summary lines with their numbers, the errors and the warnings, the
+progress also when stdout is not a terminal, and as the last line the
+exit code. The line 'cancel' on stdin then stops vrfdir like Ctrl-C.
+The format is in FORMAT.md.
+
 exit codes, the same in every command:
   0    success, nothing to report
   1    differences: the directory differs from the repository
@@ -3943,6 +4101,10 @@ class VersionAction(argparse.Action):
                          nargs=0, help=help)
 
     def __call__(self, parser, namespace, values, option_string=None):
+        if output.json:
+            output.version(version_string(), environment_info())
+            parser.exit(EXIT_OK)
+
         print('%s %s' % (parser.prog, version_string()))
         print()
         print(LICENSE_NOTICE)
@@ -3976,6 +4138,12 @@ class VrfdirArgumentParser(argparse.ArgumentParser):
     # the message in the same format as the others
     def error(self, message):
         message = argument_for_message(message)
+
+        if output.json:
+            logger.error('%s. Run \'%s --help\' for the instructions' %
+                         (message, self.prog))
+            sys.exit(EXIT_USAGE)
+
         self.print_usage(sys.stderr)
         self.exit(EXIT_USAGE, 'Error: %s\nRun \'%s --help\' for the '
                   'instructions.\n' % (message, self.prog))
@@ -3998,6 +4166,10 @@ def build_parser():
         'command.')
     parser.add_argument('-d', '--debug', action='store_true',
                         help='print debug messages to stderr')
+    parser.add_argument('-j', '--json', action='store_true',
+                        help='print the output as JSON Lines, also the '
+                        'errors, the warnings and the progress, for a '
+                        'program which runs vrfdir (see FORMAT.md)')
     parser.add_argument('-V', '--version', action=VersionAction,
                         help='print the version, the license and the '
                         'environment (Python, system) for bug reports '
@@ -4134,6 +4306,9 @@ def run_command():
 
 
 def exit_interrupted():
+    # the process ends before main() could write it
+    output.end(EXIT_INTERRUPTED)
+
     # Windows has no signals like this, os.kill() with SIGINT does not
     # work there
     if sys.platform == 'win32':
@@ -4154,6 +4329,39 @@ def exit_interrupted():
     # Still here when SIGINT is blocked, the process was started with
     # it in the mask. Never fall back to main() and exit with 0.
     sys.exit(EXIT_INTERRUPTED)
+
+
+# --json is known before argparse, so that also the errors of the
+# command line are JSON. It is an option before the command, alone, as
+# an abbreviation of --json or with the other short options of vrfdir
+# (-dj). The arguments of the command are not looked at.
+def json_requested(argv):
+    for arg in argv:
+        if arg == '--' or not arg.startswith('-'):
+            return False
+
+        if len(arg) >= 3 and '--json'.startswith(arg):
+            return True
+
+        if re.fullmatch('-[dhjV]*j[dhjV]*', arg):
+            return True
+
+    return False
+
+
+# Write the output as JSON, see JsonOutput and JsonLogHandler.
+def use_json():
+    global output
+
+    output = JsonOutput()
+
+    logger.propagate = False
+    logger.addHandler(JsonLogHandler())
+
+    # Python sets sys.stdin to None when vrfdir is started without it.
+    # The thread ends with the process.
+    if sys.stdin is not None:
+        _thread.start_new_thread(watch_stdin, (sys.stdin,))
 
 
 def main():
@@ -4178,6 +4386,20 @@ def main():
     # no stacktrace from logging when writing a message fails
     logging.raiseExceptions = False
 
+    if json_requested(sys.argv[1:]):
+        use_json()
+
+    # with --json the last line has the exit code
+    try:
+        run_main()
+    except SystemExit as e:
+        output.end(EXIT_OK if e.code is None else e.code)
+        raise
+
+    output.end(EXIT_OK)
+
+
+def run_main():
     # Parse the command line and call the function of the command.
     # What a command does not handle itself ends here, so that the
     # exit code is never the 1 of a Python stacktrace, which means

@@ -89,6 +89,18 @@ run refresh --quiet --dry-run .
 run refresh --quiet .
 
 echo
+echo the same with the output as JSON
+run --json list
+run --json export
+run --json info
+run --json scan
+run --json status
+run --json check
+run --json upgrade
+run --json refresh --dry-run .
+run --json refresh .
+
+echo
 echo a file with the same size and other content
 echo AAAA > a
 prepare

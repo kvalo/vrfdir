@@ -20,6 +20,11 @@ project adheres to [Semantic Versioning][semver].
   as `Last full` and `Last partial`, and `info --machine-readable`
   as `full_check`, `full_check.duration`, `partial_check` and
   `partial_check.duration`.
+- `-j`/`--json` writes the output of every command as JSON Lines for
+  another program: the files, the summary lines with their numbers,
+  the errors and the warnings, the progress and the exit code. The
+  line `cancel` on stdin stops it like Ctrl-C. FORMAT.md describes
+  it.
 
 ### Fixed
 

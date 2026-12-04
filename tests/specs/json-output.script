@@ -1,0 +1,96 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test --json: every command writes JSON Lines on stdout, also the
+# errors and the warnings, and the last line is the end event with the
+# exit code. Nothing goes to stderr. The progress events have the time
+# which the command took, they are left out here, see
+# tests/unit/test_json_output.py.
+#
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# run EXPECTED-EXIT vrfdir-arguments
+run() {
+    expected=$1
+    shift
+    echo "vrfdir $*"
+    "$SRCDIR/vrfdir" "$@" > ../out
+    retval=$?
+    # the choices of argparse are written differently in each version
+    # of Python
+    grep -v '^{"event":"progress",' ../out | sed 's/ (choose from [^)]*)//'
+    rm ../out
+
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+mkdir data
+cd data || exit 1
+
+echo aaaa > a
+echo bbbb > b
+mkdir dir
+echo cccc > dir/c
+TZ=UTC0 touch -t 202601010000 a b dir/c
+
+run 3 --json status
+run 0 --json init
+run 3 -j init
+run 0 -j add .
+run 0 -j status
+run 0 --json check
+run 0 -j list
+run 0 -j export
+run 0 -j info
+run 0 -j info --machine-readable
+run 0 -j scan
+echo the keys of the environment, the values depend on the system
+"$SRCDIR/vrfdir" -j info --full | grep -o '"env":{[^}]*}' |
+    grep -o '"[a-z_]*":' | tr -d '":' | tr '\n' ' '
+echo
+
+echo corruption and an edit, both keep the size
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
+printf 'yyyy\n' > b
+TZ=UTC0 touch -t 202601020000 b
+run 1 -j status
+run 2 -j check
+run 0 -j info
+
+echo a new file, a deleted one and one with a new size
+echo dddd > d
+rm dir/c
+echo eeeeee > a
+TZ=UTC0 touch -t 202601010000 a d
+run 1 -j status
+run 1 -j add d
+run 1 -j check
+run 1 -j refresh --dry-run .
+run 1 -j refresh --times-only --dry-run .
+run 0 -j refresh --times-only .
+run 0 -j refresh .
+run 0 -j refresh --quiet .
+run 0 -j add d
+echo --times-only kept the checksum of the edited b
+run 2 -j check --quiet
+run 0 -j check --time-limit 0
+run 0 -j upgrade
+run 0 -j list
+
+echo the command line, an abbreviation and short options together
+run 0 --js status
+run 0 -dj status 2> /dev/null
+run 64 -j nosuchcommand
+run 64 -j add
+run 64 -j check --time-limit soon
+echo after the command --json is an argument of it, the error is text
+"$SRCDIR/vrfdir" status --json 2>&1
+echo "exit value $?"
+
+cd .. || exit 1
+rm -rf data
