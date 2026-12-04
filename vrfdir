@@ -4007,7 +4007,14 @@ def run_command():
     sys.stdout.reconfigure(encoding=sys.getfilesystemencoding(),
                            errors=sys.getfilesystemencodeerrors(),
                            newline='\n')
-    sys.stderr.reconfigure(newline='\n')
+    # A name in a message has the same bytes as on stdout. Without this
+    # Python on Windows writes stderr in the code page of the system
+    # (like cp1252) when it is not the console, and a character which
+    # the code page does not have as '\uNNNN'. name_for_message() has
+    # already escaped the bytes which are not valid in the filesystem
+    # encoding.
+    sys.stderr.reconfigure(encoding=sys.getfilesystemencoding(),
+                           errors='backslashreplace', newline='\n')
 
     args = build_parser().parse_args()
 

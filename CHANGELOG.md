@@ -21,6 +21,13 @@ project adheres to [Semantic Versioning][semver].
   as `full_check`, `full_check.duration`, `partial_check` and
   `partial_check.duration`.
 
+### Fixed
+
+- On Windows an error message with a file name was written in the
+  code page of the system (like cp1252) when stderr was not the
+  console, and a character which the code page does not have as
+  `\uNNNN`. stderr is now UTF-8 like stdout.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added

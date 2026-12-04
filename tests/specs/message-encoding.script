@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that a name in an error message on stderr has the same bytes
+# as on stdout, also when the encoding of the locale is not UTF-8.
+# Python on Windows has the code page of the system (like cp1252) as
+# the encoding of the locale, also when the tests run in a UTF-8
+# locale, and the name has a character which cp1252 does not have.
+#
+# Note: this does not work as root, which can read the file anyway.
+
+cd "$DATADIR" || exit 1
+
+name=$(printf 'k\303\244\303\244\346\227\245.txt')
+
+"$SRCDIR/vrfdir" init
+echo aaaa > "$name"
+"$SRCDIR/tests/unreadable" "$name"
+
+"$SRCDIR/vrfdir" add --quiet "$name"
+retval=$?
+
+if [ $retval != 3 ]; then
+    echo Wrong exit value: $retval
+fi
+
+echo vrfdir status
+"$SRCDIR/vrfdir" status
+
+# cleanup
+"$SRCDIR/tests/unreadable" --undo "$name"
+rm -fr .vrfdir "$name"

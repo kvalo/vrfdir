@@ -298,7 +298,11 @@ commands, signals, fault injection and unreadable files.
   NetBSD (in VMs), macOS and Windows. Say so when you change code
   which is only for one system: for FreeBSD, OpenBSD, NetBSD, macOS
   and Windows CI is the only test.
-- The tests are run in a UTF-8 locale.
+- The tests are run in a UTF-8 locale. Python on Windows ignores it:
+  its locale encoding is the code page of the system (cp1252 on the
+  CI runners), and vrfdir must not depend on it. stdout and stderr
+  are written in the filesystem encoding (UTF-8 on Windows),
+  `tests/specs/message-encoding` checks it.
 
 ## Command line options
 
