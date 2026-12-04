@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Temporary: find out whether GitHub runs the schedule event of this
-# repository at all. It runs every 5 minutes, the shortest interval
-# GitHub has, and does nothing but print when it ran. Remove it once
-# the schedule of full.yml is seen to work.
+# repository at all. It runs every 10 minutes and does nothing but
+# print when it ran. Remove it once the schedule of full.yml is seen
+# to work.
 name: schedule-test
 
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/10 * * * *"
 
 permissions:
   contents: read
