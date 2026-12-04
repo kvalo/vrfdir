@@ -62,3 +62,13 @@ def fixed_clock(monkeypatch):
 def genbackupdata():
     return load_script('genbackupdata',
                        os.path.join(SRCDIR, 'tests', 'genbackupdata'))
+
+
+# vrfdir-gui needs PySide6, its tests are skipped without it. They
+# never open a window on the screen of the machine.
+@pytest.fixture(scope='session')
+def vrfdir_gui():
+    pytest.importorskip('PySide6.QtWidgets')
+    os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+
+    return load_script('vrfdir_gui', os.path.join(SRCDIR, 'vrfdir-gui'))

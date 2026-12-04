@@ -1,0 +1,921 @@
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# vrfdir-gui, with the offscreen platform of Qt. The window runs the
+# real vrfdir of the source directory in a repository of tmp_path; a
+# fake vrfdir, a Python script of the test, gives what the real one
+# cannot give when the test wants it: a crash, output which is not
+# JSON, and a command which waits for the cancel.
+
+import os
+import runpy
+import subprocess
+import sys
+import time
+
+import pytest
+
+from conftest import SRCDIR
+
+VRFDIR = os.path.join(SRCDIR, 'vrfdir')
+
+# how long a command may take before the test fails
+TIMEOUT = 60
+
+
+@pytest.fixture
+def gui(vrfdir_gui):
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    vrfdir_gui.app = app
+    return vrfdir_gui
+
+
+# Deliver the signals of the threads until the window has nothing
+# running, also not the info which is read after a command.
+def wait(gui, runner):
+    deadline = time.monotonic() + TIMEOUT
+    while time.monotonic() < deadline:
+        gui.app.processEvents()
+        if not runner.running():
+            gui.app.processEvents()
+            if not runner.running():
+                return
+        time.sleep(0.005)
+
+    raise AssertionError('vrfdir did not end')
+
+
+def vrfdir(*args, cwd):
+    return subprocess.run([sys.executable, VRFDIR] + list(args), cwd=cwd,
+                          capture_output=True).returncode
+
+
+def write(path, text, stamp=1767225600):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # the same bytes on Windows, no \r\n
+    path.write_bytes(text.encode())
+    os.utime(path, (stamp, stamp))
+
+
+@pytest.fixture
+def repo(tmp_path):
+    data = tmp_path / 'data'
+    write(data / 'a', 'aaaa\n')
+    write(data / 'dir' / 'b', 'bbbb\n')
+    assert vrfdir('init', cwd=data) == 0
+    assert vrfdir('add', '.', cwd=data) == 0
+    return data
+
+
+class Window:
+    '''The main window, its answers to the dialogs and what it shows.'''
+
+    def __init__(self, gui, monkeypatch, runner=None):
+        self.gui = gui
+        self.window = gui.MainWindow(runner)
+        self.answers = {'yes_no': [], 'directory': [], 'refresh': []}
+        self.asked = []
+
+        def answer(kind):
+            def ask(*args):
+                self.asked.append((kind,) + args)
+                return self.answers[kind].pop(0)
+            return ask
+
+        for kind in self.answers:
+            monkeypatch.setattr(self.window, 'ask_' + kind, answer(kind))
+
+    def __getattr__(self, name):
+        return getattr(self.window, name)
+
+    # w.root = ... is for the window
+    def __setattr__(self, name, value):
+        if name in ('gui', 'window', 'answers', 'asked'):
+            super().__setattr__(name, value)
+        else:
+            setattr(self.window, name, value)
+
+    def wait(self):
+        wait(self.gui, self.window.runner)
+
+    def do(self, action):
+        getattr(self.window, 'action_' + action)()
+        self.wait()
+
+    def rows(self):
+        table = self.window.table
+        rows = []
+        for row in range(table.rowCount()):
+            if table.isRowHidden(row):
+                continue
+            rows.append(tuple(table.item(row, column).text()
+                              if table.item(row, column) else ''
+                              for column in range(table.columnCount())))
+        return rows
+
+    def files(self):
+        return [(row[0], row[1]) for row in self.rows()]
+
+    def messages(self):
+        return [self.window.messages.item(i).text()
+                for i in range(self.window.messages.count())]
+
+    def result(self):
+        return self.window.result.text()
+
+    def info(self, key):
+        return self.window.info[key].text()
+
+    def enabled(self):
+        return {key for (key, action) in self.window.actions.items()
+                if action.isEnabled()}
+
+
+@pytest.fixture
+def window(gui, monkeypatch):
+    def make(runner=None):
+        return Window(gui, monkeypatch, runner)
+    return make
+
+
+# A vrfdir which runs this Python code instead. The info which the
+# window reads after each command has only the end.
+def fake(gui, tmp_path, code):
+    script = tmp_path / 'fake-vrfdir'
+    script.write_text('import json, sys\n'
+                      'if sys.argv[-1] == "info":\n'
+                      '    print(json.dumps({"event": "end", "exit": 0}))\n'
+                      '    sys.exit(0)\n' + code)
+    return gui.Runner([sys.executable, str(script)])
+
+
+def event(kind, **fields):
+    line = dict(event=kind, **fields)
+    return 'print(json.dumps(%r), flush=True)\n' % line
+
+
+PROGRESS = dict(title='Checking', files=1, files_total=2, size=5,
+                size_total=10, unread=0, elapsed=0.5, limit=None,
+                percent=50, done=False)
+
+
+# the helpers
+
+def test_find_repo_root(gui, repo):
+    assert gui.find_repo_root(str(repo)) == str(repo)
+    assert gui.find_repo_root(str(repo / 'dir')) == str(repo)
+
+
+def test_find_repo_root_without_a_repository(gui, tmp_path):
+    # tmp_path is not inside a repository on any test system
+    assert gui.find_repo_root(str(tmp_path)) is None
+
+
+@pytest.mark.parametrize('name, shown', [
+    ('a', 'a'),
+    ('dir/\xe4', 'dir/\xe4'),
+    ('new\nline\r', 'new\\nline\\r'),
+    ('bad \udcff', 'bad \\xff'),
+])
+def test_display_name(gui, name, shown):
+    assert gui.display_name(name) == shown
+
+
+@pytest.mark.skipif(sys.platform == 'win32',
+                    reason='Windows has no names which are not UTF-8')
+def test_name_to_path(gui):
+    assert os.fsencode(gui.name_to_path('\xe4 \udcff')) == b'\xc3\xa4 \xff'
+
+
+def test_name_to_path_utf8(gui):
+    assert gui.name_to_path('dir/\xe4') == 'dir/\xe4'
+
+
+@pytest.mark.parametrize('value, text', [
+    (0, '0 B'), (1023, '1023 B'), (1024, '1.0 KiB'),
+    (1048575, '1.0 MiB'), (5 * 1024 ** 3, '5.0 GiB'),
+])
+def test_format_size(gui, value, text):
+    assert gui.format_size(value) == text
+
+
+def test_format_time(gui):
+    assert gui.format_time('2026-01-02T03:04:05Z') == \
+        '2026-01-02 03:04:05 UTC'
+    assert gui.format_time(None) == ''
+
+
+@pytest.mark.parametrize('secs, text', [(3, '3s'), (63, '1m03s'),
+                                        (5220, '1h27m')])
+def test_format_duration(gui, secs, text):
+    assert gui.format_duration(secs) == text
+
+
+@pytest.mark.parametrize('command, code, dry_run, text', [
+    ('check', 0, False, 'All checksums match'),
+    ('export', 0, False, 'Done'),
+    ('refresh', 1, True, 'Changes to refresh'),
+    ('refresh', 0, True, 'Repository refreshed'),
+    ('status', 1, False, 'Differences found'),
+    ('check', 2, False, 'Corruption found'),
+    ('add', 3, False, 'Error'),
+    ('add', 64, False, 'Wrong command line, this is a bug in vrfdir-gui'),
+    ('check', 130, False, 'Cancelled'),
+    ('check', 7, False, 'Ended with exit code 7'),
+])
+def test_describe(gui, command, code, dry_run, text):
+    assert gui.describe(command, code, dry_run) == text
+
+
+def test_progress_text(gui):
+    assert gui.progress_text(PROGRESS) == \
+        'Checking: %p% (1/2 files, 5 B of 10 B)'
+    assert gui.progress_text(dict(PROGRESS, limit=60)) == \
+        'Checking: %p% (1 files, 5 B)'
+
+
+@pytest.mark.parametrize('returncode, code', [(0, 0), (3, 3), (-2, 130)])
+def test_exit_code(gui, returncode, code):
+    assert gui.exit_code(returncode) == code
+
+
+# the runner
+
+def run(gui, runner, args, cwd):
+    events = []
+    finished = []
+    runner.event.connect(events.append)
+    runner.finished.connect(lambda code, problem:
+                            finished.append((code, problem)))
+
+    runner.start(args, str(cwd))
+    assert runner.running()
+    wait(gui, runner)
+
+    return (events, finished)
+
+
+def test_runner(gui, repo):
+    (events, finished) = run(gui, gui.Runner(), ['status'], repo)
+
+    assert events == [{'event': 'end', 'exit': 0}]
+    assert finished == [(0, '')]
+
+
+def test_runner_one_command_at_a_time(gui, tmp_path):
+    runner = fake(gui, tmp_path, 'sys.stdin.readline()\n' +
+                  event('end', exit=130))
+    runner.start([], str(tmp_path))
+
+    with pytest.raises(AssertionError):
+        runner.start([], str(tmp_path))
+
+    runner.cancel()
+    wait(gui, runner)
+
+
+# a crash: no end, the stacktrace on stderr
+def test_runner_without_an_end(gui, tmp_path):
+    runner = fake(gui, tmp_path, event('file', code='M', name='a') +
+                  'sys.exit("Traceback: a bug")\n')
+
+    (events, finished) = run(gui, runner, ['check'], tmp_path)
+
+    assert events == [{'event': 'file', 'code': 'M', 'name': 'a'}]
+    assert finished == [(1, 'vrfdir ended without a result (exit code 1)'
+                         '\nTraceback: a bug')]
+
+
+def test_runner_output_which_is_not_json(gui, tmp_path):
+    # bytes, print() on Windows writes \r\n and the code page
+    runner = fake(gui, tmp_path, 'sys.stdout.buffer.write('
+                  'b"garbage \\xc3\\xa4\\n[1]\\n{}\\n")\n'
+                  'sys.stdout.flush()\n' + event('end', exit=0))
+
+    (events, finished) = run(gui, runner, ['status'], tmp_path)
+
+    assert events == [{'event': 'end', 'exit': 0}]
+    assert finished == [(0, 'vrfdir ended without a result (exit code 0), '
+                         'it wrote: garbage \xe4\n[1]\n{}\n')]
+
+
+def test_runner_cancel(gui, tmp_path):
+    runner = fake(gui, tmp_path, 'line = sys.stdin.readline()\n' +
+                  event('message', level='error', text='interrupted') +
+                  'assert line == "cancel\\n"\n' + event('end', exit=130) +
+                  'sys.exit(130)\n')
+
+    events = []
+    runner.event.connect(events.append)
+    runner.start(['check'], str(tmp_path))
+    runner.cancel()
+    wait(gui, runner)
+
+    assert events[-1] == {'event': 'end', 'exit': 130}
+
+
+def test_runner_cancel_when_nothing_runs(gui):
+    gui.Runner().cancel()
+
+
+# vrfdir has ended, its stdin is closed
+def test_runner_cancel_after_the_end(gui, tmp_path):
+    runner = fake(gui, tmp_path, 'sys.stdin.close()\n' +
+                  event('end', exit=0))
+    runner.start([], str(tmp_path))
+    runner.process.wait()
+    runner.thread.join()
+
+    runner.cancel()
+
+    wait(gui, runner)
+
+
+def test_runner_wait(gui, tmp_path):
+    runner = fake(gui, tmp_path, event('end', exit=0))
+    runner.wait()
+
+    finished = []
+    runner.finished.connect(lambda code, problem:
+                            finished.append((code, problem)))
+    runner.start([], str(tmp_path))
+    runner.wait()
+    assert not runner.running()
+    assert finished == [(0, '')]
+
+    # what is left of another process is dropped
+    events = []
+    runner.event.connect(events.append)
+    runner.queue.put((object(), {'event': 'end', 'exit': 0}))
+    runner.queue.put((object(), (0, '')))
+    runner.deliver()
+    assert events == [] and finished == [(0, '')]
+
+
+# the window
+
+def test_window_before_a_directory(window):
+    w = window()
+
+    assert w.enabled() == {'open'}
+
+
+def test_open(window, repo):
+    w = window()
+    w.answers['directory'] = [str(repo / 'dir')]
+
+    w.do('open')
+
+    assert w.root == str(repo)
+    assert w.windowTitle() == '%s - vrfdir' % repo
+    assert w.info('directory') == str(repo)
+    assert w.info('files') == '2'
+    assert w.info('size') == '10 B'
+    assert w.info('checksums') == '2 SHA-256, 0 MD5'
+    assert w.info('created') == '2026-01-01 00:00:00 UTC by vrfdir test'
+    assert w.info('full_check') == 'never'
+    assert w.enabled() == {'open', 'status', 'check', 'add_all', 'add',
+                           'refresh', 'upgrade', 'list', 'scan'}
+    # the information is not a result of its own
+    assert w.result() == ''
+    assert w.files() == []
+
+
+def test_open_cancelled(window):
+    w = window()
+    w.answers['directory'] = ['']
+
+    w.do('open')
+
+    assert w.directory is None
+
+
+def test_open_without_a_repository(window, tmp_path):
+    w = window()
+    w.answers['yes_no'] = [False]
+
+    w.open_directory(str(tmp_path))
+    w.wait()
+
+    assert w.root is None
+    assert w.info('directory') == '%s (no repository)' % tmp_path
+    assert w.enabled() == {'open', 'init', 'scan'}
+    assert not (tmp_path / '.vrfdir').exists()
+
+
+def test_open_and_init(window, tmp_path):
+    w = window()
+    w.answers['yes_no'] = [True]
+
+    w.open_directory(str(tmp_path))
+    w.wait()
+
+    assert w.root == str(tmp_path)
+    assert w.result() == 'Repository created'
+    assert w.info('files') == '0'
+    assert 'status' in w.enabled()
+
+
+# init in a directory inside another repository fails, nothing changes
+def test_init_fails(window, repo):
+    w = window()
+    w.directory = str(repo / 'dir')
+
+    w.do('init')
+
+    assert w.root is None
+    assert w.result() == 'Error'
+    assert w.messages()[0] == 'vrfdir init'
+    assert w.messages()[1] == ('Error: cannot create the repository: this '
+                               'directory is inside the repository in %s'
+                               % repo)
+
+
+def test_status(window, repo):
+    write(repo / 'new', 'new\n')
+    (repo / 'a').unlink()
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do('status')
+
+    assert w.files() == [('D', 'a'), ('?', 'new')]
+    assert w.result() == 'Differences found'
+    assert w.messages() == ['vrfdir status']
+    assert w.table.item(0, 0).toolTip() == 'the file is deleted'
+
+
+def test_filter(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('list')
+
+    w.filter.setText('DIR')
+    assert [row[1] for row in w.rows()] == ['dir/b']
+
+    w.filter.setText('')
+    assert [row[1] for row in w.rows()] == ['a', 'dir/b']
+
+
+def test_sort(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('list')
+
+    w.sort(gui_column(w, 'Name'))
+    assert [row[1] for row in w.rows()] == ['a', 'dir/b']
+    w.sort(gui_column(w, 'Name'))
+    assert [row[1] for row in w.rows()] == ['dir/b', 'a']
+    w.sort(gui_column(w, 'Name'))
+    assert [row[1] for row in w.rows()] == ['a', 'dir/b']
+
+
+def gui_column(w, title):
+    return w.gui.COLUMNS.index(title)
+
+
+def test_check_corruption(window, repo):
+    write(repo / 'a', 'xxxx\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do('check')
+
+    assert w.files() == [('M', 'a')]
+    assert w.messages() == ['vrfdir check', '1 file(s) modified']
+    assert w.result() == 'Corruption found'
+    assert w.info('full_check') == '2026-01-01 00:00:00 UTC, took 0s'
+
+
+def test_check_with_a_time_limit(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.time_limit.setText(' 0 ')
+
+    w.do('check')
+
+    assert w.messages() == ['vrfdir check --time-limit 0',
+                            'time limit reached: 1 file(s) not checked']
+    assert w.result() == 'All checksums match'
+    assert w.info('partial_check') == '2026-01-01 00:00:00 UTC, took 0s'
+
+
+def test_list(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do('list')
+
+    assert [row[1:4] for row in w.rows()] == [
+        ('a', '5', '2026-01-01 00:00:00 UTC'),
+        ('dir/b', '5', '2026-01-01 00:00:00 UTC')]
+    assert w.rows()[0][4].startswith('sha256:')
+    assert w.table.isColumnHidden(0)
+    assert w.result() == 'Files listed'
+
+
+def test_add_all(window, repo):
+    write(repo / 'new', 'new\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do('add_all')
+
+    assert w.messages()[0] == 'vrfdir add -- .'
+    assert w.result() == 'Files added'
+    assert w.info('files') == '3'
+
+
+def test_add_a_directory(window, repo):
+    write(repo / 'new' / 'c', 'c\n')
+    write(repo / 'd', 'd\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.answers['directory'] = [str(repo / 'new'), '']
+
+    w.do('add')
+
+    assert w.messages()[0] == 'vrfdir add -- new'
+    assert w.info('files') == '3'
+
+    # cancelled
+    w.do('add')
+    assert w.info('files') == '3'
+
+
+def test_add_selected_files(window, repo, monkeypatch):
+    write(repo / '-new', 'new\n')
+    write(repo / 'other', 'other\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('status')
+    assert w.files() == [('?', '-new'), ('?', 'other')]
+
+    w.table.selectRow(0)
+    menu = w.make_context_menu()
+    assert [a.text() for a in menu.actions()] == ['Add 1 file(s)']
+    menu.actions()[0].trigger()
+    w.wait()
+
+    assert w.messages()[0] == 'vrfdir add -- -new'
+    assert w.info('files') == '3'
+
+
+def test_refresh(window, repo):
+    (repo / 'a').unlink()
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.answers['refresh'] = ['all']
+
+    w.do('refresh')
+
+    assert w.asked == [('refresh', '1 file(s) would be removed, 0 file(s) '
+                        'would be updated')]
+    assert w.files() == [('D', 'a')]
+    assert w.messages() == ['vrfdir refresh -- .',
+                            '1 file(s) removed, 0 file(s) updated']
+    assert w.result() == 'Repository refreshed'
+    assert w.info('files') == '1'
+
+
+def test_refresh_only_the_times(window, repo):
+    os.utime(repo / 'a', (1767312000, 1767312000))
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.answers['refresh'] = ['times']
+
+    w.do('refresh')
+
+    assert w.messages() == ['vrfdir refresh --times-only -- .',
+                            '1 file(s) got a new modification time']
+    w.do('status')
+    assert w.files() == []
+
+
+def test_refresh_cancelled(window, repo):
+    (repo / 'a').unlink()
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.answers['refresh'] = [None]
+
+    w.do('refresh')
+
+    assert w.result() == 'Changes to refresh'
+    assert w.info('files') == '2'
+
+
+def test_refresh_nothing_to_do(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do('refresh')
+
+    assert w.asked == []
+    assert w.result() == 'Repository refreshed'
+
+
+def test_refresh_selected_files(window, repo):
+    (repo / 'a').unlink()
+    (repo / 'dir' / 'b').unlink()
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('status')
+    w.answers['refresh'] = ['all']
+
+    w.table.selectRow(1)
+    menu = w.make_context_menu()
+    assert [a.text() for a in menu.actions()] == ['Refresh 1 file(s)…']
+    menu.actions()[0].trigger()
+    w.wait()
+
+    assert w.messages()[0] == 'vrfdir refresh -- dir/b'
+    assert w.info('files') == '1'
+
+
+class Menu:
+    def __init__(self, empty):
+        self.empty = empty
+        self.shown = []
+
+    def isEmpty(self):
+        return self.empty
+
+    def exec(self, position):
+        self.shown.append(position)
+
+
+@pytest.mark.parametrize('empty, shown', [(True, 0), (False, 1)])
+def test_context_menu(window, monkeypatch, empty, shown):
+    w = window()
+    menu = Menu(empty)
+    monkeypatch.setattr(w.window, 'make_context_menu', lambda: menu)
+
+    w.context_menu(w.table.rect().center())
+
+    assert len(menu.shown) == shown
+
+
+def test_context_menu_without_a_repository(window, repo):
+    w = window()
+
+    assert w.make_context_menu().isEmpty()
+
+
+def test_context_menu_without_a_selection(window, repo):
+    write(repo / 'new', 'new\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('status')
+
+    assert w.make_context_menu().isEmpty()
+
+
+def test_upgrade(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do('upgrade')
+
+    assert w.result() == 'Repository is up to date'
+
+
+def test_scan_without_a_repository(window, tmp_path):
+    write(tmp_path / 'f', 'f\n')
+    w = window()
+    w.answers['yes_no'] = [False]
+    w.open_directory(str(tmp_path))
+    w.wait()
+
+    w.do('scan')
+
+    assert w.messages() == ['vrfdir scan', '1 files']
+    assert w.result() == 'Scan done'
+
+
+def test_info_of_an_old_repository(window, gui):
+    w = window()
+
+    w.show_info({'event': 'info', 'format': 1, 'manifest': None,
+                 'files': 3, 'size': 2048, 'sha256': 1, 'md5': 2,
+                 'foreign': 1, 'created': None, 'modified': None,
+                 'full_check': None, 'partial_check': None, 'env': None})
+
+    assert w.info('checksums') == \
+        '1 SHA-256, 2 MD5 (run Upgrade), 1 of another system'
+    assert w.info('size') == '2.0 KiB'
+    assert w.info('created') == 'unknown'
+    assert w.info('modified') == 'unknown'
+
+
+# the events which the window does not need, also of a newer vrfdir
+def test_unknown_events(window):
+    w = window()
+
+    w.on_event({'event': 'end', 'exit': 0})
+    w.on_event({'event': 'something new'})
+
+    assert w.files() == [] and w.messages() == []
+
+
+def test_warning(window):
+    w = window()
+
+    w.on_event({'event': 'message', 'level': 'warning', 'text': 'careful'})
+
+    assert w.messages() == ['Warning: careful']
+
+
+def test_progress_and_cancel(window, gui, tmp_path):
+    runner = fake(gui, tmp_path, event('progress', **PROGRESS) +
+                  'sys.stdin.readline()\n' +
+                  event('message', level='error', text='interrupted') +
+                  event('end', exit=130) + 'sys.exit(130)\n')
+    w = window(runner)
+    w.root = str(tmp_path)
+    w.update_actions()
+
+    w.action_check()
+    assert w.enabled() == {'cancel'}
+
+    deadline = time.monotonic() + TIMEOUT
+    while w.progress.isHidden() and time.monotonic() < deadline:
+        gui.app.processEvents()
+    assert w.progress.value() == 50
+    assert w.progress.format() == 'Checking: %p% (1/2 files, 5 B of 10 B)'
+
+    w.action_cancel()
+    assert w.result() == 'Cancelling…'
+    w.wait()
+
+    assert w.progress.isHidden()
+    assert w.result() == 'Cancelled'
+    assert w.messages() == ['vrfdir check', 'Error: interrupted']
+
+
+def test_vrfdir_cannot_be_run(window, gui, tmp_path):
+    w = window(gui.Runner([str(tmp_path / 'no-such-program')]))
+    w.root = str(tmp_path)
+
+    w.action_status()
+
+    assert w.messages()[0] == 'vrfdir status'
+    assert w.messages()[1].startswith('Error: cannot run vrfdir: ')
+    assert w.result() == 'Error'
+    assert not w.runner.running()
+
+
+def test_close(window, gui):
+    from PySide6.QtGui import QCloseEvent
+
+    w = window()
+    close = QCloseEvent()
+    w.closeEvent(close)
+
+    assert close.isAccepted()
+
+
+def test_close_while_running(window, gui, tmp_path):
+    from PySide6.QtGui import QCloseEvent
+
+    runner = fake(gui, tmp_path, 'sys.stdin.readline()\n' +
+                  event('end', exit=130) + 'sys.exit(130)\n')
+    w = window(runner)
+    w.root = str(tmp_path)
+    w.answers['yes_no'] = [False, True]
+    w.action_status()
+
+    close = QCloseEvent()
+    w.closeEvent(close)
+    assert not close.isAccepted()
+    assert w.runner.running()
+
+    close = QCloseEvent()
+    w.closeEvent(close)
+    assert close.isAccepted()
+    assert not w.runner.running()
+    assert w.result() == 'Cancelled'
+
+    # no information is read after the close
+    gui.app.processEvents()
+    assert not w.runner.running()
+
+
+# the real dialogs, answered without the screen
+
+def test_ask_directory(gui, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    monkeypatch.setattr(QFileDialog, 'getExistingDirectory',
+                        lambda parent, title, start: start + '/x')
+
+    assert gui.MainWindow().ask_directory('title', '/start') == '/start/x'
+
+
+@pytest.mark.parametrize('button, answer', [('Yes', True), ('No', False)])
+def test_ask_yes_no(gui, monkeypatch, button, answer):
+    from PySide6.QtWidgets import QMessageBox
+
+    monkeypatch.setattr(QMessageBox, 'question',
+                        lambda parent, title, text:
+                        getattr(QMessageBox, button))
+
+    assert gui.MainWindow().ask_yes_no('title', 'text') is answer
+
+
+@pytest.mark.parametrize('index, answer', [(0, 'all'), (1, 'times'),
+                                           (2, None)])
+def test_ask_refresh(gui, monkeypatch, index, answer):
+    from PySide6.QtWidgets import QMessageBox
+
+    def click(box):
+        box.buttons()[index].click()
+
+    monkeypatch.setattr(QMessageBox, 'exec', click)
+
+    assert gui.MainWindow().ask_refresh('text') == answer
+
+
+def test_main(gui, monkeypatch, repo):
+    windows = []
+
+    def exec_(app):
+        (w,) = [w for w in app.topLevelWidgets()
+                if isinstance(w, gui.MainWindow) and w.isVisible()]
+        wait(gui, w.runner)
+        windows.append(w)
+        w.close()
+        return 0
+
+    monkeypatch.setattr(gui.QApplication, 'exec', exec_)
+
+    assert gui.main([str(repo)]) == 0
+    assert windows[0].root == str(repo)
+
+
+def test_main_without_a_directory(gui, monkeypatch):
+    monkeypatch.setattr(gui.QApplication, 'exec', lambda app: 0)
+
+    assert gui.main([]) == 0
+
+
+def test_help(gui, capsys):
+    with pytest.raises(SystemExit) as e:
+        gui.main(['--help'])
+
+    assert e.value.code == 0
+    assert capsys.readouterr().out.startswith('usage: vrfdir-gui ')
+
+
+def test_events_are_the_ones_of_format_md(gui):
+    # every event which the window handles is in FORMAT.md
+    with open(os.path.join(SRCDIR, 'FORMAT.md')) as f:
+        text = f.read()
+
+    for kind in ('file', 'entry', 'summary', 'message', 'progress',
+                 'info', 'end'):
+        assert '\n    %s ' % kind in text, kind
+
+
+# a crash of vrfdir is an error in the window
+def test_window_when_vrfdir_crashes(window, gui, tmp_path):
+    runner = fake(gui, tmp_path, 'sys.exit("Traceback: a bug")\n')
+    w = window(runner)
+    w.root = str(tmp_path)
+
+    w.do('status')
+
+    assert w.messages() == ['vrfdir status',
+                            'Error: vrfdir ended without a result (exit '
+                            'code 1)\nTraceback: a bug']
+    assert w.result() == 'vrfdir failed'
+
+
+# the script as a program, without a window
+def test_script(gui, monkeypatch, capsys):
+    monkeypatch.setattr('sys.argv', ['vrfdir-gui', '--help'])
+    monkeypatch.setattr('sys.dont_write_bytecode', True)
+
+    with pytest.raises(SystemExit) as e:
+        runpy.run_path(os.path.join(SRCDIR, 'vrfdir-gui'),
+                       run_name='__main__')
+
+    assert e.value.code == 0
+    assert capsys.readouterr().out.startswith('usage: vrfdir-gui ')

@@ -26,6 +26,10 @@ Debian, FreeBSD, OpenBSD, NetBSD, macOS and Windows. See
 That is all. vrfdir is one file which uses only the Python standard
 library, there is nothing to build or install with pip.
 
+The graphical user interface, `vrfdir-gui`, also needs PySide6 (Qt
+6): `python3-pyside6.qtwidgets` on Debian and Ubuntu, `pip install
+PySide6` elsewhere. vrfdir itself never needs it.
+
 ## Installation
 
 Copy the `vrfdir` file to a directory in your `PATH`, or run it
@@ -195,6 +199,25 @@ whole check in `.vrfdir/state.json` and only warns when it cannot.
 `init`, `add`, `refresh` and `upgrade` need a filesystem which can be
 written, and fail with an error on a read-only one.
 
+### The graphical user interface
+
+`vrfdir-gui` is a window for the same commands. It runs the `vrfdir`
+in its own directory, so keep the two files together:
+
+    ./vrfdir-gui ~/photos
+
+Open… selects the directory, and offers to create a repository when
+there is none. Status, Check (with an optional time limit), Add all,
+Add… (the new files below a directory), Refresh…, Upgrade, List and
+Scan run the command of the same name, and the files it finds are
+in the table, with the letter of the command (hover over it for its
+meaning). Refresh… first shows what it would do and asks, also
+whether to store only the new modification times. A right click on
+selected files adds the new ones or refreshes the changed ones.
+Cancel stops a command like Ctrl-C, what it has done so far is
+saved. The information of the repository is at the top, the
+summaries, the errors and the warnings at the bottom.
+
 ### Output for other programs
 
 With `--json` before the command, `vrfdir --json status`, the output
@@ -235,6 +258,7 @@ Everything in [Requirements](#requirements) above, and in addition:
 | `reuse`               | `./lint`, optional, checks the license headers |
 | `python3-pytest`      | `./unit`, the unit tests                   |
 | `python3-coverage`    | `./coverage`                               |
+| `python3-pyside6.qtwidgets` | `vrfdir-gui` and its tests in `./unit`, which are skipped without it |
 
 `cmdspecs` is not part of this repository. `./tests/benchmark`
 needs nothing extra, the test data is created with the

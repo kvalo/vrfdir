@@ -17,6 +17,16 @@ or later. Do not add third-party dependencies. The checksums are the
 same as the `sha256sum` binary prints (`md5sum` for the old MD5
 checksums), the tests use them to check that.
 
+`vrfdir-gui` is the graphical user interface, a single file too, with
+PySide6 (Qt 6) as its only dependency besides the standard library.
+It runs the `vrfdir` next to it with `--json` (FORMAT.md) in a
+process of its own and reads every result from that output, never the
+repository or the data itself. A thread reads the output and knows
+nothing of Qt: it fills a queue, which a timer of the GUI empties. A
+Qt object used or freed in that thread crashed the tests. Locally
+PySide6 comes from the Debian package `python3-pyside6.qtwidgets`,
+never pip; CI may use pip.
+
 ## Commands
 
 - Run all tests: `./check` (it refuses to run as root, several tests
@@ -239,6 +249,12 @@ commands, signals, fault injection and unreadable files.
   sets the variables of the time and the version, like `./check`.
 - pytest is only for the tests, vrfdir itself stays standard library
   only.
+- `tests/unit/test_gui.py` tests `vrfdir-gui` with the offscreen
+  platform of Qt (the `vrfdir_gui` fixture sets it and skips the
+  tests without PySide6). The window runs the real vrfdir in a
+  repository of `tmp_path`, and a fake vrfdir (a Python script of the
+  test) gives a crash, garbage or a command which waits for the
+  cancel. The dialogs are methods (`ask_*`) which the tests answer.
 
 ## Constraints
 
@@ -453,13 +469,17 @@ like `v0.1.0`.
    tag; remind the user instead.
 4. Once the tag is on origin, ask, then create the GitHub release:
    save the `[X.Y.Z]` section of CHANGELOG.md, without its heading,
-   to a scratchpad file, and save the `vrfdir` script of the tag
-   (`git show vX.Y.Z:vrfdir`, executable) to a scratchpad file named
-   `vrfdir`, so that the asset is the same as the tagged commit. Run
+   to a scratchpad file, and save the `vrfdir` and `vrfdir-gui`
+   scripts of the tag (`git show vX.Y.Z:vrfdir` and
+   `git show vX.Y.Z:vrfdir-gui`, executable) to scratchpad files of
+   the same names, so that the assets are the same as the tagged
+   commit. Run
    `gh release create vX.Y.Z --verify-tag --title "vrfdir vX.Y.Z"
-   --notes-file <file> <scratchpad>/vrfdir`. `--verify-tag` makes it
-   fail when the tag has not been pushed. The script is attached as a
-   release asset so that users can download it directly.
+   --notes-file <file> <scratchpad>/vrfdir <scratchpad>/vrfdir-gui`.
+   `--verify-tag` makes it fail when the tag has not been pushed. The
+   scripts are attached as release assets so that users can download
+   them directly. `vrfdir-gui` runs the `vrfdir` next to it, so the
+   user downloads both to the same directory.
 5. Once `origin/main` and the tag are on the release commit, make the
    post-release commit, subject `vrfdir: mark version as X.Y.Z+git`:
    set `VERSION` to `X.Y.Z+git`, add `## [Unreleased]` back above

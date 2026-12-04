@@ -25,6 +25,8 @@ project adheres to [Semantic Versioning][semver].
   the errors and the warnings, the progress and the exit code. The
   line `cancel` on stdin stops it like Ctrl-C. FORMAT.md describes
   it.
+- `vrfdir-gui`, a graphical user interface with PySide6 (Qt 6), which
+  runs vrfdir with `--json`.
 
 ### Fixed
 

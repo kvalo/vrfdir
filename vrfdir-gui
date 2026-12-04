@@ -1,0 +1,896 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# vrfdir-gui: a graphical user interface for vrfdir, with PySide6 (Qt
+# 6). It runs the vrfdir in its own directory as a separate process
+# with --json and reads all the results from its output, see the
+# --json section of FORMAT.md. It never reads or changes the data or
+# the repository itself.
+
+import argparse
+import json
+import os
+import queue
+import subprocess
+import sys
+import threading
+
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtWidgets import (
+    QAbstractItemView, QApplication, QFileDialog, QFormLayout, QGroupBox,
+    QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+    QMainWindow, QMenu, QMessageBox, QProgressBar, QSplitter, QTableWidget,
+    QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
+
+VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
+
+# the directory of the repository, like VRFDIR_DIRECTORY of vrfdir
+VRFDIR_DIRECTORY = '.vrfdir'
+
+# the exit codes of vrfdir
+EXIT_OK = 0
+EXIT_DIFFERENCES = 1
+EXIT_CORRUPTION = 2
+EXIT_ERROR = 3
+EXIT_USAGE = 64
+EXIT_INTERRUPTED = 130
+
+# the letters of the file events, for the tooltips
+CODES = {
+    'S': 'the size of the file has changed',
+    'T': 'the modification time of the file has changed, the size is '
+         'the same: most likely edited or touched',
+    'D': 'the file is deleted',
+    'C': 'the name is not a regular file anymore',
+    '?': 'the file is not added',
+    'M': 'the content of the file has changed: corruption, or an edit '
+         'if the modification time has changed too',
+    'E': 'the name is not valid in the encoding of the file names',
+}
+
+# what a command did when it ended with EXIT_OK
+DONE = {
+    'init': 'Repository created',
+    'add': 'Files added',
+    'refresh': 'Repository refreshed',
+    'status': 'No differences',
+    'check': 'All checksums match',
+    'list': 'Files listed',
+    'upgrade': 'Repository is up to date',
+    'info': 'Information read',
+    'scan': 'Scan done',
+}
+
+RESULTS = {
+    EXIT_DIFFERENCES: 'Differences found',
+    EXIT_CORRUPTION: 'Corruption found',
+    EXIT_ERROR: 'Error',
+    EXIT_USAGE: 'Wrong command line, this is a bug in vrfdir-gui',
+    EXIT_INTERRUPTED: 'Cancelled',
+}
+
+COLORS = {
+    'error': QColor('#c62828'),
+    'warning': QColor('#b35c00'),
+    'command': QColor('#6b6b6b'),
+}
+
+# the columns of the table
+COLUMNS = ['', 'Name', 'Size', 'Modified', 'Checksum']
+(CODE_COLUMN, NAME_COLUMN, SIZE_COLUMN, MTIME_COLUMN,
+ CHECKSUM_COLUMN) = range(len(COLUMNS))
+
+# how much of the stderr of vrfdir is shown when it crashed
+STDERR_SHOWN = 4000
+
+# how often the output of vrfdir is taken, in milliseconds
+POLL_MS = 50
+
+
+# The top directory of the repository which has directory, the one
+# with .vrfdir, as vrfdir looks for it, or None.
+def find_repo_root(directory):
+    directory = os.path.abspath(directory)
+
+    while True:
+        if os.path.lexists(os.path.join(directory, VRFDIR_DIRECTORY)):
+            return directory
+
+        parent = os.path.dirname(directory)
+        if parent == directory:
+            return None
+
+        directory = parent
+
+
+# A name of the JSON is its bytes decoded as UTF-8 with the bytes which
+# are not valid as surrogates, see FORMAT.md. For the eyes the bytes
+# are \xNN, and a newline or a carriage return \n and \r, so that a
+# name stays on one line.
+def display_name(name):
+    text = name.encode('utf-8', 'surrogateescape').decode(
+        'utf-8', 'backslashreplace')
+
+    return text.replace('\n', '\\n').replace('\r', '\\r')
+
+
+# The name as a path for the command line of vrfdir, which runs in the
+# top directory: the same bytes, in the filesystem encoding.
+def name_to_path(name):
+    return os.fsdecode(name.encode('utf-8', 'surrogateescape'))
+
+
+def format_size(value):
+    units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB']
+
+    unit = units.pop(0)
+    while round(value, 1) >= 1024 and units:
+        value = value / 1024
+        unit = units.pop(0)
+
+    if unit == 'B':
+        return '%d B' % value
+
+    return '%.1f %s' % (value, unit)
+
+
+# '2026-01-01T00:00:00Z' -> '2026-01-01 00:00:00 UTC'
+def format_time(text):
+    if text is None:
+        return ''
+
+    return '%s %s UTC' % (text[:10], text[11:19])
+
+
+def format_duration(secs):
+    (minutes, secs) = divmod(int(secs), 60)
+    (hours, minutes) = divmod(minutes, 60)
+
+    if hours > 0:
+        return '%dh%02dm' % (hours, minutes)
+
+    if minutes > 0:
+        return '%dm%02ds' % (minutes, secs)
+
+    return '%ds' % secs
+
+
+# the text of the status bar after a command
+def describe(command, code, dry_run=False):
+    if code == EXIT_OK:
+        return DONE.get(command, 'Done')
+
+    if dry_run and code == EXIT_DIFFERENCES:
+        return 'Changes to refresh'
+
+    return RESULTS.get(code, 'Ended with exit code %d' % code)
+
+
+# The text of a progress event for the progress bar, %p is its percent.
+def progress_text(event):
+    text = '%s: %%p%%' % event['title']
+
+    if event['limit'] is None:
+        text += ' (%d/%d files, %s of %s)' % (
+            event['files'], event['files_total'],
+            format_size(event['size']), format_size(event['size_total']))
+    else:
+        text += ' (%d files, %s)' % (event['files'],
+                                     format_size(event['size']))
+
+    return text
+
+
+# The exit code of the process. On a POSIX system vrfdir ends itself
+# with SIGINT after a cancel, which a shell shows as 128 + 2.
+def exit_code(returncode):
+    if returncode < 0:
+        return 128 - returncode
+
+    return returncode
+
+
+# Read the output of a vrfdir process, in a thread of its own. It
+# knows nothing of Qt, it only puts what it read in the queue output:
+# (process, event) for every event, the dict of the JSON, and at the
+# end (process, (exit code, problem)), see Runner.
+def read_output(process, output):
+    errors = []
+    reader = threading.Thread(
+        target=lambda: errors.append(process.stderr.read()), daemon=True)
+    reader.start()
+
+    ended = False
+    garbage = []
+
+    for line in process.stdout:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            event = None
+
+        if not isinstance(event, dict) or 'event' not in event:
+            garbage.append(line.decode('utf-8', 'backslashreplace'))
+            continue
+
+        if event['event'] == 'end':
+            ended = True
+
+        output.put((process, event))
+
+    code = exit_code(process.wait())
+    reader.join()
+
+    problem = ''
+    if garbage or not ended:
+        problem = 'vrfdir ended without a result (exit code %d)' % code
+        if garbage:
+            problem += ', it wrote: %s' % ''.join(garbage)[:STDERR_SHOWN]
+
+        stderr = errors[0].decode('utf-8', 'backslashreplace').strip()
+        if stderr:
+            problem += '\n' + stderr[-STDERR_SHOWN:]
+
+    output.put((process, (code, problem)))
+
+
+class Runner(QObject):
+    '''Run one vrfdir command at a time in a process of its own.
+
+    Every JSON line of the output is the signal event, and finished has
+    the exit code and a text of what went wrong when vrfdir crashed (no
+    end event, or a line which is not JSON), empty otherwise.
+
+    read_output() reads the output in a thread and a timer of the
+    object takes what it read, so that no Qt object is used or freed
+    in that thread.
+    '''
+
+    event = Signal(dict)
+    finished = Signal(int, str)
+
+    def __init__(self, command=None):
+        super().__init__()
+
+        # how vrfdir is run, the tests give another command
+        self.command = command or [sys.executable, VRFDIR]
+        self.process = None
+        self.thread = None
+        self.queue = queue.SimpleQueue()
+        self.timer = QTimer(self)
+        self.timer.setInterval(POLL_MS)
+        self.timer.timeout.connect(self.deliver)
+
+    def running(self):
+        return self.process is not None
+
+    def start(self, args, cwd):
+        assert self.process is None, 'a command is already running'
+
+        # no console window for vrfdir on Windows
+        flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+        self.process = subprocess.Popen(
+            self.command + ['--json'] + args, cwd=cwd,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, creationflags=flags)
+
+        self.thread = threading.Thread(target=read_output,
+                                       args=(self.process, self.queue),
+                                       daemon=True)
+        self.thread.start()
+        self.timer.start()
+
+    # Emit what the thread has read. What is left of a process which
+    # has already ended is dropped.
+    def deliver(self):
+        while True:
+            try:
+                (process, item) = self.queue.get_nowait()
+            except queue.Empty:
+                return
+
+            if process is not self.process:
+                continue
+
+            if isinstance(item, dict):
+                self.event.emit(item)
+            else:
+                self.end(*item)
+
+    def end(self, code, problem):
+        self.timer.stop()
+
+        # a cancel which came too late is still in the buffer
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
+
+        self.process = None
+        self.thread = None
+        self.finished.emit(code, problem)
+
+    # vrfdir stops like after Ctrl-C and saves what it has done
+    def cancel(self):
+        if self.process is None:
+            return
+
+        try:
+            self.process.stdin.write(b'cancel\n')
+            self.process.stdin.flush()
+        except OSError:
+            # it has already ended
+            pass
+
+    # Wait for the end of the command and deliver what it wrote, when
+    # the window is closed.
+    def wait(self):
+        if self.process is None:
+            return
+
+        self.thread.join()
+        self.deliver()
+
+
+class MainWindow(QMainWindow):
+
+    def __init__(self, runner=None):
+        super().__init__()
+
+        # the top directory of the repository, or None
+        self.root = None
+        # the directory which was opened, also without a repository
+        self.directory = None
+
+        self.runner = runner or Runner()
+        self.runner.event.connect(self.on_event)
+        self.runner.finished.connect(self.on_finished)
+
+        # the running command: its name, whether it is shown in the
+        # status bar and the function called with the exit code
+        self.command = None
+        self.dry_run = False
+        self.shown = True
+        self.after = None
+
+        # the summaries of the last command, for the refresh question
+        self.summaries = []
+
+        # no new command after the window was closed
+        self.closed = False
+
+        self.setWindowTitle('vrfdir')
+        self.resize(1000, 700)
+        self.build()
+        self.update_actions()
+
+    def build(self):
+        self.actions = {}
+        toolbar = QToolBar('Commands')
+        toolbar.setMovable(False)
+        self.addToolBar(toolbar)
+
+        def action(key, text, function, tip, shortcut=None):
+            a = QAction(text, self)
+            a.setToolTip(tip)
+            a.triggered.connect(function)
+            if shortcut is not None:
+                a.setShortcut(QKeySequence(shortcut))
+            toolbar.addAction(a)
+            self.actions[key] = a
+
+        action('open', 'Open…', self.action_open,
+               'Open a directory with a repository', QKeySequence.Open)
+        action('init', 'Init', self.action_init,
+               'Create a repository in the directory')
+        toolbar.addSeparator()
+        action('status', 'Status', self.action_status,
+               'Quick check of the names, the sizes and the times', 'F5')
+        action('check', 'Check', self.action_check,
+               'Read every file and verify its checksum')
+        self.time_limit = QLineEdit()
+        self.time_limit.setPlaceholderText('time limit')
+        self.time_limit.setToolTip(
+            'Stop the check after this time (90s, 10m, 2h, 1h30m), the '
+            'files checked longest ago first. Empty checks all files.')
+        self.time_limit.setMaximumWidth(100)
+        toolbar.addWidget(self.time_limit)
+        toolbar.addSeparator()
+        action('add_all', 'Add all', self.action_add_all,
+               'Add all the new files of the repository')
+        action('add', 'Add…', self.action_add,
+               'Add the new files below a directory')
+        action('refresh', 'Refresh…', self.action_refresh,
+               'Accept the deleted and the changed files')
+        action('upgrade', 'Upgrade', self.action_upgrade,
+               'Upgrade a repository of an older vrfdir')
+        toolbar.addSeparator()
+        action('list', 'List', self.action_list,
+               'List the added files with their checksums')
+        action('scan', 'Scan', self.action_scan,
+               'Find names which are not valid in the encoding of the '
+               'file names')
+        toolbar.addSeparator()
+        action('cancel', 'Cancel', self.action_cancel,
+               'Stop the command, what was done so far is saved',
+               'Escape')
+
+        # the information of the repository
+        self.info_box = QGroupBox('Repository')
+        form = QFormLayout(self.info_box)
+        self.info = {}
+        for (key, label) in (('directory', 'Directory'),
+                             ('files', 'Files'), ('size', 'Total size'),
+                             ('checksums', 'Checksums'),
+                             ('created', 'Created'),
+                             ('modified', 'Modified'),
+                             ('full_check', 'Last full check'),
+                             ('partial_check', 'Last partial check')):
+            value = QLabel()
+            value.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            form.addRow(label + ':', value)
+            self.info[key] = value
+
+        # the files
+        self.filter = QLineEdit()
+        self.filter.setPlaceholderText('Filter the names')
+        self.filter.setClearButtonEnabled(True)
+        self.filter.textChanged.connect(self.apply_filter)
+
+        self.table = QTableWidget(0, len(COLUMNS))
+        self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.table.verticalHeader().setVisible(False)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(NAME_COLUMN, QHeaderView.Stretch)
+        for column in (CODE_COLUMN, SIZE_COLUMN, MTIME_COLUMN):
+            header.setSectionResizeMode(column,
+                                        QHeaderView.ResizeToContents)
+        # in the order of vrfdir, the bytes of the names, until a
+        # column is clicked
+        header.setSectionsClickable(True)
+        header.sectionClicked.connect(self.sort)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self.context_menu)
+        self.show_columns(False)
+
+        files = QWidget()
+        layout = QVBoxLayout(files)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.filter)
+        layout.addWidget(self.table)
+
+        # the summaries, the errors and the warnings
+        self.messages = QListWidget()
+        self.messages.setWordWrap(True)
+
+        splitter = QSplitter(Qt.Vertical)
+        splitter.addWidget(files)
+        splitter.addWidget(self.messages)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 1)
+
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        layout.addWidget(self.info_box)
+        layout.addWidget(splitter)
+        self.setCentralWidget(central)
+
+        self.result = QLabel()
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setMinimumWidth(400)
+        self.progress.hide()
+        self.statusBar().addWidget(self.result, 1)
+        self.statusBar().addPermanentWidget(self.progress)
+
+    # the columns of list, the others have only the letter and the name
+    def show_columns(self, entries):
+        self.table.setColumnHidden(CODE_COLUMN, entries)
+        for column in (SIZE_COLUMN, MTIME_COLUMN, CHECKSUM_COLUMN):
+            self.table.setColumnHidden(column, not entries)
+
+    def update_actions(self):
+        running = self.runner.running()
+        repo = self.root is not None and not running
+
+        for key in ('status', 'check', 'add_all', 'add', 'refresh',
+                    'upgrade', 'list'):
+            self.actions[key].setEnabled(repo)
+
+        self.actions['open'].setEnabled(not running)
+        self.actions['init'].setEnabled(not running and self.root is None
+                                        and self.directory is not None)
+        self.actions['scan'].setEnabled(not running and
+                                        self.directory is not None)
+        self.actions['cancel'].setEnabled(running)
+        self.time_limit.setEnabled(repo)
+
+    # The dialogs, apart so that the tests can answer them.
+
+    def ask_directory(self, title, start):
+        return QFileDialog.getExistingDirectory(self, title, start)
+
+    def ask_yes_no(self, title, text):
+        answer = QMessageBox.question(self, title, text)
+        return answer == QMessageBox.Yes
+
+    # 'all', 'times' or None
+    def ask_refresh(self, text):
+        box = QMessageBox(self)
+        box.setWindowTitle('Refresh')
+        box.setIcon(QMessageBox.Question)
+        box.setText(text)
+        box.setInformativeText(
+            'Refresh removes the deleted files from the repository and '
+            'reads the files with a new size or modification time again, '
+            'accepting their new content.\n\nOnly new times stores the '
+            'new modification times without reading the files, for '
+            'example after a copy without the times. The content is not '
+            'accepted, and the other changes stay.')
+        refresh = box.addButton('Refresh', QMessageBox.AcceptRole)
+        times = box.addButton('Only new times', QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+
+        clicked = box.clickedButton()
+        if clicked is refresh:
+            return 'all'
+        if clicked is times:
+            return 'times'
+        return None
+
+    # Run a vrfdir command. shown is False for the information which is
+    # read after each command, it keeps the files and the result of
+    # that command. after is called with the exit code.
+    def run(self, args, after=None, cwd=None, shown=True):
+        cwd = cwd or self.root
+        # never in the current directory of the GUI by accident
+        assert cwd is not None, 'no directory for vrfdir %s' % args[0]
+
+        self.command = args[0]
+        self.dry_run = '--dry-run' in args
+        self.shown = shown
+        self.after = after
+        self.summaries = []
+
+        if shown:
+            self.table.horizontalHeader().setSortIndicatorShown(False)
+            self.table.setRowCount(0)
+            self.show_columns(self.command == 'list')
+            self.messages.clear()
+            self.add_message('vrfdir ' + ' '.join(args), 'command')
+            self.result.setText('Running vrfdir %s…' % self.command)
+            self.result.setStyleSheet('')
+
+        try:
+            self.runner.start(args, cwd)
+        except OSError as e:
+            self.add_message('cannot run vrfdir: %s' % (e.strerror or e),
+                             'error')
+            self.result.setText('Error')
+            return
+
+        self.update_actions()
+
+    def on_event(self, event):
+        kind = event['event']
+
+        if kind == 'file':
+            self.add_row(event['name'], code=event['code'])
+        elif kind == 'entry':
+            self.add_row(event['name'], size=event['size'],
+                         mtime=event['mtime'], checksum=event['checksum'])
+        elif kind == 'summary':
+            self.summaries.append(event['text'])
+            self.add_message(event['text'], 'summary')
+        elif kind == 'message':
+            self.add_message(event['text'], event['level'])
+        elif kind == 'progress':
+            self.show_progress(event)
+        elif kind == 'info':
+            self.show_info(event)
+        # end and the events of a newer vrfdir are not needed
+
+    def on_finished(self, code, problem):
+        command = self.command
+        shown = self.shown
+        after = self.after
+        self.after = None
+        self.progress.hide()
+
+        if problem:
+            self.add_message(problem, 'error')
+
+        if problem:
+            # the exit code is not one of vrfdir
+            self.result.setText('vrfdir failed')
+            self.result.setStyleSheet('color: #c62828; font-weight: bold')
+        elif shown or code != EXIT_OK:
+            text = describe(command, code, self.dry_run)
+            self.result.setText(text)
+            color = {EXIT_OK: '#2e7d32', EXIT_DIFFERENCES: '#b35c00'}.get(
+                code, '#c62828')
+            self.result.setStyleSheet('color: %s; font-weight: bold' %
+                                      color)
+
+        self.update_actions()
+
+        if after is not None:
+            after(code)
+
+        # the times and the numbers which the command changed
+        if (command not in ('info', 'scan') and self.root is not None and
+                not self.runner.running() and not self.closed):
+            self.run(['info'], shown=False)
+
+    # a click on a column sorts by it, the next one the other way
+    def sort(self, column):
+        header = self.table.horizontalHeader()
+        order = Qt.AscendingOrder
+        if (header.isSortIndicatorShown() and
+                header.sortIndicatorSection() == column and
+                header.sortIndicatorOrder() == Qt.AscendingOrder):
+            order = Qt.DescendingOrder
+
+        self.table.sortItems(column, order)
+        header.setSortIndicator(column, order)
+        header.setSortIndicatorShown(True)
+
+    def add_row(self, name, code='', size=None, mtime=None, checksum=''):
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+
+        item = QTableWidgetItem(code)
+        item.setTextAlignment(Qt.AlignCenter)
+        item.setToolTip(CODES.get(code, ''))
+        self.table.setItem(row, CODE_COLUMN, item)
+
+        item = QTableWidgetItem(display_name(name))
+        item.setData(Qt.UserRole, name)
+        if code:
+            item.setToolTip(CODES.get(code, ''))
+        self.table.setItem(row, NAME_COLUMN, item)
+
+        if size is not None:
+            item = QTableWidgetItem()
+            item.setData(Qt.DisplayRole, size)
+            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            self.table.setItem(row, SIZE_COLUMN, item)
+            self.table.setItem(row, MTIME_COLUMN,
+                               QTableWidgetItem(format_time(mtime)))
+            self.table.setItem(row, CHECKSUM_COLUMN,
+                               QTableWidgetItem(checksum))
+
+        self.filter_row(row)
+
+    def filter_row(self, row):
+        text = self.filter.text().casefold()
+        name = self.table.item(row, NAME_COLUMN).text().casefold()
+        self.table.setRowHidden(row, text not in name)
+
+    def apply_filter(self):
+        for row in range(self.table.rowCount()):
+            self.filter_row(row)
+
+    def add_message(self, text, level):
+        prefix = {'error': 'Error: ', 'warning': 'Warning: '}.get(level, '')
+        item = QListWidgetItem(prefix + text)
+        if level in COLORS:
+            item.setForeground(COLORS[level])
+        self.messages.addItem(item)
+        self.messages.scrollToBottom()
+
+    def show_progress(self, event):
+        self.progress.setValue(event['percent'])
+        self.progress.setFormat(progress_text(event))
+        self.progress.setVisible(not event['done'])
+
+    def show_info(self, event):
+        info = self.info
+        info['files'].setText('%d' % event['files'])
+        info['size'].setText(format_size(event['size']))
+
+        checksums = '%d SHA-256, %d MD5' % (event['sha256'], event['md5'])
+        if event['md5'] > 0:
+            checksums += ' (run Upgrade)'
+        if event['foreign'] > 0:
+            checksums += ', %d of another system' % event['foreign']
+        info['checksums'].setText(checksums)
+
+        for key in ('created', 'modified'):
+            value = event[key]
+            if value is None:
+                info[key].setText('unknown')
+            else:
+                info[key].setText('%s by vrfdir %s' % (
+                    format_time(value['time']), value['writer']))
+
+        for key in ('full_check', 'partial_check'):
+            value = event[key]
+            if value is None:
+                info[key].setText('never')
+            else:
+                info[key].setText('%s, took %s' % (
+                    format_time(value['time']),
+                    format_duration(value['duration'])))
+
+    def clear_info(self, text):
+        for value in self.info.values():
+            value.setText('')
+        self.info['directory'].setText(text)
+
+    # the names of the selected rows, only of the ones with one of codes
+    def selected_names(self, codes):
+        names = []
+        for index in self.table.selectionModel().selectedRows():
+            row = index.row()
+            if self.table.item(row, CODE_COLUMN).text() in codes:
+                names.append(self.table.item(row, NAME_COLUMN).data(
+                    Qt.UserRole))
+        return names
+
+    def context_menu(self, position):
+        menu = self.make_context_menu()
+        if not menu.isEmpty():
+            menu.exec(self.table.viewport().mapToGlobal(position))
+
+    def make_context_menu(self):
+        menu = QMenu(self)
+        if self.root is None or self.runner.running():
+            return menu
+
+        new = self.selected_names('?')
+        if new:
+            menu.addAction('Add %d file(s)' % len(new),
+                           lambda: self.add_paths(new))
+
+        changed = self.selected_names('SDCT')
+        if changed:
+            menu.addAction('Refresh %d file(s)…' % len(changed),
+                           lambda: self.refresh_paths(changed))
+
+        return menu
+
+    def open_directory(self, path):
+        path = os.path.abspath(path)
+        self.directory = path
+        self.root = find_repo_root(path)
+        self.table.setRowCount(0)
+        self.messages.clear()
+        self.result.setText('')
+
+        if self.root is None:
+            self.setWindowTitle('%s - vrfdir' % path)
+            self.clear_info('%s (no repository)' % path)
+            self.update_actions()
+
+            if self.ask_yes_no('No repository',
+                               'There is no repository in %s or in its '
+                               'parent directories. Create one in %s?' %
+                               (path, path)):
+                self.action_init()
+            return
+
+        self.setWindowTitle('%s - vrfdir' % self.root)
+        self.clear_info(self.root)
+        self.update_actions()
+        self.run(['info'], shown=False)
+
+    def action_open(self):
+        path = self.ask_directory('Open a directory',
+                                  self.directory or os.getcwd())
+        if path:
+            self.open_directory(path)
+
+    def action_init(self):
+        def done(code):
+            if code == EXIT_OK:
+                self.root = self.directory
+                self.clear_info(self.root)
+                self.update_actions()
+
+        self.run(['init'], after=done, cwd=self.directory)
+
+    def action_status(self):
+        self.run(['status'])
+
+    def action_check(self):
+        limit = self.time_limit.text().strip()
+        if limit:
+            self.run(['check', '--time-limit', limit])
+        else:
+            self.run(['check'])
+
+    def action_add_all(self):
+        self.add_paths(['.'])
+
+    def action_add(self):
+        path = self.ask_directory('Add the files below a directory',
+                                  self.root)
+        if path:
+            self.add_paths([os.path.relpath(path, self.root)], paths=True)
+
+    # names of the JSON, or with paths the paths of the system
+    def add_paths(self, names, paths=False):
+        if not paths:
+            names = [name_to_path(name) for name in names]
+
+        self.run(['add', '--'] + names)
+
+    def action_refresh(self):
+        self.refresh_paths(['.'], paths=True)
+
+    # Show what refresh would do, ask and refresh.
+    def refresh_paths(self, names, paths=False):
+        if not paths:
+            names = [name_to_path(name) for name in names]
+
+        def preview(code):
+            if code != EXIT_DIFFERENCES:
+                return
+
+            choice = self.ask_refresh('\n'.join(self.summaries))
+            if choice == 'all':
+                self.run(['refresh', '--'] + names)
+            elif choice == 'times':
+                self.run(['refresh', '--times-only', '--'] + names)
+
+        self.run(['refresh', '--dry-run', '--'] + names, after=preview)
+
+    def action_upgrade(self):
+        self.run(['upgrade'])
+
+    def action_list(self):
+        self.run(['list'])
+
+    def action_scan(self):
+        self.run(['scan'], cwd=self.directory)
+
+    def action_cancel(self):
+        self.runner.cancel()
+        self.result.setText('Cancelling…')
+
+    def closeEvent(self, event):
+        if self.runner.running():
+            if not self.ask_yes_no('A command is running',
+                                   'Cancel vrfdir %s and quit? What it has '
+                                   'done so far is saved.' % self.command):
+                event.ignore()
+                return
+
+            self.closed = True
+            self.runner.cancel()
+            self.runner.wait()
+
+        self.closed = True
+        event.accept()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog='vrfdir-gui',
+        description='A graphical user interface for vrfdir, the directory '
+        'checksum verifier. It runs the vrfdir in its own directory.')
+    parser.add_argument('directory', metavar='DIRECTORY', nargs='?',
+                        help='the directory to open')
+    args = parser.parse_args(argv)
+
+    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName('vrfdir')
+
+    window = MainWindow()
+    window.show()
+
+    if args.directory is not None:
+        window.open_directory(args.directory)
+
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
