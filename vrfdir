@@ -215,9 +215,10 @@ def environment_info(directory=None):
     return info
 
 
-def print_environment(directory=None):
+# info is environment_info()
+def print_environment(info):
     print('Environment:')
-    for (_, label, value) in environment_info(directory):
+    for (_, label, value) in info:
         print('  %-15s%s' % (label + ':', value))
 
 
@@ -620,6 +621,112 @@ def escape_name(name):
 def print_named(head, name):
     (marker, name) = escape_name(name)
     print(marker + head + name)
+
+
+# The output of the commands on stdout. A command tells what it found
+# and this writes it as the text for people. The module global output
+# has the object which the commands use.
+class TextOutput:
+
+    # a file with the letter of status, check or scan
+    def file(self, code, name):
+        print_named('%s ' % code, name)
+
+    # A line which tells a result in numbers. kind names the line and
+    # counts has its numbers, the text has them already.
+    def summary(self, kind, text, **counts):
+        print(text)
+
+    # an added file, for list
+    def entry(self, name, entry):
+        print_named('%s  %-12d %s ' % (entry['checksum'], entry['size'],
+                                       mtime_for_list(entry)), name)
+
+    # the SHA-256 checksum of an added file without the algorithm, for
+    # export
+    def export(self, name, checksum):
+        print_named('%s  ' % checksum, name)
+
+    # the information of cmd_info()
+    def info(self, info, machine_readable):
+        if machine_readable:
+            self.info_lines(info)
+        else:
+            self.info_text(info)
+
+    def info_lines(self, info):
+        created = info['created'] or {}
+        modified = info['modified'] or {}
+
+        print('version=%d' % info['format'])
+        print('manifest=%s' % (info['manifest'] or ''))
+        for key in ('files', 'size', 'sha256', 'md5', 'foreign'):
+            print('%s=%d' % (key, info[key]))
+        print('created=%s' % created.get('time', ''))
+        print('created.writer=%s' % created.get('writer', ''))
+        print('created.version=%s' % created.get('version', ''))
+        print('modified=%s' % modified.get('time', ''))
+        print('modified.writer=%s' % modified.get('writer', ''))
+        for kind in CHECK_KINDS:
+            check = info['checks'][kind] or {}
+            print('%s_check=%s' % (kind, check.get('time', '')))
+            print('%s_check.duration=%s' % (kind, check.get('duration', '')))
+        for (key, _, value) in info['env'] or ():
+            print('env.%s=%s' % (key, value))
+
+    def info_text(self, info):
+        print('Format:       version %d' % info['format'])
+
+        if info['manifest'] is not None:
+            print('Manifest:     %s' % info['manifest'])
+        else:
+            print("Manifest:     no checksum (run 'vrfdir upgrade')")
+
+        # an older format has none of the times
+        if info['format'] >= TIMES_MANIFEST_VERSION:
+            created = info['created']
+            if created is not None:
+                print('Created:      %s by vrfdir %s (format version %d)' %
+                      (time_for_info(created['time']), created['writer'],
+                       created['version']))
+            else:
+                print('Created:      unknown (converted from an older '
+                      'format)')
+
+            modified = info['modified']
+            if modified is not None:
+                print('Modified:     %s by vrfdir %s' %
+                      (time_for_info(modified['time']), modified['writer']))
+            else:
+                print('Modified:     unknown')
+
+        print('Files:        %d' % info['files'])
+        print('Total size:   %s' % bytes2human(info['size']))
+
+        checksums = '%d sha256, %d md5' % (info['sha256'], info['md5'])
+        if info['md5'] > 0:
+            checksums += " (run 'vrfdir upgrade')"
+        print('Checksums:    %s' % checksums)
+
+        if info['foreign'] > 0:
+            print('Foreign:      %d entries' % info['foreign'])
+
+        for kind in CHECK_KINDS:
+            label = 'Last %s:' % kind
+            check = info['checks'][kind]
+            if check is not None:
+                print('%-14s%s, took %s' %
+                      (label, time_for_info(check['time']),
+                       duration2human(check['duration'])))
+            else:
+                print('%-14snever' % label)
+
+        if info['env'] is not None:
+            print()
+            print_environment(info['env'])
+
+
+output = TextOutput()
 
 
 # Why an operating system call failed, for an error message. str() of
@@ -1729,7 +1836,7 @@ class VrfdirRepo:
                 if size != self.files[name]['size']:
                     # changed after the sizes were compared
                     progress.interrupt()
-                    print_named('S ', name)
+                    output.file('S', name)
                     resized = resized + 1
                 else:
                     checked[name_to_json(name)] = format_time(now())
@@ -1737,7 +1844,7 @@ class VrfdirRepo:
                     if digest != expected:
                         # modified file
                         progress.interrupt()
-                        print_named('M ', name)
+                        output.file('M', name)
                         modified = modified + 1
 
                         if mtime_changed(self.files[name], mtime):
@@ -1798,11 +1905,11 @@ class VrfdirRepo:
                 if size != entry['size']:
                     # changed after the sizes were compared, as in check
                     progress.interrupt()
-                    print_named('S ', name)
+                    output.file('S', name)
                     resized = resized + 1
                 elif md5 != split_checksum(entry['checksum'])[1]:
                     progress.interrupt()
-                    print_named('M ', name)
+                    output.file('M', name)
                     modified = modified + 1
                 else:
                     entry['checksum'] = 'sha256:' + sha256
@@ -2681,7 +2788,7 @@ def changed_files(stats_different, conflicted, deleted, touched=()):
 # bytes so that the order does not depend on the locale.
 def print_changes(changes):
     for name in sorted(changes, key=os.fsencode):
-        print_named('%s ' % changes[name], name)
+        output.file(changes[name], name)
 
 
 def cmd_status(args):
@@ -2741,8 +2848,9 @@ def add_files(args):
 
     if changes:
         print_changes(changes)
-        print('%d file(s) deleted or changed, nothing added. Run '
-              '\'vrfdir refresh\' to update the repository' % len(changes))
+        output.summary('not_added', '%d file(s) deleted or changed, nothing '
+                       'added. Run \'vrfdir refresh\' to update the '
+                       'repository' % len(changes), changed=len(changes))
 
         # the error is the more important one to tell, like in status
         if unreadable:
@@ -2824,16 +2932,19 @@ def refresh_repo(args):
     def is_update(name):
         return changes[name] in ('S', 'T')
 
-    # the lines of the changes and the summary of them
-    def report(names, form):
+    # The lines of the changes, and the numbers of the files which are
+    # removed and updated for the summary.
+    def report(names):
         print_changes({name: changes[name] for name in names})
 
         updated = sum(1 for name in names if is_update(name))
-        return form % (len(names) - updated, updated)
+        return (len(names) - updated, updated)
 
     if args.dry_run:
-        print(report(changes, '%d file(s) would be removed, %d file(s) '
-                     'would be updated'))
+        (removed, updated) = report(changes)
+        output.summary('refresh_dry_run', '%d file(s) would be removed, '
+                       '%d file(s) would be updated' % (removed, updated),
+                       removed=removed, updated=updated)
 
         if unreadable:
             sys.exit(EXIT_ERROR)
@@ -2867,10 +2978,13 @@ def refresh_repo(args):
 
     # only now, nothing was changed if the save failed
     if not args.quiet:
-        summary = report(done, '%d file(s) removed, %d file(s) updated')
+        (removed, updated) = report(done)
+        summary = '%d file(s) removed, %d file(s) updated' % (removed,
+                                                              updated)
         if failed > 0:
             summary += ', %d file(s) could not be refreshed' % failed
-        print(summary)
+        output.summary('refresh', summary, removed=removed,
+                       updated=updated, failed=failed)
 
     if interrupted:
         if done:
@@ -2896,7 +3010,9 @@ def refresh_times(args, repo, ok, changes, unreadable):
 
     if args.dry_run:
         print_changes({name: 'T' for name in touched})
-        print('%d file(s) would get a new modification time' % len(touched))
+        output.summary('times_dry_run', '%d file(s) would get a new '
+                       'modification time' % len(touched),
+                       touched=len(touched))
     else:
         for name in touched:
             repo.set_mtime(name, ok[name])
@@ -2908,11 +3024,13 @@ def refresh_times(args, repo, ok, changes, unreadable):
         print_changes({name: 'T' for name in touched})
 
         if not args.quiet:
-            print('%d file(s) got a new modification time' % len(touched))
+            output.summary('times', '%d file(s) got a new modification '
+                           'time' % len(touched), touched=len(touched))
 
     if others > 0:
-        print('%d other file(s) are deleted or changed, refresh them '
-              'without --times-only' % others)
+        output.summary('times_others', '%d other file(s) are deleted or '
+                       'changed, refresh them without --times-only' % others,
+                       others=others)
 
     if unreadable:
         sys.exit(EXIT_ERROR)
@@ -2927,8 +3045,7 @@ def cmd_list(args):
     repo = open_repo()
 
     for (name, entry) in repo.sorted_entries():
-        print_named('%s  %-12d %s ' % (entry['checksum'], entry['size'],
-                                       mtime_for_list(entry)), name)
+        output.entry(name, entry)
 
 
 def cmd_export(args):
@@ -2946,7 +3063,7 @@ def cmd_export(args):
         sys.exit(EXIT_ERROR)
 
     for (name, entry) in repo.sorted_entries():
-        print_named('%s  ' % split_checksum(entry['checksum'])[1], name)
+        output.export(name, split_checksum(entry['checksum'])[1])
 
 
 def cmd_scan(args):
@@ -2968,9 +3085,9 @@ def cmd_scan(args):
                 if not is_valid_name(name.rsplit('/', 1)[-1])]
 
     for name in sorted(invalid, key=os.fsencode):
-        print_named('E ', name)
+        output.file('E', name)
 
-    print('%d files' % len(files))
+    output.summary('scanned', '%d files' % len(files), files=len(files))
 
     if unreadable:
         for (name, message) in unreadable:
@@ -3009,12 +3126,13 @@ def cmd_check(args):
         for (name, message) in unreadable:
             logger.error(message)
 
-        print('checksums not checked')
+        output.summary('not_checked', 'checksums not checked')
         sys.exit(EXIT_ERROR)
 
     if changes:
-        print('%d file(s) deleted or changed, checksums not checked' %
-              len(changes))
+        output.summary('changed_not_checked', '%d file(s) deleted or changed, '
+                       'checksums not checked' % len(changes),
+                       changed=len(changes))
         sys.exit(EXIT_DIFFERENCES)
 
     progress = ProgressMeter('Checking', args.quiet,
@@ -3043,21 +3161,26 @@ def cmd_check(args):
                                max(0, int(ended - started))))
 
     if modified > 0:
-        print('%d file(s) modified' % (modified))
+        output.summary('modified', '%d file(s) modified' % modified,
+                       modified=modified)
 
     # still corruption, the time is only a hint
     if edited > 0 and not args.quiet:
-        print('%d of them have a new modification time and were most '
-              'likely edited. Run \'vrfdir refresh\' if they were' % edited)
+        output.summary('edited', '%d of them have a new modification time '
+                       'and were most likely edited. Run \'vrfdir refresh\' '
+                       'if they were' % edited, edited=edited)
 
     if resized > 0:
-        print('%d file(s) changed size during the check' % (resized))
+        output.summary('resized', '%d file(s) changed size during the '
+                       'check' % resized, resized=resized)
 
     if failed > 0:
-        print('%d file(s) could not be checked' % (failed))
+        output.summary('failed', '%d file(s) could not be checked' % failed,
+                       failed=failed)
 
     if left > 0 and not args.quiet:
-        print('time limit reached: %d file(s) not checked' % left)
+        output.summary('time_limit', 'time limit reached: %d file(s) not '
+                       'checked' % left, left=left)
 
     # corruption is the more important one to tell
     if modified > 0:
@@ -3166,25 +3289,30 @@ def upgrade_repo(args):
         raise Interrupted()
 
     if converted and not args.quiet:
-        print('repository converted to the latest format (version %d)' %
-              (MANIFEST_VERSION))
+        output.summary('converted', 'repository converted to the latest '
+                       'format (version %d)' % MANIFEST_VERSION,
+                       version=MANIFEST_VERSION)
 
     if stamped > 0 and not args.quiet:
-        print('%d file(s) got their modification time' % (stamped))
+        output.summary('stamped', '%d file(s) got their modification time' %
+                       stamped, stamped=stamped)
 
     if upgraded > 0 and not args.quiet:
-        print('%d file(s) upgraded to SHA-256' % (upgraded))
+        output.summary('upgraded', '%d file(s) upgraded to SHA-256' %
+                       upgraded, upgraded=upgraded)
 
     if modified > 0:
-        print('%d file(s) modified, they still have the MD5 checksum' %
-              (modified))
+        output.summary('upgrade_modified', '%d file(s) modified, they still '
+                       'have the MD5 checksum' % modified, modified=modified)
 
     if failed > 0:
-        print('%d file(s) could not be upgraded' % (failed))
+        output.summary('upgrade_failed', '%d file(s) could not be upgraded' %
+                       failed, failed=failed)
 
     if skipped > 0:
-        print('%d file(s) not upgraded because they are deleted or '
-              'changed. Run \'vrfdir status\' to see them' % (skipped))
+        output.summary('upgrade_skipped', '%d file(s) not upgraded because '
+                       'they are deleted or changed. Run \'vrfdir status\' '
+                       'to see them' % skipped, skipped=skipped)
 
     if foreign > 0:
         logger.warning('%d file(s) cannot exist on this system and still '
@@ -3208,81 +3336,25 @@ def cmd_info(args):
     repo = open_repo()
 
     stats = dict(repo.get_stats(), **repo.get_details())
-    sha256 = stats['Files'] - stats['Md5']
 
     # read only, so that info works on a read-only filesystem
     checks = load_state(warn=False).checks
 
-    if args.machine_readable:
-        print('version=%d' % stats['FileVersion'])
-        print('manifest=%s' % (repo.checksum or ''))
-        print('files=%d' % stats['Files'])
-        print('size=%d' % stats['Size'])
-        print('sha256=%d' % sha256)
-        print('md5=%d' % stats['Md5'])
-        print('foreign=%d' % stats['Foreign'])
-        created = repo.created or {}
-        modified = repo.modified or {}
-        print('created=%s' % created.get('time', ''))
-        print('created.writer=%s' % created.get('writer', ''))
-        print('created.version=%s' % created.get('version', ''))
-        print('modified=%s' % modified.get('time', ''))
-        print('modified.writer=%s' % modified.get('writer', ''))
-        for kind in CHECK_KINDS:
-            print('%s_check=%s' % (kind, checks.get(kind, {}).get('time', '')))
-            print('%s_check.duration=%s' %
-                  (kind, checks.get(kind, {}).get('duration', '')))
-        if args.full:
-            for (key, _, value) in environment_info('.'):
-                print('env.%s=%s' % (key, value))
-        return
+    info = {
+        'format': stats['FileVersion'],
+        'manifest': repo.checksum,
+        'files': stats['Files'],
+        'size': stats['Size'],
+        'sha256': stats['Files'] - stats['Md5'],
+        'md5': stats['Md5'],
+        'foreign': stats['Foreign'],
+        'created': repo.created,
+        'modified': repo.modified,
+        'checks': {kind: checks.get(kind) for kind in CHECK_KINDS},
+        'env': environment_info('.') if args.full else None,
+    }
 
-    print('Format:       version %d' % stats['FileVersion'])
-
-    if repo.checksum is not None:
-        print('Manifest:     %s' % repo.checksum)
-    else:
-        print("Manifest:     no checksum (run 'vrfdir upgrade')")
-
-    # an older format has none of the times
-    if repo.version >= TIMES_MANIFEST_VERSION:
-        if repo.created is not None:
-            print('Created:      %s by vrfdir %s (format version %d)' %
-                  (time_for_info(repo.created['time']),
-                   repo.created['writer'], repo.created['version']))
-        else:
-            print('Created:      unknown (converted from an older format)')
-
-        if repo.modified is not None:
-            print('Modified:     %s by vrfdir %s' %
-                  (time_for_info(repo.modified['time']),
-                   repo.modified['writer']))
-        else:
-            print('Modified:     unknown')
-
-    print('Files:        %d' % stats['Files'])
-    print('Total size:   %s' % bytes2human(stats['Size']))
-
-    checksums = '%d sha256, %d md5' % (sha256, stats['Md5'])
-    if stats['Md5'] > 0:
-        checksums += " (run 'vrfdir upgrade')"
-    print('Checksums:    %s' % checksums)
-
-    if stats['Foreign'] > 0:
-        print('Foreign:      %d entries' % stats['Foreign'])
-
-    for kind in CHECK_KINDS:
-        label = 'Last %s:' % kind
-        if kind in checks:
-            print('%-14s%s, took %s' %
-                  (label, time_for_info(checks[kind]['time']),
-                   duration2human(checks[kind]['duration'])))
-        else:
-            print('%-14snever' % label)
-
-    if args.full:
-        print()
-        print_environment('.')
+    output.info(info, args.machine_readable)
 
 
 # The descriptions for --help. They are printed as they are, so keep
@@ -3875,7 +3947,7 @@ class VersionAction(argparse.Action):
         print()
         print(LICENSE_NOTICE)
         print()
-        print_environment()
+        print_environment(environment_info())
         parser.exit(EXIT_OK)
 
 
