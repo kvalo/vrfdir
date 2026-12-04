@@ -263,6 +263,10 @@ jobs:
           # GNU ones are installed with the prefix g, link them
           # under their normal names. Some scripts need bash in
           # /bin.
+          # pkg does not say where it downloads from, print the
+          # repositories and their mirrors, so that a slow mirror can
+          # be seen in the log
+          pkg -vv | sed -n '/^Repositories:/,$p'
           sudo pkg install -y python3 git bash coreutils gsed
           # coverage needs the sqlite3 module, which is a package of
           # its own for the version of python3
