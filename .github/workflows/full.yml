@@ -10,9 +10,10 @@ on:
   # Run when main has a commit which the last successful scheduled run
   # did not test (the changed job). It also catches breakage from new
   # Python releases and runner image updates, when main changes.
-  # Every hour for now, to see that the schedule works, then daily.
+  # Daily in the morning of Finland: 06:43 EET, 07:43 EEST. GitHub
+  # starts a scheduled run late or not at all when it is busy.
   schedule:
-    - cron: "43 * * * *"
+    - cron: "43 4 * * *"
   workflow_dispatch:
 
 permissions:

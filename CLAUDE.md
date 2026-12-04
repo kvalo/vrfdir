@@ -59,12 +59,12 @@ checksums), the tests use them to check that.
   escaped names, so the tests which need that skip themselves), on
   Linux ARM and on Debian bookworm and trixie (containers with the
   Python and pytest of Debian, run as a normal user as `./check`
-  refuses root), and the coverage. It runs on a schedule, only when
-  `main` has a commit which the last successful scheduled run did
-  not test (the `changed` job), and by hand with
-  `gh workflow run full.yml --ref staging`. Start it by hand when a
-  change touches code or tests which are only for one system
-  (`tests/specs-windows/` and the like), and before a release.
+  refuses root), and the coverage. It runs daily (04:43 UTC, in the
+  morning in Finland), only when `main` has a commit which the last
+  successful scheduled run did not test (the `changed` job), and by
+  hand with `gh workflow run full.yml --ref staging`. Start it by
+  hand when a change touches code or tests which are only for one
+  system (`tests/specs-windows/` and the like), and before a release.
 - Coverage on every system: `full` runs `./coverage --data-file`
   instead of `./check` and `./unit` on Ubuntu, macOS, the BSDs and
   Windows (`test-python`, `test-arm`, `test-ubuntu-26` and
