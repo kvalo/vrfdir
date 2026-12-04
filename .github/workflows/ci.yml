@@ -118,10 +118,7 @@ jobs:
 
   lint:
     needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            (!cancelled() && needs.changed.outputs.run == 'true' &&
-            (github.event_name == 'schedule' ||
-            inputs.coverage == true)) }}
+    if: ${{ needs.changed.outputs.run == 'true' }}
     # Its own job, so that it runs at the same time as the tests.
     runs-on: ubuntu-24.04
     steps:
@@ -546,6 +543,8 @@ jobs:
     # of that system.
     needs: [changed, test, test-macos, test-freebsd, test-openbsd,
             test-netbsd, test-windows]
+    if: ${{ !cancelled() && needs.changed.outputs.run == 'true' &&
+            (github.event_name == 'schedule' || inputs.coverage == true) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
