@@ -43,34 +43,32 @@ checksums), the tests use them to check that.
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
   workflow and `reuse lint` (REUSE compliance, see License)
-- CI: `.github/workflows/ci.yml`. A push to any branch runs
-  the Linux jobs (`test` with `./check` and `./unit`, `lint` with
-  `./lint`, `readonly-mount`), FreeBSD and Windows (`windows-latest`
-  only, `windows-11-arm` is slow and runs on `main`, tags and full
-  runs; in the Git Bash of Git for Windows, which run
-  `./check -t long-paths` again with the long paths disabled), and
-  cancels the run of the push before it. A push to `main` and a tag
-  also run macOS, OpenBSD and NetBSD. The BSDs and macOS use GNU
-  coreutils and sed from brew or the packages. A run started by
-  hand (`gh workflow run ci.yml --ref staging`) and the daily run
-  (only when `main` has a commit which the last successful daily run
-  did not test, the `changed` job) have every job: also `./check`
-  and `./unit` on Python 3.11 to 3.15, on Ubuntu 26.04 (its uutils
-  `sha256sum` cannot read escaped
-  names, so the tests which need that skip themselves), on Linux
-  ARM and on Debian bookworm and trixie (containers with the Python
-  and pytest of Debian, run as a normal user as `./check` refuses
-  root). Start a run by hand when a change touches code or tests
-  which are only for one system (`tests/specs-windows/` and the
-  like), and before a release. It installs `cmdspecs` from a pinned
-  tag, bump the tag when needed
-- Coverage on every system: the daily run of `ci.yml`, and a run
-  started by hand with
-  `gh workflow run ci.yml --ref staging -f coverage=true`, run
-  `./coverage --data-file` instead of `./check` and `./unit` on
-  Ubuntu, macOS, the BSDs and Windows (`test-python`, `test-arm`,
-  `test-ubuntu-26` and `test-debian` stay as they are). The
-  `coverage` job combines
+- CI: two workflows, `smoketest` and `full`, which call the jobs of
+  `.github/workflows/tests.yml`. The BSDs and macOS use GNU
+  coreutils and sed from brew or the packages. `tests.yml` installs
+  `cmdspecs` from a pinned tag, bump the tag when needed
+- CI `smoketest` (`smoketest.yml`): every push to any branch, also
+  `main` and tags. The Linux jobs (`test` with `./check` and
+  `./unit`, `lint` with `./lint`, `readonly-mount`), FreeBSD and
+  Windows `windows-latest` (in the Git Bash of Git for Windows,
+  which runs `./check -t long-paths` again with the long paths
+  disabled). It cancels the run of the push before it.
+- CI `full` (`full.yml`): every job. Also macOS, OpenBSD, NetBSD,
+  `windows-11-arm` (slow), `./check` and `./unit` on Python 3.11
+  to 3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read
+  escaped names, so the tests which need that skip themselves), on
+  Linux ARM and on Debian bookworm and trixie (containers with the
+  Python and pytest of Debian, run as a normal user as `./check`
+  refuses root), and the coverage. It runs on a schedule, only when
+  `main` has a commit which the last successful scheduled run did
+  not test (the `changed` job), and by hand with
+  `gh workflow run full.yml --ref staging`. Start it by hand when a
+  change touches code or tests which are only for one system
+  (`tests/specs-windows/` and the like), and before a release.
+- Coverage on every system: `full` runs `./coverage --data-file`
+  instead of `./check` and `./unit` on Ubuntu, macOS, the BSDs and
+  Windows (`test-python`, `test-arm`, `test-ubuntu-26` and
+  `test-debian` stay as they are). The `coverage` job combines
   their data. Its report, in the log and in the summary of the job,
   lists the lines which no system ran. Every line has a test, and
   the job fails when one is missed (`--fail-under=100`). A missed
@@ -410,18 +408,17 @@ like `v0.1.0`.
    system (see Constraints), so every run has to pass on all of them.
    If the commit changes afterwards, e.g. by amending, all the runs
    have to pass again and the tag must point at the new hash.
-   - A push to `staging` runs only the Linux, FreeBSD and
-     Windows jobs. Wait for the run
+   - A push to `staging` runs `smoketest`. Wait for the run
      whose `headSha` is the release commit (not the newest run: it
      may still be the one of the commit before) with `gh run watch`.
-   - Claude then starts the run with every system and the coverage
-     with `gh workflow run ci.yml --ref staging -f coverage=true`,
-     checks with `gh run list --workflow ci.yml --event
-     workflow_dispatch --json headSha,databaseId` that its `headSha`
-     is the release commit, and `gh run watch`es it. Both runs have
-     to pass: the push run tests without the measurement, the
-     coverage run checks that every line is still tested. A missed
-     line blocks the release until it has a test.
+   - Claude then starts `full`, every system and the coverage,
+     with `gh workflow run full.yml --ref staging`, checks with
+     `gh run list --workflow full.yml --event workflow_dispatch
+     --json headSha,databaseId` that its `headSha` is the release
+     commit, and `gh run watch`es it. Both runs have to pass:
+     `smoketest` tests without the measurement, `full` checks that
+     every line is still tested. A missed line blocks the release
+     until it has a test.
    - A job which gets no runner is cancelled by GitHub after about
      15 minutes, with no steps run (seen with the busy macOS
      runners). That is not a test result: start it again with
@@ -469,7 +466,7 @@ Commits follow the style of the Linux kernel
 
 A commit must never break `git bisect`: every commit on its own has to
 pass `./check`, `./unit` and `./lint`, and CI on every system which
-`ci.yml` of that commit tests. Order the commits so that a fix comes
+the workflows of that commit test. Order the commits so that a fix comes
 before what needs it, for example a new CI job after the fixes which
 make its tests pass. A commit on `staging` which breaks something is
 fixed by rebasing, not by a commit on top of it.

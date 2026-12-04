@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Every job of tests.yml, on every system, with the coverage. Start it
+# by hand with gh workflow run full.yml --ref staging, for example
+# before a release.
+name: full
+
+on:
+  # Run when main has a commit which the last successful scheduled run
+  # did not test (the changed job). It also catches breakage from new
+  # Python releases and runner image updates, when main changes.
+  # Every hour for now, to see that the schedule works, then daily.
+  schedule:
+    - cron: "43 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A full run is never cancelled.
+  group: full-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  changed:
+    # The scheduled run has nothing to do when main is the commit which
+    # the last successful scheduled run tested. A failed run does not
+    # count, so it is repeated the next time until it passes. A run
+    # started by hand always runs.
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.gate.outputs.run }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          run=true
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh run list --repo "$GITHUB_REPOSITORY" \
+              --workflow full.yml --event schedule --status success \
+              --limit 1 --json headSha --jq '.[0].headSha // ""')
+            [ "$last" = "$GITHUB_SHA" ] && run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "run=$run (last tested: ${last:-none}, now: $GITHUB_SHA)"
+
+  full:
+    needs: changed
+    if: ${{ needs.changed.outputs.run == 'true' }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: true

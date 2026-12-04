@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The quick test of every push: Linux, FreeBSD and Windows x86. The
+# jobs are in tests.yml, full.yml runs all of them.
+name: smoketest
+
+on:
+  # A branch is pushed to this repository, so push covers it and a
+  # pull_request run would only repeat it.
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a ref cancels the run of the one before it, which
+  # is the common case when staging is rebased and pushed again.
+  group: smoketest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoketest:
+    uses: ./.github/workflows/tests.yml
+    with:
+      full: false

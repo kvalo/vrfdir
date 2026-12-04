@@ -1,86 +1,41 @@
 # SPDX-FileCopyrightText: 2026 Kalle Valo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-name: CI
+# The jobs of the tests, called by the two workflows which say when
+# they run:
+#
+# - smoketest.yml, on every push: the quick test with the Linux jobs
+#   (test, lint, readonly-mount), FreeBSD and Windows x86, so that a
+#   failure of another system is seen before main.
+# - full.yml, daily when main has changed and by hand: every job, also
+#   the Python versions, Ubuntu 26.04, Linux ARM, Debian, macOS,
+#   OpenBSD, NetBSD and Windows ARM, and the coverage of every system.
+
+name: tests
 
 on:
-  # A branch is pushed to this repository, so push covers it and a
-  # pull_request run would only repeat it.
-  push:
-  # Run every job once a day, when main has a commit which the last
-  # successful scheduled run did not test (the changed job). It also
-  # catches breakage from new Python releases and runner image
-  # updates, when main changes.
-  schedule:
-    - cron: "43 5 * * *"
-  workflow_dispatch:
+  workflow_call:
     inputs:
-      coverage:
-        description: "Measure the coverage of the tests on every system"
+      full:
+        description: "Run every job and measure the coverage"
         type: boolean
         default: false
 
 permissions:
   contents: read
 
-concurrency:
-  # A new push to a ref cancels the run of the one before it, which
-  # is the common case when staging is rebased and pushed again.
-  # The runs which are started by hand or by the schedule are never
-  # cancelled.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
-
 env:
   # cmdspecs is not in apt or on PyPI, install it from this tag.
   CMDSPECS: git+https://github.com/kvalo/cmdspecs@v0.36.0
-  # The coverage run, by hand (the input) and every day (the
-  # schedule): the jobs of test, macOS, the BSDs and Windows run
+  # The full run: the jobs of test, macOS, the BSDs and Windows run
   # ./coverage instead of ./check and ./unit, and the coverage job
   # combines their data. Every job has the same version of coverage,
   # so that the data can be combined.
-  COVERAGE: ${{ github.event_name == 'schedule' || inputs.coverage == true }}
+  COVERAGE: ${{ inputs.full }}
   COVERAGE_PIP: coverage==7.17.5
 
-# What runs when. A push to any branch runs the Linux jobs (test,
-# lint, readonly-mount), FreeBSD and Windows (x86 only, the ARM one
-# is slow), so that a failure of
-# another system is seen before main. The other systems (macOS,
-# OpenBSD, NetBSD) run on a push to main and on a tag. The Python
-# versions, Debian, Ubuntu 26.04 and ARM only run in the daily run.
-# A run started by hand (gh workflow run ci.yml --ref staging) and
-# the daily run have every job, and -f coverage=true measures the
-# coverage too.
 jobs:
-  changed:
-    # The daily run has nothing to do when main is the commit which
-    # the last successful scheduled run tested. A failed run does not
-    # count, so it is repeated the next day until it passes. Every
-    # other job needs this one, and every other event always runs.
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: read
-    outputs:
-      run: ${{ steps.gate.outputs.run }}
-    steps:
-      - id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          run=true
-          if [ "$EVENT" = schedule ]; then
-            last=$(gh run list --repo "$GITHUB_REPOSITORY" \
-              --workflow ci.yml --event schedule --status success \
-              --limit 1 --json headSha --jq '.[0].headSha // ""')
-            [ "$last" = "$GITHUB_SHA" ] && run=false
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "run=$run (last tested: ${last:-none}, now: $GITHUB_SHA)"
-
   test:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -117,8 +72,6 @@ jobs:
           if-no-files-found: error
 
   lint:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' }}
     # Its own job, so that it runs at the same time as the tests.
     runs-on: ubuntu-24.04
     steps:
@@ -139,8 +92,6 @@ jobs:
         run: ./lint
 
   readonly-mount:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' }}
     # a real EROFS needs root to mount, ./check never uses it
     runs-on: ubuntu-24.04
     steps:
@@ -149,9 +100,7 @@ jobs:
         run: ./tests/readonly-mount
 
   test-python:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            github.event_name != 'push' }}
+    if: ${{ inputs.full }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -170,9 +119,7 @@ jobs:
         run: ./unit
 
   test-ubuntu-26:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            github.event_name != 'push' }}
+    if: ${{ inputs.full }}
     # The sha256sum of uutils on 26.04 cannot read the names which it
     # escapes, so the tests which need that skip themselves, see
     # TODO.md.
@@ -190,9 +137,7 @@ jobs:
         run: ./unit
 
   test-arm:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            github.event_name != 'push' }}
+    if: ${{ inputs.full }}
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
@@ -207,9 +152,7 @@ jobs:
         run: ./unit
 
   test-debian:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            github.event_name != 'push' }}
+    if: ${{ inputs.full }}
     # Debian's own Python and pytest, on the stable and oldstable
     # releases (bookworm has Python 3.11, the oldest which vrfdir
     # supports).
@@ -255,10 +198,7 @@ jobs:
         run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./unit
 
   test-macos:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/')) }}
+    if: ${{ inputs.full }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -295,8 +235,6 @@ jobs:
           if-no-files-found: error
 
   test-freebsd:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' }}
     # GitHub has no BSD runners, the tests run in a VM.
     runs-on: ubuntu-24.04
     steps:
@@ -355,10 +293,7 @@ jobs:
           if-no-files-found: error
 
   test-openbsd:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/')) }}
+    if: ${{ inputs.full }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
     steps:
@@ -410,10 +345,7 @@ jobs:
           if-no-files-found: error
 
   test-netbsd:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' &&
-            (github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-            startsWith(github.ref, 'refs/tags/')) }}
+    if: ${{ inputs.full }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
     steps:
@@ -464,18 +396,13 @@ jobs:
           if-no-files-found: error
 
   test-windows:
-    needs: changed
-    if: ${{ needs.changed.outputs.run == 'true' }}
     strategy:
       fail-fast: false
       matrix:
-        # windows-11-arm is slow: a push to a branch other than main
-        # only runs the x86 one.
-        os: ${{ fromJSON(github.event_name == 'push' &&
-                github.ref != 'refs/heads/main' &&
-                !startsWith(github.ref, 'refs/tags/') &&
-                '["windows-latest"]' ||
-                '["windows-latest", "windows-11-arm"]') }}
+        # windows-11-arm is slow, only the full run has it.
+        os: ${{ fromJSON(inputs.full &&
+                '["windows-latest", "windows-11-arm"]' ||
+                '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -541,10 +468,9 @@ jobs:
     # a test, so the job fails when one is missed. Also when a system
     # failed, with the data of the others, which then miss the lines
     # of that system.
-    needs: [changed, test, test-macos, test-freebsd, test-openbsd,
-            test-netbsd, test-windows]
-    if: ${{ !cancelled() && needs.changed.outputs.run == 'true' &&
-            (github.event_name == 'schedule' || inputs.coverage == true) }}
+    needs: [test, test-macos, test-freebsd, test-openbsd, test-netbsd,
+            test-windows]
+    if: ${{ !cancelled() && inputs.full }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
