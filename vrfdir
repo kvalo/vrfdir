@@ -905,8 +905,9 @@ def time_limit(text):
 
     if not text or match is None:
         raise argparse.ArgumentTypeError(
-            'invalid time %a, use a number of seconds or numbers with '
-            'the units d, h, m and s, for example 90, 10m or 1h30m' % text)
+            'invalid time \'%s\', use a number of seconds or numbers with '
+            'the units d, h, m and s, for example 90, 10m or 1h30m' %
+            name_for_message(text))
 
     (days, hours, minutes, seconds) = (int(v or 0) for v in match.groups())
 
@@ -3878,12 +3879,31 @@ class VersionAction(argparse.Action):
         parser.exit(EXIT_OK)
 
 
+# A message of argparse has the arguments of the command line, which
+# are strings in the filesystem encoding like the names. The bytes
+# which are not valid in it are surrogate escapes, which argparse
+# writes as they are ('unrecognized arguments') or in the repr() of
+# the argument ('invalid choice'), and both would be shown as '\udcNN'.
+# Show them as '\xNN', like name_for_message() does. An argument which
+# really has the text '\udcNN' is shown as '\xNN' too, which is
+# harmless in a message about a wrong command line.
+SURROGATE_REPR_RE = re.compile(r'(?<!\\)((?:\\\\)*)\\udc([89a-f][0-9a-f])')
+
+
+def argument_for_message(message):
+    message = SURROGATE_REPR_RE.sub(r'\1\\x\2', message)
+
+    return os.fsencode(message).decode(sys.getfilesystemencoding(),
+                                       'backslashreplace')
+
+
 # argparse exits with 2 on a wrong command line, which is corruption
 # here. The parsers of the commands are of this class as well.
 class VrfdirArgumentParser(argparse.ArgumentParser):
 
     # the message in the same format as the others
     def error(self, message):
+        message = argument_for_message(message)
         self.print_usage(sys.stderr)
         self.exit(EXIT_USAGE, 'Error: %s\nRun \'%s --help\' for the '
                   'instructions.\n' % (message, self.prog))

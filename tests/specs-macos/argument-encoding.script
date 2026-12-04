@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that an argument of a wrong command line which is valid UTF-8
+# is shown as it is in the message also in the C locale, like in
+# tests/specs/encoding.script: macOS has UTF-8 as the filesystem
+# encoding in every locale. On Linux and the BSDs it is ASCII there,
+# see tests/specs-bytenames. The rest is in tests/specs-unix.
+
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# usage ARGS...
+usage() {
+    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/vrfdir" "$@" \
+        > stdout.txt 2> stderr.txt
+    retval=$?
+    if [ $retval != 64 ]; then
+        echo Wrong exit value: $retval
+    fi
+    # nothing for the output of the command
+    cat stdout.txt
+    # The usage line and the list of the commands depend on the
+    # version of Python.
+    grep -v '^usage:' stderr.txt | sed 's/ (choose from .*//' >&2
+}
+
+utf8=$(printf 'x\303\244y')
+
+echo "utf-8 in the C locale"
+usage "$utf8"
+usage check --time-limit "$utf8"
+
+# cleanup
+rm -f stdout.txt stderr.txt

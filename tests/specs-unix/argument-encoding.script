@@ -1,0 +1,49 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that an argument of a wrong command line with bytes which are
+# not valid in the filesystem encoding has them as '\xNN' in the
+# message, like a name, and not as the '\udcNN' of Python. The sh of
+# Git for Windows cannot give such an argument to a Windows program.
+#
+# The C locale with ASCII as the encoding, where also valid UTF-8 is
+# such bytes, is in tests/specs-bytenames: macOS has UTF-8 as the
+# filesystem encoding in every locale.
+
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# usage ARGS...
+usage() {
+    "$@" > stdout.txt 2> stderr.txt
+    retval=$?
+    if [ $retval != 64 ]; then
+        echo Wrong exit value: $retval
+    fi
+    # nothing for the output of the command
+    cat stdout.txt
+    # The usage line and the list of the commands depend on the
+    # version of Python.
+    grep -v '^usage:' stderr.txt | sed 's/ (choose from .*//' >&2
+}
+
+invalid=$(printf 'x\377y')
+utf8=$(printf 'x\303\244y')
+
+echo "invalid bytes"
+usage "$SRCDIR/vrfdir" "$invalid"
+usage "$SRCDIR/vrfdir" init "$invalid"
+usage "$SRCDIR/vrfdir" list "--$invalid"
+usage "$SRCDIR/vrfdir" check --time-limit "$invalid"
+
+echo "utf-8 in utf-8"
+usage "$SRCDIR/vrfdir" "$utf8"
+usage "$SRCDIR/vrfdir" check --time-limit "$utf8"
+
+echo "a backslash is not an escape"
+usage "$SRCDIR/vrfdir" 'x\udcffy'
+
+# cleanup
+rm -f stdout.txt stderr.txt

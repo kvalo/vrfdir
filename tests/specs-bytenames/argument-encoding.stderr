@@ -1,0 +1,4 @@
+Error: argument COMMAND: invalid choice: 'x\xc3\xa4y'
+Run 'vrfdir --help' for the instructions.
+Error: argument -l/--time-limit: invalid time 'x\xc3\xa4y', use a number of seconds or numbers with the units d, h, m and s, for example 90, 10m or 1h30m
+Run 'vrfdir check --help' for the instructions.

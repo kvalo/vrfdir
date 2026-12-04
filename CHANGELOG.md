@@ -27,6 +27,11 @@ project adheres to [Semantic Versioning][semver].
   code page of the system (like cp1252) when stderr was not the
   console, and a character which the code page does not have as
   `\uNNNN`. stderr is now UTF-8 like stdout.
+- A wrong command line whose argument has bytes which are not valid
+  in the encoding of the file names shows them as `\xNN`, like a file
+  name in the other messages, and not as `\udcNN`. The error of
+  `--time-limit` shows the argument as it is and not escaped, also
+  when it has characters which are not ASCII.
 
 ## [0.3.0] - 2026-12-03
 
