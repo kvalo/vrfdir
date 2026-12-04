@@ -484,14 +484,20 @@ jobs:
           powershell -NoProfile -NonInteractive -Command \
             "Set-ItemProperty -Path $key -Name LongPathsEnabled -Value 0"
           # A new process has to see the change, otherwise the test
-          # would pass with the long paths still enabled.
+          # would pass with the long paths still enabled. The path
+          # which is not found is the expected result, any other error
+          # prints its traceback and fails the step.
           long="$RUNNER_TEMP/long/$(printf '%0250d' 0)"
           mkdir -p "$long"
-          if python -c 'import os, sys; os.listdir(sys.argv[1])' "$long"
-          then
-            echo "the long paths are still enabled" >&2
-            exit 1
-          fi
+          python -c '
+          import os, sys
+          try:
+              os.listdir(sys.argv[1])
+          except FileNotFoundError:
+              print("the long paths are disabled")
+          else:
+              sys.exit("the long paths are still enabled")
+          ' "$long"
           if [ "$COVERAGE" = true ]; then
             # adds to the data of the step before, and runs the unit
             # tests again
