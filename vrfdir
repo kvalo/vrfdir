@@ -3824,8 +3824,9 @@ exit codes:
 HELP_SCAN = '''\
 Go through all the files and the directories below the current
 directory and print the ones whose name is not valid in the encoding
-of the locale, each on its own line after the letter E. A directory
-ends with '/'. A file in such a directory is printed only when its
+of the file names, each on its own line after the letter E. It is
+the encoding of the locale, but UTF-8 on Windows. A directory ends
+with '/'. A file in such a directory is printed only when its
 own name is not valid either, renaming the directory fixes the rest.
 The last line is the number of the files which were found. A name
 with a newline is escaped, see 'vrfdir --help'.
@@ -3992,7 +3993,7 @@ def build_parser():
     parser_scan = subparsers.add_parser(
         'scan', formatter_class=raw, description=HELP_SCAN,
         help='find file names which are not valid in the encoding of the '
-        'locale')
+        'file names')
     parser_scan.set_defaults(func=cmd_scan)
 
     return parser
@@ -4000,10 +4001,11 @@ def build_parser():
 
 def run_command():
     # Write the file names as the bytes they have on the disk, also
-    # the names which are not valid in the encoding of the locale. On
-    # Windows this is UTF-8. Do not write the newline as '\r\n' there,
-    # also not in the messages and the help of argparse, so that the
-    # output is the same on every system.
+    # the names which are not valid in the filesystem encoding. It is
+    # the encoding of the locale, but UTF-8 on Windows, where the
+    # locale has the code page of the system. Do not write the newline
+    # as '\r\n' there, also not in the messages and the help of
+    # argparse, so that the output is the same on every system.
     sys.stdout.reconfigure(encoding=sys.getfilesystemencoding(),
                            errors=sys.getfilesystemencodeerrors(),
                            newline='\n')
