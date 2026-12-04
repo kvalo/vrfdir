@@ -30,6 +30,7 @@ jobs:
     # count, so it is repeated the next time until it passes. A run
     # started by hand always runs.
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions:
       actions: read
     outputs:

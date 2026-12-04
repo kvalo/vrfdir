@@ -10,6 +10,9 @@
 # - full.yml, daily when main has changed and by hand: every job, also
 #   the Python versions, Ubuntu 26.04, Linux ARM, Debian, macOS,
 #   OpenBSD, NetBSD and Windows ARM, and the coverage of every system.
+#
+# A job takes at most about 10 minutes (Windows ARM), timeout-minutes
+# stops one which hangs long before the 6 hours of GitHub.
 
 name: tests
 
@@ -37,6 +40,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Install pytest
@@ -74,6 +78,7 @@ jobs:
   lint:
     # Its own job, so that it runs at the same time as the tests.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Install tools
@@ -94,6 +99,7 @@ jobs:
   readonly-mount:
     # a real EROFS needs root to mount, ./check never uses it
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Run tests on a read-only mount
@@ -102,6 +108,7 @@ jobs:
   test-python:
     if: ${{ inputs.full }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -124,6 +131,7 @@ jobs:
     # escapes, so the tests which need that skip themselves, see
     # TODO.md.
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -139,6 +147,7 @@ jobs:
   test-arm:
     if: ${{ inputs.full }}
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -157,6 +166,7 @@ jobs:
     # releases (bookworm has Python 3.11, the oldest which vrfdir
     # supports).
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -200,6 +210,7 @@ jobs:
   test-macos:
     if: ${{ inputs.full }}
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -237,6 +248,7 @@ jobs:
   test-freebsd:
     # GitHub has no BSD runners, the tests run in a VM.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: cross-platform-actions/action@v1.8.0
@@ -296,6 +308,7 @@ jobs:
     if: ${{ inputs.full }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: cross-platform-actions/action@v1.8.0
@@ -348,6 +361,7 @@ jobs:
     if: ${{ inputs.full }}
     # See test-freebsd.
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: cross-platform-actions/action@v1.8.0
@@ -404,6 +418,7 @@ jobs:
                 '["windows-latest", "windows-11-arm"]' ||
                 '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     defaults:
       run:
         # The tests are sh scripts, cmdspecs runs them with the sh of
@@ -472,6 +487,7 @@ jobs:
             test-windows]
     if: ${{ !cancelled() && inputs.full }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
