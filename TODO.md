@@ -209,3 +209,29 @@ How to test it in CI:
   mounts it and runs status and check. An image for Windows has to be
   a VHD (`qemu-img convert -O vpc`), `Mount-DiskImage` does not
   mount a raw image.
+
+## scan in a locale which is not UTF-8
+
+scan prints the names which are not valid in the encoding of the file
+names. On Linux and the BSDs that is the encoding of the locale, and
+in an 8-bit locale like `fi_FI.ISO-8859-1` every byte is valid, so
+scan finds nothing, although such names are not UTF-8 and look wrong
+on every other system and in `manifest.json` (where they are escaped).
+That is what its help says, but the use of scan is to find the names
+which make trouble elsewhere. Decide whether it should check that the
+bytes of a name are valid UTF-8 instead. That is a change of the
+behaviour and of the help, and needs a test in
+`tests/specs-bytenames/` with such a locale, which not every system
+has (`locale -a`).
+
+## an unpaired surrogate in a name on Windows
+
+NTFS allows a name with an unpaired UTF-16 surrogate. Python gives it
+as a string with a lone surrogate, the filesystem encoding is UTF-8
+with `surrogatepass`, and stdout writes it as the three bytes of the
+surrogate, which are not valid UTF-8. In a pipe that is the bytes of
+the name as Python sees them, but in a real console it may show as
+replacement characters, and `manifest.json` has it as escaped bytes.
+Check with `tests/console` on Windows what the user sees, and whether
+the name works in every command (add, status, check, export). Only CI
+can run it.
