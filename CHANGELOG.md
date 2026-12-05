@@ -26,7 +26,8 @@ project adheres to [Semantic Versioning][semver].
   line `cancel` on stdin stops it like Ctrl-C. FORMAT.md describes
   it.
 - `vrfdir-gui`, a graphical user interface with PySide6 (Qt 6), which
-  runs vrfdir with `--json`.
+  runs vrfdir with `--json`. It shows all the files of the repository
+  with their differences in one table.
 
 ### Fixed
 

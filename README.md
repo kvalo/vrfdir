@@ -207,17 +207,25 @@ in its own directory, so keep the two files together:
     ./vrfdir-gui ~/photos
 
 Open… selects the directory, and offers to create a repository when
-there is none. Status, Check (with an optional time limit), Add all,
-Add… (the new files below a directory), Refresh…, Upgrade, List and
-Scan run the command of the same name, and the files it finds are
-in the table, with the letter of the command (hover over it for its
-meaning). Refresh… first shows what it would do and asks, also
-whether to store only the new modification times. A right click on
-selected files adds the new ones or refreshes the changed ones.
-Cancel stops a command like Ctrl-C, what it has done so far is
-saved. Quit (Ctrl+Q) closes the window, and asks first when a command
-is running. The information of the repository is at the top, the
-summaries, the errors and the warnings at the bottom.
+there is none. The table shows all the files of the repository, the
+added ones with their size, modification time and checksum, and the
+letter of `status` in front of the ones which differ, also the ones
+which are not added (hover over a letter for its meaning). It is read
+when the directory is opened and after every command. Files which
+change outside of the window are read with Reload (F5). The columns
+can be resized, and a click on a title sorts by it.
+
+Check (with an optional time limit), Add all, Add… (the new files
+below a directory), Refresh…, Upgrade and Scan run the command of the
+same name. A file which Check has found corrupted keeps its `M` until
+a check without a time limit finds it fine or it is refreshed.
+Refresh… first shows what it would do and asks, also whether to store
+only the new modification times. A right click on selected files adds
+the new ones or refreshes the changed ones. Cancel stops a command
+like Ctrl-C, what it has done so far is saved. Quit (Ctrl+Q) closes
+the window, and asks first when a command is running. The information
+of the repository is at the top, what the commands did, the errors and
+the warnings at the bottom.
 
 ### Output for other programs
 

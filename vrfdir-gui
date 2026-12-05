@@ -47,8 +47,8 @@ CODES = {
     'D': 'the file is deleted',
     'C': 'the name is not a regular file anymore',
     '?': 'the file is not added',
-    'M': 'the content of the file has changed: corruption, or an edit '
-         'if the modification time has changed too',
+    'M': 'the last check found that the content of the file has changed: '
+         'corruption, or an edit if the modification time has changed too',
     'E': 'the name is not valid in the encoding of the file names',
 }
 
@@ -59,9 +59,7 @@ DONE = {
     'refresh': 'Repository refreshed',
     'status': 'No differences',
     'check': 'All checksums match',
-    'list': 'Files listed',
     'upgrade': 'Repository is up to date',
-    'info': 'Information read',
     'scan': 'Scan done',
 }
 
@@ -78,6 +76,10 @@ COLORS = {
     'warning': QColor('#b35c00'),
     'command': QColor('#6b6b6b'),
 }
+
+# what is run to read the files of the table and the information of the
+# repository, in this order
+READ_STEPS = ('info', 'list', 'status')
 
 # the columns of the table
 COLUMNS = ['', 'Name', 'Size', 'Modified', 'Checksum']
@@ -340,18 +342,21 @@ class Runner(QObject):
 
 class Row:
     '''A file of the table. name is the one of the JSON, code the letter
-    of a file event, the others are of an entry event.'''
+    of status, modified whether check has found it corrupted, the
+    others are of an entry event of list.'''
 
-    def __init__(self, name, code='', size=None, mtime=None, checksum=''):
+    def __init__(self, name, code='', size=None, mtime=None, checksum='',
+                 modified=False):
         self.name = name
         self.code = code
+        self.modified = modified
         self.size = size
         self.mtime = mtime
         self.checksum = checksum
 
     def text(self, column):
         if column == CODE_COLUMN:
-            return self.code
+            return self.letters()
         if column == NAME_COLUMN:
             return display_name(self.name)
         if column == SIZE_COLUMN:
@@ -360,6 +365,9 @@ class Row:
             return format_time(self.mtime)
         return self.checksum
 
+    def letters(self):
+        return ('M' if self.modified else '') + self.code
+
     # what the column is sorted by, the names in the order of vrfdir
     def key(self, column):
         if column == NAME_COLUMN:
@@ -367,6 +375,44 @@ class Row:
         if column == SIZE_COLUMN:
             return -1 if self.size is None else self.size
         return self.text(column)
+
+
+# The rows of the table: the entries of list and the letters of status,
+# {name: letter}, also of the files which are not added, in the order
+# of vrfdir. marks are the files which check has found corrupted, which
+# status cannot see, as {name: checksum or None when it is not known
+# yet}. A mark whose entry is gone or has another checksum is removed.
+def merge(entries, codes, marks):
+    rows = {entry['name']: Row(entry['name'], size=entry['size'],
+                               mtime=entry['mtime'],
+                               checksum=entry['checksum'])
+            for entry in entries}
+
+    for name in list(marks):
+        row = rows.get(name)
+        if row is None or marks[name] not in (None, row.checksum):
+            del marks[name]
+        else:
+            marks[name] = row.checksum
+            row.modified = True
+
+    for (name, code) in codes.items():
+        if name not in rows:
+            rows[name] = Row(name)
+        rows[name].code = code
+
+    return sorted(rows.values(), key=lambda row: row.key(NAME_COLUMN))
+
+
+class Reading:
+    '''What has been read of the files so far, see MainWindow.reload().'''
+
+    def __init__(self, explicit):
+        # the user asked for it, the result of status is shown
+        self.explicit = explicit
+        self.cancelled = False
+        self.entries = []
+        self.codes = {}
 
 
 class FilesModel(QAbstractTableModel):
@@ -402,7 +448,8 @@ class FilesModel(QAbstractTableModel):
 
         if role == Qt.ToolTipRole:
             if column in (CODE_COLUMN, NAME_COLUMN):
-                return CODES.get(row.code)
+                return '\n'.join(CODES[c] for c in row.letters()
+                                 if c in CODES) or None
             if column == SIZE_COLUMN and row.size is not None:
                 return '%d bytes' % row.size
 
@@ -432,18 +479,15 @@ class FilesModel(QAbstractTableModel):
         self.endResetModel()
 
     def clear(self):
-        self.order = None
-        self.change(self.rows.clear)
+        self.set_rows([])
 
-    # a new row at the end, also when the others are sorted
-    def append(self, row):
-        self.rows.append(row)
+    # new rows, sorted like the old ones
+    def set_rows(self, rows):
+        def replace():
+            self.rows = list(rows)
+            self.sort_rows()
 
-        if self.matches(row):
-            end = len(self.visible)
-            self.beginInsertRows(QModelIndex(), end, end)
-            self.visible.append(row)
-            self.endInsertRows()
+        self.change(replace)
 
     def set_filter(self, text):
         self.filter = text.casefold()
@@ -451,9 +495,15 @@ class FilesModel(QAbstractTableModel):
 
     def sort(self, column, order=Qt.AscendingOrder):
         self.order = (column, order)
-        self.change(lambda: self.rows.sort(
-            key=lambda row: row.key(column),
-            reverse=order == Qt.DescendingOrder))
+        self.change(self.sort_rows)
+
+    def sort_rows(self):
+        if self.order is None:
+            return
+
+        (column, order) = self.order
+        self.rows.sort(key=lambda row: row.key(column),
+                       reverse=order == Qt.DescendingOrder)
 
 
 class FilesView(QTableView):
@@ -494,15 +544,6 @@ class FilesView(QTableView):
         if not self.fitting:
             self.resized_by_user = True
 
-    # the columns of list, the others have only the letter and the name
-    def show_columns(self, entries):
-        self.fitting = True
-        self.setColumnHidden(CODE_COLUMN, entries)
-        for column in (SIZE_COLUMN, MTIME_COLUMN, CHECKSUM_COLUMN):
-            self.setColumnHidden(column, not entries)
-        self.fitting = False
-        self.fit()
-
     def fit(self):
         if self.resized_by_user:
             return
@@ -535,15 +576,21 @@ class MainWindow(QMainWindow):
         self.runner.event.connect(self.on_event)
         self.runner.finished.connect(self.on_finished)
 
-        # the running command: its name, whether it is shown in the
-        # status bar and the function called with the exit code
+        # the running command: its name, its arguments and the function
+        # called with the exit code
         self.command = None
-        self.dry_run = False
-        self.shown = True
+        self.args = []
         self.after = None
+
+        # a Reading while the files are read, then command is the step
+        self.reading = None
 
         # the summaries of the last command, for the refresh question
         self.summaries = []
+        # the files which the running command has found corrupted
+        self.found = set()
+        # the files which check has found corrupted, see merge()
+        self.marks = {}
 
         # no new command after the window was closed
         self.closed = False
@@ -573,9 +620,10 @@ class MainWindow(QMainWindow):
                'Open a directory with a repository', QKeySequence.Open)
         action('init', 'Init', self.action_init,
                'Create a repository in the directory')
+        action('reload', 'Reload', self.action_reload,
+               'Read the files again, for the changes made outside of '
+               'vrfdir-gui', 'F5')
         toolbar.addSeparator()
-        action('status', 'Status', self.action_status,
-               'Quick check of the names, the sizes and the times', 'F5')
         action('check', 'Check', self.action_check,
                'Read every file and verify its checksum')
         self.time_limit = QLineEdit()
@@ -595,8 +643,6 @@ class MainWindow(QMainWindow):
         action('upgrade', 'Upgrade', self.action_upgrade,
                'Upgrade a repository of an older vrfdir')
         toolbar.addSeparator()
-        action('list', 'List', self.action_list,
-               'List the added files with their checksums')
         action('scan', 'Scan', self.action_scan,
                'Find names which are not valid in the encoding of the '
                'file names')
@@ -639,7 +685,6 @@ class MainWindow(QMainWindow):
         header.sectionClicked.connect(self.sort)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.context_menu)
-        self.table.show_columns(False)
 
         files = QWidget()
         layout = QVBoxLayout(files)
@@ -668,15 +713,18 @@ class MainWindow(QMainWindow):
         self.progress.setRange(0, 100)
         self.progress.setMinimumWidth(400)
         self.progress.hide()
+        self.reading_label = QLabel('Reading the files…')
+        self.reading_label.hide()
         self.statusBar().addWidget(self.result, 1)
+        self.statusBar().addPermanentWidget(self.reading_label)
         self.statusBar().addPermanentWidget(self.progress)
 
     def update_actions(self):
         running = self.runner.running()
         repo = self.root is not None and not running
 
-        for key in ('status', 'check', 'add_all', 'add', 'refresh',
-                    'upgrade', 'list'):
+        for key in ('reload', 'check', 'add_all', 'add', 'refresh',
+                    'upgrade'):
             self.actions[key].setEnabled(repo)
 
         self.actions['open'].setEnabled(not running)
@@ -721,89 +769,168 @@ class MainWindow(QMainWindow):
             return 'times'
         return None
 
-    # Run a vrfdir command. shown is False for the information which is
-    # read after each command, it keeps the files and the result of
-    # that command. after is called with the exit code.
-    def run(self, args, after=None, cwd=None, shown=True):
+    # Run a command of vrfdir. after is called with the exit code. The
+    # files are read again when it has ended.
+    def run(self, args, after=None, cwd=None):
         cwd = cwd or self.root
         # never in the current directory of the GUI by accident
         assert cwd is not None, 'no directory for vrfdir %s' % args[0]
 
-        self.command = args[0]
-        self.dry_run = '--dry-run' in args
-        self.shown = shown
+        self.reading = None
+        self.args = args
         self.after = after
         self.summaries = []
+        self.found = set()
 
-        if shown:
-            self.table.horizontalHeader().setSortIndicatorShown(False)
-            self.model.clear()
-            self.table.show_columns(self.command == 'list')
-            self.messages.clear()
-            self.add_message('vrfdir ' + ' '.join(args), 'command')
-            self.result.setText('Running vrfdir %s…' % self.command)
-            self.result.setStyleSheet('')
+        self.messages.clear()
+        self.add_message('vrfdir ' + ' '.join(args), 'command')
+        self.result.setText('Running vrfdir %s…' % args[0])
+        self.result.setStyleSheet('')
+
+        self.start(args, cwd)
+
+    def start(self, args, cwd):
+        self.command = args[0]
 
         try:
             self.runner.start(args, cwd)
         except OSError as e:
             self.add_message('cannot run vrfdir: %s' % (e.strerror or e),
                              'error')
-            self.result.setText('Error')
+            self.show_result('Error', EXIT_ERROR)
+            self.end_reading()
             return
 
+        self.update_actions()
+
+    # Read the files of the table and the information of the
+    # repository, one of READ_STEPS after the other. The table changes
+    # once, at the end. explicit when the user asked for it and not
+    # after a command, whose result stays then.
+    def reload(self, explicit=False):
+        self.reading = Reading(explicit)
+        self.reading_label.show()
+        self.start([READ_STEPS[0]], self.root)
+
+    def end_reading(self):
+        self.reading = None
+        self.reading_label.hide()
         self.update_actions()
 
     def on_event(self, event):
         kind = event['event']
 
         if kind == 'file':
-            self.add_row(event['name'], code=event['code'])
+            self.on_file(event['name'], event['code'])
         elif kind == 'entry':
-            self.add_row(event['name'], size=event['size'],
-                         mtime=event['mtime'], checksum=event['checksum'])
+            # only list writes them, while the files are read
+            if self.reading is not None:
+                self.reading.entries.append(event)
         elif kind == 'summary':
             self.summaries.append(event['text'])
             self.add_message(event['text'], 'summary')
         elif kind == 'message':
-            self.add_message(event['text'], event['level'])
+            # the steps of a reading tell the same errors, also the
+            # ones which the command before has told
+            self.add_message(event['text'], event['level'],
+                             once=self.reading is not None)
         elif kind == 'progress':
             self.show_progress(event)
         elif kind == 'info':
             self.show_info(event)
         # end and the events of a newer vrfdir are not needed
 
+    def on_file(self, name, code):
+        if self.reading is not None:
+            self.reading.codes[name] = code
+            return
+
+        # what a command did or would do, the table has only the state
+        self.add_message('%s %s' % (code, display_name(name)), 'file')
+
+        if code == 'M' and self.command in ('check', 'upgrade'):
+            self.found.add(name)
+
+    def show_result(self, text, code):
+        color = {EXIT_OK: '#2e7d32', EXIT_DIFFERENCES: '#b35c00'}.get(
+            code, '#c62828')
+        self.result.setText(text)
+        self.result.setStyleSheet('color: %s; font-weight: bold' % color)
+
     def on_finished(self, code, problem):
-        command = self.command
-        shown = self.shown
-        after = self.after
-        self.after = None
         self.progress.hide()
 
         if problem:
             self.add_message(problem, 'error')
 
+        if self.reading is None:
+            self.end_command(code, problem)
+        else:
+            self.end_step(code, problem)
+
+    def end_command(self, code, problem):
+        command = self.command
+        after = self.after
+        self.after = None
+
+        if command in ('check', 'upgrade'):
+            # only a check which has read every file replaces the marks
+            if self.args == ['check'] and not problem and code in (
+                    EXIT_OK, EXIT_CORRUPTION):
+                self.marks.clear()
+            self.marks.update(dict.fromkeys(self.found))
+
         if problem:
             # the exit code is not one of vrfdir
-            self.result.setText('vrfdir failed')
-            self.result.setStyleSheet('color: #c62828; font-weight: bold')
-        elif shown or code != EXIT_OK:
-            text = describe(command, code, self.dry_run)
-            self.result.setText(text)
-            color = {EXIT_OK: '#2e7d32', EXIT_DIFFERENCES: '#b35c00'}.get(
-                code, '#c62828')
-            self.result.setStyleSheet('color: %s; font-weight: bold' %
-                                      color)
+            self.show_result('vrfdir failed', EXIT_ERROR)
+        else:
+            self.show_result(describe(command, code, '--dry-run' in self.args),
+                             code)
 
         self.update_actions()
 
-        if after is not None:
+        if after is not None and not self.closed:
             after(code)
 
-        # the times and the numbers which the command changed
-        if (command not in ('info', 'scan') and self.root is not None and
+        # scan changes nothing
+        if (command != 'scan' and self.root is not None and
                 not self.runner.running() and not self.closed):
-            self.run(['info'], shown=False)
+            self.reload()
+
+    def end_step(self, code, problem):
+        reading = self.reading
+        step = self.command
+
+        if problem:
+            self.show_result('vrfdir failed', EXIT_ERROR)
+        elif reading.cancelled or code == EXIT_INTERRUPTED:
+            self.add_message('the files were not read, press F5 to read them',
+                             'warning')
+            self.show_result('Cancelled', EXIT_INTERRUPTED)
+        elif step != READ_STEPS[-1]:
+            if code == EXIT_OK:
+                following = READ_STEPS[READ_STEPS.index(step) + 1]
+                self.start([following], self.root)
+                return
+
+            # for example a damaged manifest.json, what the table has
+            # may not be true anymore
+            self.model.clear()
+            self.show_result(describe(step, code), code)
+        else:
+            # also after an error of status, with what it could read
+            rows = merge(reading.entries, reading.codes, self.marks)
+            self.reset_table(lambda: self.model.set_rows(rows))
+
+            if code not in (EXIT_OK, EXIT_DIFFERENCES):
+                self.show_result(describe(step, code), code)
+            elif reading.explicit and self.marks:
+                self.show_result('Corrupt files found by the last check',
+                                 EXIT_CORRUPTION)
+            elif reading.explicit:
+                self.show_result(describe(step, code), code)
+
+        self.end_reading()
 
     # a click on a column sorts by it, the next one the other way
     def sort(self, column):
@@ -817,9 +944,6 @@ class MainWindow(QMainWindow):
         self.reset_table(lambda: self.model.sort(column, order))
         header.setSortIndicator(column, order)
         header.setSortIndicatorShown(True)
-
-    def add_row(self, name, **fields):
-        self.model.append(Row(name, **fields))
 
     def apply_filter(self):
         self.reset_table(
@@ -851,8 +975,12 @@ class MainWindow(QMainWindow):
         self.table.selectionModel().select(
             selection, QItemSelectionModel.Select | QItemSelectionModel.Rows)
 
-    def add_message(self, text, level):
+    # once leaves out a message which is already there
+    def add_message(self, text, level, once=False):
         prefix = {'error': 'Error: ', 'warning': 'Warning: '}.get(level, '')
+        if once and self.messages.findItems(prefix + text, Qt.MatchExactly):
+            return
+
         item = QListWidgetItem(prefix + text)
         if level in COLORS:
             item.setForeground(COLORS[level])
@@ -929,6 +1057,7 @@ class MainWindow(QMainWindow):
         path = os.path.abspath(path)
         self.directory = path
         self.root = find_repo_root(path)
+        self.marks.clear()
         self.model.clear()
         self.messages.clear()
         self.result.setText('')
@@ -948,7 +1077,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle('%s - vrfdir' % self.root)
         self.clear_info(self.root)
         self.update_actions()
-        self.run(['info'], shown=False)
+        self.reload(explicit=True)
 
     def action_open(self):
         path = self.ask_directory('Open a directory',
@@ -965,8 +1094,10 @@ class MainWindow(QMainWindow):
 
         self.run(['init'], after=done, cwd=self.directory)
 
-    def action_status(self):
-        self.run(['status'])
+    def action_reload(self):
+        self.messages.clear()
+        self.result.setText('')
+        self.reload(explicit=True)
 
     def action_check(self):
         limit = self.time_limit.text().strip()
@@ -1014,26 +1145,31 @@ class MainWindow(QMainWindow):
     def action_upgrade(self):
         self.run(['upgrade'])
 
-    def action_list(self):
-        self.run(['list'])
-
     def action_scan(self):
         self.run(['scan'], cwd=self.directory)
 
     def action_cancel(self):
-        self.runner.cancel()
+        self.cancel()
         self.result.setText('Cancelling…')
+
+    def cancel(self):
+        if self.reading is not None:
+            # also when it comes too late for the running step
+            self.reading.cancelled = True
+
+        self.runner.cancel()
 
     def closeEvent(self, event):
         if self.runner.running():
-            if not self.ask_yes_no('A command is running',
-                                   'Cancel vrfdir %s and quit? What it has '
-                                   'done so far is saved.' % self.command):
+            # the reading of the files changes nothing, no question
+            if self.reading is None and not self.ask_yes_no(
+                    'A command is running', 'Cancel vrfdir %s and quit? '
+                    'What it has done so far is saved.' % self.command):
                 event.ignore()
                 return
 
             self.closed = True
-            self.runner.cancel()
+            self.cancel()
             self.runner.wait()
 
         self.closed = True
