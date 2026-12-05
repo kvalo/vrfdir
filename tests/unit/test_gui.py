@@ -359,7 +359,7 @@ def test_runner_wait(gui, tmp_path):
 def test_window_before_a_directory(window):
     w = window()
 
-    assert w.enabled() == {'open'}
+    assert w.enabled() == {'open', 'quit'}
 
 
 def test_open(window, repo):
@@ -377,7 +377,8 @@ def test_open(window, repo):
     assert w.info('created') == '2026-01-01 00:00:00 UTC by vrfdir test'
     assert w.info('full_check') == 'never'
     assert w.enabled() == {'open', 'status', 'check', 'add_all', 'add',
-                           'refresh', 'upgrade', 'list', 'scan'}
+                           'refresh', 'upgrade', 'list', 'scan',
+                           'quit'}
     # the information is not a result of its own
     assert w.result() == ''
     assert w.files() == []
@@ -401,7 +402,7 @@ def test_open_without_a_repository(window, tmp_path):
 
     assert w.root is None
     assert w.info('directory') == '%s (no repository)' % tmp_path
-    assert w.enabled() == {'open', 'init', 'scan'}
+    assert w.enabled() == {'open', 'init', 'scan', 'quit'}
     assert not (tmp_path / '.vrfdir').exists()
 
 
@@ -753,7 +754,7 @@ def test_progress_and_cancel(window, gui, tmp_path):
     w.update_actions()
 
     w.action_check()
-    assert w.enabled() == {'cancel'}
+    assert w.enabled() == {'cancel', 'quit'}
 
     deadline = time.monotonic() + TIMEOUT
     while w.progress.isHidden() and time.monotonic() < deadline:
@@ -815,6 +816,34 @@ def test_close_while_running(window, gui, tmp_path):
 
     # no information is read after the close
     gui.app.processEvents()
+    assert not w.runner.running()
+
+
+def test_quit(window):
+    w = window()
+    w.show()
+
+    w.actions['quit'].trigger()
+
+    assert not w.isVisible()
+    assert w.actions['quit'].shortcut().toString() == 'Ctrl+Q'
+
+
+def test_quit_while_running(window, gui, tmp_path):
+    runner = fake(gui, tmp_path, 'sys.stdin.readline()\n' +
+                  event('end', exit=130) + 'sys.exit(130)\n')
+    w = window(runner)
+    w.root = str(tmp_path)
+    w.answers['yes_no'] = [False, True]
+    w.show()
+    w.action_status()
+
+    w.actions['quit'].trigger()
+    assert w.isVisible()
+    assert w.runner.running()
+
+    w.actions['quit'].trigger()
+    assert not w.isVisible()
     assert not w.runner.running()
 
 

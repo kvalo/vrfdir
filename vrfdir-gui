@@ -417,6 +417,9 @@ class MainWindow(QMainWindow):
         action('cancel', 'Cancel', self.action_cancel,
                'Stop the command, what was done so far is saved',
                'Escape')
+        toolbar.addSeparator()
+        # not QKeySequence.Quit, Windows has no key for it
+        action('quit', 'Quit', self.close, 'Close vrfdir-gui', 'Ctrl+Q')
 
         # the information of the repository
         self.info_box = QGroupBox('Repository')

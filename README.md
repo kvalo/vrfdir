@@ -215,7 +215,8 @@ meaning). Refresh… first shows what it would do and asks, also
 whether to store only the new modification times. A right click on
 selected files adds the new ones or refreshes the changed ones.
 Cancel stops a command like Ctrl-C, what it has done so far is
-saved. The information of the repository is at the top, the
+saved. Quit (Ctrl+Q) closes the window, and asks first when a command
+is running. The information of the repository is at the top, the
 summaries, the errors and the warnings at the bottom.
 
 ### Output for other programs
