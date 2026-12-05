@@ -720,7 +720,8 @@ class MainWindow(QMainWindow):
         names = []
         for index in self.table.selectionModel().selectedRows():
             row = index.row()
-            if self.table.item(row, CODE_COLUMN).text() in codes:
+            code = self.table.item(row, CODE_COLUMN).text()
+            if code and code in codes:
                 names.append(self.table.item(row, NAME_COLUMN).data(
                     Qt.UserRole))
         return names

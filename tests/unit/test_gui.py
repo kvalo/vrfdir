@@ -708,6 +708,18 @@ def test_context_menu_without_a_selection(window, repo):
     assert w.make_context_menu().isEmpty()
 
 
+# the files of list have no letter, there is nothing to do with them
+def test_context_menu_of_a_listed_file(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('list')
+
+    w.table.selectRow(0)
+
+    assert w.make_context_menu().isEmpty()
+
+
 def test_upgrade(window, repo):
     w = window()
     w.open_directory(str(repo))
