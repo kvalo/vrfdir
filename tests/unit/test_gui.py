@@ -203,7 +203,7 @@ def event(kind, **fields):
 PARTIAL = ['check', '--time-limit', '0']
 
 PROGRESS = dict(title='Checking', files=1, files_total=2, size=5,
-                size_total=10, unread=0, elapsed=0.5, limit=None,
+                size_total=10, unread=0, elapsed=0.5, left=None, limit=None,
                 percent=50, done=False)
 
 
@@ -341,6 +341,10 @@ def test_progress_text(gui):
         'Checking: %p% (1/2 files, 5 B of 10 B)'
     assert gui.progress_text(dict(PROGRESS, limit=60)) == \
         'Checking: %p% (1 files, 5 B)'
+    assert gui.progress_text(dict(PROGRESS, left=3.5)) == \
+        'Checking: %p% (1/2 files, 5 B of 10 B, 3s left)'
+    assert gui.progress_text(dict(PROGRESS, limit=60, left=59)) == \
+        'Checking: %p% (1 files, 5 B, 59s left)'
 
 
 # the runner

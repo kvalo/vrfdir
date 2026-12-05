@@ -273,17 +273,18 @@ def describe(command, code):
 
 # The text of a progress event for the progress bar, %p is its percent.
 def progress_text(event):
-    text = '%s: %%p%%' % event['title']
-
     if event['limit'] is None:
-        text += ' (%d/%d files, %s of %s)' % (
+        details = '%d/%d files, %s of %s' % (
             event['files'], event['files_total'],
             format_size(event['size']), format_size(event['size_total']))
     else:
-        text += ' (%d files, %s)' % (event['files'],
-                                     format_size(event['size']))
+        details = '%d files, %s' % (event['files'],
+                                    format_size(event['size']))
 
-    return text
+    if event['left'] is not None:
+        details += ', %s left' % format_duration(event['left'])
+
+    return '%s: %%p%% (%s)' % (event['title'], details)
 
 
 class Runner(QObject):
