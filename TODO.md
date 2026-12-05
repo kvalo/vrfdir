@@ -244,3 +244,15 @@ too little room, and the panel of the Changed and the New tab cuts
 its text. Make the information of the repository smaller, for example
 fewer lines, a box which can be collapsed or a part of the splitter,
 so that the files get the room.
+
+## a console window of vrfdir on Windows
+
+vrfdir-gui runs vrfdir with QProcess, which should start it without a
+window of its own when vrfdir-gui has no console (started with
+pythonw or from the Start menu): Qt then gives `CREATE_NO_WINDOW`
+itself. Started from a console, vrfdir shares it. CI runs the tests
+offscreen and cannot see a window, so check on a real Windows desktop
+that no console window flashes when the files are read or a command
+runs, both with pythonw and from a console. If one does, give
+`CREATE_NO_WINDOW` with `setCreateProcessArgumentsModifier()`, if
+PySide6 has it.
