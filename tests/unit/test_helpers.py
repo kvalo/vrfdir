@@ -357,3 +357,57 @@ def test_write_temp_file_is_not_executable(vrfdir, tmp_path):
 
     mode = os.stat(path).st_mode
     assert mode & 0o777 == 0o664
+
+
+@pytest.mark.parametrize('data, paths', [
+    (b'a\0b c\0', ['a', 'b c']),
+    # the last one without a NUL
+    (b'a\0dir/b', ['a', 'dir/b']),
+    (b'new\nline\0', ['new\nline']),
+    # an empty path is refused later, like an empty argument
+    (b'a\0\0b\0', ['a', '', 'b']),
+])
+def test_read_files_from(vrfdir, tmp_path, data, paths):
+    path = tmp_path / 'list'
+    path.write_bytes(data)
+
+    assert vrfdir.read_files_from(str(path)) == paths
+
+
+@pytest.mark.skipif(sys.platform == 'win32',
+                    reason='a name of Windows is not bytes')
+def test_read_files_from_bytes(vrfdir, tmp_path):
+    path = tmp_path / 'list'
+    path.write_bytes(b'\xff\0')
+
+    assert vrfdir.read_files_from(str(path)) == [os.fsdecode(b'\xff')]
+
+
+@pytest.mark.skipif(sys.platform != 'win32',
+                    reason='a name of Windows is not bytes')
+def test_read_files_from_not_utf8(vrfdir, tmp_path):
+    path = tmp_path / 'list'
+    path.write_bytes(b'a\0\xff\0')
+
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        vrfdir.read_files_from(str(path))
+
+    assert str(e.value).endswith(': a path is not valid UTF-8')
+
+
+@pytest.mark.parametrize('data', [b'', b'\0'])
+def test_read_files_from_no_paths(vrfdir, tmp_path, data):
+    path = tmp_path / 'list'
+    path.write_bytes(data)
+
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        vrfdir.read_files_from(str(path))
+
+    assert str(e.value).endswith(' has no paths')
+
+
+def test_read_files_from_missing(vrfdir, tmp_path):
+    with pytest.raises(vrfdir.VrfdirError) as e:
+        vrfdir.read_files_from(str(tmp_path / 'list'))
+
+    assert str(e.value).startswith('cannot read the list ')

@@ -36,6 +36,15 @@ vrfdir refresh: modification times are the same
 vrfdir refresh: exit value 0
 vrfdir refresh: names and content are the same
 vrfdir refresh: modification times are the same
+vrfdir add: exit value 0
+vrfdir add: names and content are the same
+vrfdir add: modification times are the same
+vrfdir refresh: exit value 0
+vrfdir refresh: names and content are the same
+vrfdir refresh: modification times are the same
+vrfdir add: exit value 3
+vrfdir add: names and content are the same
+vrfdir add: modification times are the same
 
 the same with the output as JSON
 vrfdir --json: exit value 0

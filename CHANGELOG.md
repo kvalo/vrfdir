@@ -25,6 +25,9 @@ project adheres to [Semantic Versioning][semver].
   check of each file), the summary lines with their numbers, the
   errors and the warnings, the progress and the exit code. The line
   `cancel` on stdin stops it like Ctrl-C. FORMAT.md describes it.
+- `-T`/`--files-from LIST` of `add` and `refresh` reads the paths
+  from the file LIST, each ending with a NUL byte as `find -print0`
+  writes them, also together with the FILE arguments.
 - `vrfdir-gui`, a graphical user interface with PySide6 (Qt 6), which
   runs vrfdir with `--json`. It shows all the files of the repository
   with their differences in one table.

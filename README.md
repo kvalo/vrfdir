@@ -90,6 +90,13 @@ Create the repository and add all the files:
     $ vrfdir add .
     Adding files: 100% (3/3 files, 12 B of 12 B, 12 B/s, 1s)
 
+`add` and `refresh` also read the paths from a file with
+`--files-from`, each ending with a NUL byte, for more paths than fit
+on a command line:
+
+    $ find . -name '*.jpg' -print0 > ../list
+    $ vrfdir add --files-from ../list
+
 Later, check that the files have not changed. `status` is the quick
 check which compares only the names, the sizes and the modification
 times, `check` reads every file and compares the checksum:

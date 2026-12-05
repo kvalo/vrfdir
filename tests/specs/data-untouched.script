@@ -87,6 +87,10 @@ run check --quiet --time-limit 0s
 run upgrade --quiet
 run refresh --quiet --dry-run .
 run refresh --quiet .
+printf 'a\0dir\0' > ../list
+run add --quiet --files-from ../list
+run refresh --quiet --files-from ../list
+run add --quiet --files-from ../no-such-list
 
 echo
 echo the same with the output as JSON
@@ -248,4 +252,4 @@ untouched "add with enolck-lock"
 
 # cleanup
 cd "$DATADIR" || exit 1
-rm -fr data ref before after out manifest.good d.orig
+rm -fr data ref before after out manifest.good d.orig list

@@ -3661,6 +3661,14 @@ repository, with the size, the modification time of the file and the
 time of the add. With a directory all the files below it are added,
 'vrfdir add .' adds everything.
 
+With --files-from LIST the paths are read from the file LIST, as
+many as needed, in addition to the FILEs. Every path in it ends with
+a NUL byte, as 'find -print0' writes them, so a path can have any
+character, also a newline:
+
+  find photos -name '*.jpg' -print0 > ../list
+  vrfdir add --files-from ../list
+
 The files which are already added are skipped and not read again, so
 the same command also adds the files which have appeared since the
 last time. An added file which has changed is not updated, see
@@ -3702,8 +3710,9 @@ exit codes:
        anymore, or its size or its modification time has changed,
        nothing was added
   3    error: a file or a directory could not be read, a file changed
-       while it was read, a path cannot be added, the repository is
-       missing, cannot be read or cannot be written, or another
+       while it was read, a path cannot be added, the list of
+       --files-from cannot be read or has no paths, the repository
+       is missing, cannot be read or cannot be written, or another
        vrfdir is changing the repository
   64   wrong command line
   130  interrupted, the checksums calculated so far were saved
@@ -3728,6 +3737,10 @@ With a directory all the added files below it are refreshed,
 can be named as well. A path which has no added files is an error
 and nothing is changed. The files which are not added are not added,
 use 'vrfdir add' for them.
+
+With --files-from LIST the paths are read from the file LIST, in
+addition to the FILEs, each ending with a NUL byte like in 'vrfdir
+add'.
 
 An older vrfdir could add names which are outside of the repository
 or inside .vrfdir. No path can name them, only 'vrfdir refresh .'
@@ -3777,7 +3790,8 @@ exit codes:
   1    differences: with --dry-run, something would be changed, also
        with --times-only
   3    error: a file or a directory could not be read, a file changed
-       while it was read, a path has no added files, the repository
+       while it was read, a path has no added files, the list of
+       --files-from cannot be read or has no paths, the repository
        is missing, cannot be read or cannot be written, or another
        vrfdir is changing the repository
   64   wrong command line
@@ -3828,6 +3842,9 @@ exit codes:
   64   wrong command line
   130  interrupted
 '''
+
+HELP_FILES_FROM = ('also %s the paths in the file LIST, each ending with a '
+                   'NUL byte (find -print0)')
 
 HELP_QUIET = ('only print errors, warnings and the files which differ, '
               'no progress meter and no summary of what was done')
@@ -4155,6 +4172,33 @@ def argument_for_message(message):
 
 # argparse exits with 2 on a wrong command line, which is corruption
 # here. The parsers of the commands are of this class as well.
+# The paths of --files-from in the file path, each one ends with a NUL
+# byte like 'find -print0' writes them, the last one may also be
+# without it. They are the bytes of the names, decoded like the
+# arguments of the command line.
+def read_files_from(path):
+    try:
+        with open(path, 'rb') as f:
+            data = f.read()
+    except OSError as e:
+        raise VrfdirError('cannot read the list %s: %s' %
+                          (name_for_message(path), error_reason(e)))
+
+    if data.endswith(b'\0'):
+        data = data[:-1]
+
+    if data == b'':
+        raise VrfdirError('the list %s has no paths' %
+                          name_for_message(path))
+
+    try:
+        return [os.fsdecode(name) for name in data.split(b'\0')]
+    except UnicodeDecodeError:
+        # Windows, its names are not bytes
+        raise VrfdirError('cannot read the list %s: a path is not valid '
+                          'UTF-8' % name_for_message(path))
+
+
 class VrfdirArgumentParser(argparse.ArgumentParser):
 
     # the message in the same format as the others
@@ -4209,10 +4253,12 @@ def build_parser():
         help='add files, or all files below a directory')
     parser_add.add_argument('-q', '--quiet', action='store_true',
                             help=HELP_QUIET)
-    parser_add.add_argument('files', metavar='FILE', nargs='+',
+    parser_add.add_argument('-T', '--files-from', metavar='LIST',
+                            help=HELP_FILES_FROM % 'add')
+    parser_add.add_argument('files', metavar='FILE', nargs='*',
                             help='file to add, or a directory to add all '
                             'files below it')
-    parser_add.set_defaults(func=cmd_add)
+    parser_add.set_defaults(func=cmd_add, parser=parser_add)
 
     parser_refresh = subparsers.add_parser(
         'refresh', formatter_class=raw, description=HELP_REFRESH,
@@ -4226,10 +4272,12 @@ def build_parser():
                                 help='only store the new modification time '
                                 'of the files with T, never read them or '
                                 'accept new content')
-    parser_refresh.add_argument('files', metavar='FILE', nargs='+',
+    parser_refresh.add_argument('-T', '--files-from', metavar='LIST',
+                                help=HELP_FILES_FROM % 'refresh')
+    parser_refresh.add_argument('files', metavar='FILE', nargs='*',
                                 help='added file to refresh, or a directory '
                                 'to refresh all added files below it')
-    parser_refresh.set_defaults(func=cmd_refresh)
+    parser_refresh.set_defaults(func=cmd_refresh, parser=parser_refresh)
 
     parser_status = subparsers.add_parser(
         'status', formatter_class=raw, description=HELP_STATUS,
@@ -4306,6 +4354,10 @@ def run_command():
 
     args = build_parser().parse_args()
 
+    # argparse cannot require a FILE only without --files-from
+    if getattr(args, 'files', None) == [] and args.files_from is None:
+        args.parser.error('the following arguments are required: FILE')
+
     if args.debug:
         logger.setLevel(logging.DEBUG)
 
@@ -4319,6 +4371,14 @@ def run_command():
     except VrfdirError as e:
         logger.error('%s' % e)
         sys.exit(EXIT_ERROR)
+
+    # relative to the current directory, which enter_repo() changes
+    if getattr(args, 'files_from', None) is not None:
+        try:
+            args.files += read_files_from(args.files_from)
+        except VrfdirError as e:
+            logger.error('%s' % e)
+            sys.exit(EXIT_ERROR)
 
     # scan works in the current directory, it has no repository
     if args.func is not cmd_scan:

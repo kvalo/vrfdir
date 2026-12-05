@@ -1,0 +1,14 @@
+add a name with a newline and one which is not UTF-8
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z iso8859-1: M-D
+\sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z new\nline
+
+add in the ASCII locale
+sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z iso8859-1: M-D
+\sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z new\nline
+sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd  5            2026-01-01T00:00:00Z other M-^?
+
+refresh them
+D iso8859-1: M-D
+\D new\nline
+D other M-^?
+3 file(s) removed, 0 file(s) updated

@@ -1,0 +1,100 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test --files-from of add and refresh: the paths are read from a
+# file, each ending with a NUL byte
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+# run ARGS...: vrfdir with its output and its messages
+run() {
+    echo "vrfdir $*"
+    # the usage line depends on the version of Python
+    "$SRCDIR/vrfdir" "$@" 2>&1 | grep -v '^usage:'
+}
+
+# exited ARGS...: the exit value of vrfdir
+exited() {
+    "$SRCDIR/vrfdir" "$@" > /dev/null 2>&1
+    echo "exit value $?"
+}
+
+mkdir -p data/dir/sub
+cd data || exit 1
+"$SRCDIR/vrfdir" init
+echo aaaa > a
+echo bbbb > 'with space'
+echo cccc > -dash
+echo dddd > dir/d
+echo eeee > dir/sub/e
+echo ffff > f
+echo gggg > g
+echo hhhh > h
+echo iiii > dir/i
+TZ=UTC0 touch -t 202601010000 -- a 'with space' -dash dir/d dir/sub/e f g \
+    h dir/i
+
+echo files, a directory and a name which starts with a dash
+printf 'a\0with space\0-dash\0dir/sub\0' > ../list
+run add --files-from ../list
+run status
+
+echo the short form, the last path without a NUL and a FILE too
+printf 'f' > ../list
+run add -T ../list g
+run status
+
+echo the paths are relative to the current directory
+printf 'i\0../h\0' > ../list
+cd dir || exit 1
+run add -T ../../list
+cd .. || exit 1
+run status
+
+echo an empty path or a path outside of the repository, nothing is added
+printf 'dir/d\0\0' > ../list
+run add -T ../list
+exited add -T ../list
+printf 'dir/d\0../list\0' > ../list
+run add -T ../list
+exited add -T ../list
+run status
+
+echo a list which cannot be read or has no paths
+run add -T ../no-such-list
+exited add -T ../no-such-list
+: > ../list
+run add -T ../list
+exited add -T ../list
+printf '\0' > ../list
+run refresh -T ../list
+exited refresh -T ../list
+run --json add -T ../list
+
+echo neither FILE nor --files-from
+run add
+exited add
+run refresh -n
+exited refresh -n
+
+echo refresh a deleted file, a changed file and a deleted directory
+"$SRCDIR/vrfdir" add --quiet dir/d
+rm a
+rm -r dir/sub
+echo changed > f
+TZ=UTC0 touch -t 202601020000 f
+printf 'a\0f\0dir/sub\0' > ../list
+run refresh --dry-run -T ../list
+run refresh --files-from ../list
+run status
+
+echo a path with no added files
+printf 'f\0no-such-file\0' > ../list
+run refresh -T ../list
+exited refresh -T ../list
+
+# cleanup
+cd .. || exit 1
+rm -fr data list

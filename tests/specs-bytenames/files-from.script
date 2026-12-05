@@ -1,0 +1,54 @@
+#!/bin/bash
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test --files-from of add and refresh with names which have a newline
+# or are not valid UTF-8, the NUL byte is the only separator. Also in
+# the ASCII locale, the bytes are the names. The rest is in
+# tests/specs.
+#
+# Note: this script must use bash, not dash, to be able to correctly
+# create weird filenames!
+
+set -e
+set -o pipefail
+
+cd "$DATADIR"
+
+vrfdir_ascii() {
+    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/vrfdir" "$@"
+}
+
+mkdir data
+cd data
+
+newline=$(printf 'new\nline')
+latin1=$(printf 'iso8859-1: \xc4')
+other=$(printf 'other \xff')
+echo aaaa > "$newline"
+echo bbbb > "$latin1"
+echo cccc > "$other"
+TZ=UTC0 touch -t 202601010000 "$newline" "$latin1" "$other"
+
+echo add a name with a newline and one which is not UTF-8
+"$SRCDIR/vrfdir" init
+printf 'new\nline\0iso8859-1: \xc4\0' > ../list
+"$SRCDIR/vrfdir" add --quiet -T ../list
+"$SRCDIR/vrfdir" list | cat -v
+echo
+
+echo add in the ASCII locale
+printf 'other \xff\0' > ../list
+vrfdir_ascii add --quiet -T ../list
+"$SRCDIR/vrfdir" list | cat -v
+echo
+
+echo refresh them
+rm "$newline" "$latin1" "$other"
+printf 'new\nline\0iso8859-1: \xc4\0other \xff' > ../list
+"$SRCDIR/vrfdir" refresh -T ../list | cat -v
+"$SRCDIR/vrfdir" list | cat -v
+
+# cleanup
+cd ..
+rm -fr data list
