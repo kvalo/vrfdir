@@ -333,6 +333,7 @@ def test_format_duration(gui, secs, text):
     ('refresh', 0, 'Repository refreshed'),
     ('status', 1, 'Differences found'),
     ('check', 2, 'Corruption found'),
+    ('add', 1, 'New files not added'),
     ('add', 3, 'Error'),
     ('add', 64, 'Wrong command line, this is a bug in vrfdir-gui'),
     ('check', 130, 'Cancelled'),
@@ -1592,6 +1593,43 @@ def test_add_from_the_context_menu(window, repo):
     assert w.commands()[0] == 'vrfdir add --files-from LIST'
     assert w.info('files') == '3'
     assert w.files() == [('?', 'other')]
+
+
+# add adds nothing while added files have changed
+@pytest.mark.parametrize('answer, tab', [(True, 'changed'), (False, 'new')])
+@pytest.mark.parametrize('deleted, text', [
+    (['a'], '1 file which was added before has changed or is deleted'),
+    (['a', 'dir/b'],
+     '2 files which were added before have changed or are deleted'),
+])
+def test_add_refused(window, repo, answer, tab, deleted, text):
+    write(repo / 'new', 'new\n')
+    for name in deleted:
+        (repo / name).unlink()
+    w = window()
+    w.dialog.delay = 0
+    w.open_directory(str(repo))
+    w.wait()
+    w.answers['yes_no'] = [answer]
+    w.select('new')
+    shown = []
+    ask = w.window.ask_yes_no
+
+    def ask_yes_no(*args):
+        shown.append(w.dialog.isVisible())
+        return ask(*args)
+
+    w.window.ask_yes_no = ask_yes_no
+
+    w.do('add')
+
+    assert w.asked == [('yes_no', 'New files not added',
+                        'The new files were not added, because %s. Look at '
+                        'the changed files first?' % text)]
+    assert shown == [False]
+    assert w.result() == 'New files not added'
+    assert w.current_key() == tab
+    assert w.info('files') == '2'
 
 
 # nothing is selected, nothing to do

@@ -267,6 +267,10 @@ def describe(command, code):
     if code == EXIT_OK:
         return DONE.get(command, 'Done')
 
+    # it adds nothing while added files have changed
+    if command == 'add' and code == EXIT_DIFFERENCES:
+        return 'New files not added'
+
     return RESULTS.get(code, 'Ended with exit code %d' % code)
 
 
@@ -1098,6 +1102,8 @@ class MainWindow(QMainWindow):
         # the file of --files-from of the running command, or None
         self.list_file = None
 
+        # the summary events of the running command
+        self.summaries = []
         # the files which the running command has found corrupted
         self.found = set()
         # the files which check has found corrupted, see merge()
@@ -1463,6 +1469,7 @@ class MainWindow(QMainWindow):
         self.reading = None
         self.args = args
         self.after = after
+        self.summaries = []
         self.found = set()
 
         self.messages.clear()
@@ -1515,6 +1522,7 @@ class MainWindow(QMainWindow):
             if self.reading is not None:
                 self.reading.entries.append(event)
         elif kind == 'summary':
+            self.summaries.append(event)
             self.add_message(event['text'], 'summary')
         elif kind == 'message':
             # the steps of a reading tell the same errors, also the
@@ -1808,7 +1816,29 @@ class MainWindow(QMainWindow):
     def action_add(self):
         names = self.selected_names('new')
         if names:
-            self.run(['add'], names=names)
+            self.run(['add'], after=self.after_add, names=names)
+
+    # add adds nothing while added files have changed, tell where they
+    # are
+    def after_add(self, code):
+        counts = [event['counts']['changed'] for event in self.summaries
+                  if event['kind'] == 'not_added']
+        if not counts:
+            return
+
+        # the question is not behind the progress
+        self.dialog.finish()
+
+        if counts[0] == 1:
+            text = '1 file which was added before has changed or is deleted'
+        else:
+            text = ('%d files which were added before have changed or are '
+                    'deleted' % counts[0])
+
+        if self.ask_yes_no('New files not added',
+                           'The new files were not added, because %s. '
+                           'Look at the changed files first?' % text):
+            self.show_tab('changed')
 
     # Show what refresh will do with the selected changed files, ask and
     # refresh.
