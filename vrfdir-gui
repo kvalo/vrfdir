@@ -15,11 +15,12 @@ import os
 import sys
 import tempfile
 from datetime import datetime, timezone
+from urllib.parse import quote_from_bytes, unquote_to_bytes
 
 import PySide6
 from PySide6.QtCore import (
     QAbstractTableModel, QItemSelection, QItemSelectionModel, QModelIndex,
-    QObject, QProcess, Qt, QTimer, Signal, qVersion)
+    QObject, QProcess, QSettings, Qt, QTimer, Signal, qVersion)
 from PySide6.QtGui import (
     QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QIcon,
     QKeySequence)
@@ -36,6 +37,9 @@ VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 # The release of vrfdir-gui, the same as VERSION of vrfdir, they are
 # released together.
 VERSION = '0.3.0+git'
+
+# how many repositories File > Open Recent lists
+RECENT_MAX = 4
 
 # the home of vrfdir on the net
 URL = 'https://github.com/kvalo/vrfdir'
@@ -158,6 +162,54 @@ def version_string():
     except OSError:
         digest = 'nohash'
     return '%s.%s' % (VERSION, digest)
+
+
+# The settings of vrfdir-gui: an ini file in the directory of the
+# settings of the user on every system (~/.config/vrfdir/vrfdir-gui.ini,
+# ~/Library/Preferences/vrfdir/vrfdir-gui.ini on macOS and
+# %APPDATA%\\vrfdir\\vrfdir-gui.ini on Windows). The tests move it with
+# QSettings.setPath(). A QSettings value is a QString, which destroys the
+# bytes of a name which is not valid UTF-8, so a path is stored only as
+# ASCII, see encode_path().
+def settings():
+    return QSettings(QSettings.IniFormat, QSettings.UserScope, 'vrfdir',
+                     'vrfdir-gui')
+
+
+# The bytes of the path in the filesystem encoding, a byte which is not
+# a letter, a digit, "_.-~" or "/" as %XX. decode_path() gives back the
+# same path.
+def encode_path(path):
+    return quote_from_bytes(os.fsencode(path), safe='/')
+
+
+def decode_path(text):
+    return os.fsdecode(unquote_to_bytes(text))
+
+
+# The paths of the repositories opened last, the newest first. The
+# value is a JSON list of encode_path() strings in one setting, as a
+# list of strings of QSettings is not the same in every format. A value
+# which is not that is no list, the settings can be damaged by the user.
+def load_recent():
+    try:
+        items = json.loads(settings().value('recent', '[]'))
+    except (TypeError, ValueError):
+        return []
+
+    if not isinstance(items, list):
+        return []
+
+    return [decode_path(i) for i in items if isinstance(i, str)][:RECENT_MAX]
+
+
+# True when the settings were written
+def save_recent(paths):
+    s = settings()
+    s.setValue('recent', json.dumps([encode_path(p) for p in paths]))
+    s.sync()
+
+    return s.status() == QSettings.NoError
 
 
 # The top directory of the repository which has directory, the one
@@ -1302,6 +1354,8 @@ class MainWindow(QMainWindow):
 
         menu = add_menu('&File')
         menu.addAction(self.actions['open'])
+        self.recent_menu = menu.addMenu('Open &Recent')
+        self.recent_menu.aboutToShow.connect(self.fill_recent_menu)
         menu.addAction(self.actions['init'])
         menu.addSeparator()
         menu.addAction(self.actions['quit'])
@@ -1773,6 +1827,41 @@ class MainWindow(QMainWindow):
         self.clear_info(self.root)
         self.update_actions()
         self.reload(explicit=True)
+        # after reload(), which clears the messages
+        self.remember_recent(self.root)
+
+    # The newest first, once, and not more than RECENT_MAX.
+    def remember_recent(self, path):
+        recent = [path] + [p for p in load_recent() if p != path]
+        self.store_recent(recent[:RECENT_MAX])
+
+    def store_recent(self, paths):
+        if not save_recent(paths):
+            self.add_message('cannot write the settings of vrfdir-gui, '
+                             'the list of the recent repositories is '
+                             'not saved', 'warning', once=True)
+
+    # Only the directories which are still there. The text of an item
+    # has & as && (a key of the item otherwise) and a name which is not
+    # valid UTF-8 as \\xNN. A menu which is disabled is never shown, so
+    # an empty list has an item which is disabled.
+    def fill_recent_menu(self):
+        self.recent_menu.clear()
+
+        paths = [p for p in load_recent() if os.path.isdir(p)]
+        for path in paths:
+            text = os.fsencode(path).decode('utf-8', 'backslashreplace')
+            action = self.recent_menu.addAction(text.replace('&', '&&'))
+            action.triggered.connect(
+                lambda checked=False, p=path: self.open_directory(p))
+
+        if not paths:
+            self.recent_menu.addAction('(none)').setEnabled(False)
+            return
+
+        self.recent_menu.addSeparator()
+        self.recent_menu.addAction('&Clear List',
+                                   lambda: self.store_recent([]))
 
     def action_open(self):
         path = self.ask_directory('Open a directory',

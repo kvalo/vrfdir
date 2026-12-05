@@ -27,8 +27,13 @@ TIMEOUT = 60
 
 
 @pytest.fixture
-def gui(vrfdir_gui, monkeypatch):
+def gui(vrfdir_gui, monkeypatch, tmp_path):
+    from PySide6.QtCore import QSettings
     from PySide6.QtWidgets import QApplication
+
+    # never the settings of the user
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope,
+                      str(tmp_path / 'settings'))
 
     # not the time zone of the machine
     monkeypatch.setattr(vrfdir_gui, 'LOCAL_ZONE', timezone.utc)
@@ -1138,7 +1143,7 @@ def test_menus(window):
 
     assert [a.text() for a in w.menuBar().actions()] == list(w.menus)
     assert menus(w) == {
-        '&File': ['Open…', 'Init', 'Quit'],
+        '&File': ['Open…', 'Open &Recent', 'Init', 'Quit'],
         '&Edit': ['Copy &Name', 'Copy &Checksum', 'Select &All', '&Find'],
         '&Repository': ['Check…', 'Upgrade'],
         '&View': ['Reload', '&All Files', '&Changed', '&New', '&Sort By'],
@@ -2397,3 +2402,138 @@ def test_script(gui, monkeypatch, capsys):
 
     assert e.value.code == 0
     assert capsys.readouterr().out.startswith('usage: vrfdir-gui ')
+
+
+@pytest.mark.parametrize('path', [
+    '/a/b', '/a b/c%d', '/a&b', '/\u00e4\u00f6/\u20ac', '/a\nb',
+    pytest.param('/x\udcff\udcfe',
+                 marks=pytest.mark.skipif(sys.platform == 'win32',
+                                          reason='not valid UTF-8 only '
+                                          'on POSIX'))])
+def test_encode_path(gui, path):
+    text = gui.encode_path(path)
+
+    assert text.isascii()
+    assert gui.decode_path(text) == path
+
+
+def test_recent_settings(gui):
+    assert gui.load_recent() == []
+
+    assert gui.save_recent(['/a', '/b'])
+    assert gui.load_recent() == ['/a', '/b']
+
+    # more than RECENT_MAX in the file is cut
+    assert gui.save_recent(['/%d' % i for i in range(10)])
+    assert gui.load_recent() == ['/%d' % i for i in range(gui.RECENT_MAX)]
+
+
+@pytest.mark.parametrize('value', ['not json', '{"a": 1}', '5',
+                                   '[1, "/a", null]'])
+def test_recent_damaged(gui, value):
+    s = gui.settings()
+    s.setValue('recent', value)
+    s.sync()
+
+    assert gui.load_recent() in ([], ['/a'])
+
+
+def test_recent_write_fails(gui, tmp_path):
+    # a file where the directory of the settings should be
+    (tmp_path / 'settings').write_text('x')
+
+    assert not gui.save_recent(['/a'])
+
+
+def test_open_remembers(window, gui, repo, tmp_path):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    assert gui.load_recent() == [str(repo)]
+
+    # the second repository is first and the first once
+    other = tmp_path / 'other'
+    write(other / 'f', 'ffff\n')
+    assert vrfdir('init', cwd=other) == 0
+    w.open_directory(str(other))
+    w.wait()
+    w.open_directory(str(repo / 'dir'))
+    w.wait()
+
+    assert gui.load_recent() == [str(repo), str(other)]
+
+
+def test_open_without_repository_not_remembered(window, gui, tmp_path):
+    w = window()
+    w.answers['yes_no'].append(False)
+    w.open_directory(str(tmp_path))
+
+    assert gui.load_recent() == []
+
+
+def test_recent_limit(window, gui, tmp_path):
+    w = window()
+    for i in range(gui.RECENT_MAX + 2):
+        d = tmp_path / ('r%d' % i)
+        write(d / 'f', 'ffff\n')
+        assert vrfdir('init', cwd=d) == 0
+        w.open_directory(str(d))
+        w.wait()
+
+    assert gui.load_recent() == [str(tmp_path / ('r%d' % i)) for i in
+                                 range(gui.RECENT_MAX + 1, 1, -1)]
+
+
+def test_recent_menu(window, gui, repo, tmp_path):
+    w = window()
+    menu = w.recent_menu
+
+    menu.aboutToShow.emit()
+    assert [a.text() for a in menu.actions()] == ['(none)']
+    assert not menu.actions()[0].isEnabled()
+
+    gone = tmp_path / 'gone&x'
+    gone.mkdir()
+    gui.save_recent([str(repo), str(gone)])
+    gone.rmdir()
+    menu.aboutToShow.emit()
+    assert [a.text() for a in menu.actions() if a.text()] == [
+        str(repo).replace('&', '&&'), '&Clear List']
+
+    # an item opens its repository
+    menu.actions()[0].trigger()
+    w.wait()
+    assert w.root == str(repo)
+
+    # Clear List empties the list
+    menu.aboutToShow.emit()
+    menu.actions()[-1].trigger()
+    assert gui.load_recent() == []
+
+
+def test_recent_menu_ampersand(window, gui, tmp_path):
+    d = tmp_path / 'a&b'
+    d.mkdir()
+    gui.save_recent([str(d)])
+    w = window()
+    w.recent_menu.aboutToShow.emit()
+
+    assert w.recent_menu.actions()[0].text().endswith('a&&b')
+
+
+def test_recent_cannot_write(window, gui, repo, tmp_path):
+    (tmp_path / 'settings').write_text('x')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    assert w.messages()[-1].startswith(
+        'Warning: cannot write the settings of vrfdir-gui')
+
+    w.window.messages.clear()
+    w.recent_menu.aboutToShow.emit()
+    # nothing was ever stored, so nothing to clear
+    assert [a.text() for a in w.recent_menu.actions()] == ['(none)']
+    w.store_recent([])
+    assert len(w.messages()) == 1

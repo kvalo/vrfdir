@@ -30,7 +30,9 @@ project adheres to [Semantic Versioning][semver].
   writes them, also together with the FILE arguments.
 - `vrfdir-gui`, a graphical user interface with PySide6 (Qt 6), which
   runs vrfdir with `--json`. It shows all the files of the repository
-  with their differences in one table.
+  with their differences in one table. File > Open Recent lists the
+  last four repositories, kept in `vrfdir-gui.ini` in the settings
+  directory of the user.
 
 ### Fixed
 
