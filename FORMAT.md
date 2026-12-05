@@ -270,6 +270,9 @@ objects. `--machine-readable` changes nothing with `--json`:
     modified       {"time", "writer"} or null
     full_check     {"time", "duration"} or null
     partial_check  {"time", "duration"} or null
+    oldest_check   the time (as in manifest.json) when the file
+                   which was checked longest ago was checked, or
+                   null when not known
     env            null, or with --full an object of strings with the
                    keys of the env. lines of --machine-readable
 

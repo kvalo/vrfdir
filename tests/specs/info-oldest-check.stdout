@@ -1,0 +1,13 @@
+--- after the add
+Oldest check: 2026-01-01 00:00:00 UTC
+--- partial checks, one file each
+Oldest check: 2026-01-01 00:00:00 UTC
+Oldest check: 2026-01-01 00:00:00 UTC
+--- the last file is checked, the first one is the oldest
+Oldest check: 2026-01-02 00:00:00 UTC
+oldest_check=2026-01-02T00:00:00Z
+"oldest_check":"2026-01-02T00:00:00Z"
+--- a full check
+Oldest check: 2026-01-06 00:00:00 UTC
+--- a damaged state.json: the add counts again
+Oldest check: 2026-01-01 00:00:00 UTC

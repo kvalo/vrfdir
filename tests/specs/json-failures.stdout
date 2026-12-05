@@ -47,7 +47,7 @@ locked vrfdir -j add d
 {"event":"end","exit":3}
 a repository of format version 1
 vrfdir -j info 
-{"event":"info","format":1,"manifest":null,"files":3,"size":15,"sha256":0,"md5":3,"foreign":0,"created":null,"modified":null,"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"env":null}
+{"event":"info","format":1,"manifest":null,"files":3,"size":15,"sha256":0,"md5":3,"foreign":0,"created":null,"modified":null,"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":null,"env":null}
 {"event":"end","exit":0}
 vrfdir -j export 
 {"event":"message","level":"error","text":"cannot export the checksums: 3 file(s) still have an MD5 checksum. Run 'vrfdir upgrade' first"}

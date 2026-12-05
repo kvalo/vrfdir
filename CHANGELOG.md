@@ -20,6 +20,10 @@ project adheres to [Semantic Versioning][semver].
   as `Last full` and `Last partial`, and `info --machine-readable`
   as `full_check`, `full_check.duration`, `partial_check` and
   `partial_check.duration`.
+- `vrfdir info` shows `Oldest check`, when the file which was checked
+  longest ago was checked (the add counts), so that it tells how far
+  partial checks with `--time-limit` have got. `info
+  --machine-readable` has it as `oldest_check`.
 - `-j`/`--json` writes the output of every command as JSON Lines for
   another program: the files (`list` also with the time of the last
   check of each file), the summary lines with their numbers, the

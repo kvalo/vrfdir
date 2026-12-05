@@ -8,6 +8,7 @@ Total size:   0 B
 Checksums:    0 sha256, 0 md5
 Last full:    never
 Last partial: never
+Oldest check: no files
 exit value: 0
 vrfdir list, empty repository
 exit value: 0
@@ -22,6 +23,7 @@ Total size:   113.5 TiB
 Checksums:    3 sha256, 0 md5
 Last full:    never
 Last partial: never
+Oldest check: unknown
 exit value: 0
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  123456789012 -                    a
@@ -50,4 +52,5 @@ full_check=
 full_check.duration=
 partial_check=
 partial_check.duration=
+oldest_check=
 exit value: 0

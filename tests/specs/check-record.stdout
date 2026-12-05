@@ -1,34 +1,34 @@
 
 before any check
-Last full:    never
 Last partial: never
+Oldest check: 2026-01-01 00:00:00 UTC
 
 a partial check
 day 1
-Last full:    never
 Last partial: 2026-01-02 00:00:00 UTC, took 0s
+Oldest check: 2026-01-01 00:00:00 UTC
 
 a full check, the partial one stays
 day 2
-Last full:    2026-01-03 00:00:00 UTC, took 0s
 Last partial: 2026-01-02 00:00:00 UTC, took 0s
-full_check=2026-01-03T00:00:00Z
+Oldest check: 2026-01-03 00:00:00 UTC
 full_check.duration=0
 partial_check=2026-01-02T00:00:00Z
 partial_check.duration=0
+oldest_check=2026-01-03T00:00:00Z
 
 an interrupted check records nothing
 day 3
-Last full:    2026-01-03 00:00:00 UTC, took 0s
 Last partial: 2026-01-02 00:00:00 UTC, took 0s
+Oldest check: 2026-01-03 00:00:00 UTC
 
 a check which finds corruption is recorded
 day 4
 M b
 1 file(s) modified
-Last full:    2026-01-05 00:00:00 UTC, took 0s
 Last partial: 2026-01-02 00:00:00 UTC, took 0s
+Oldest check: 2026-01-05 00:00:00 UTC
 
 a damaged state.json is not an error, there is only no record
-Last full:    never
 Last partial: never
+Oldest check: 2026-01-01 00:00:00 UTC

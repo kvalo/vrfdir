@@ -54,6 +54,7 @@ Checksums:    0 sha256, 2 md5 (run 'vrfdir upgrade')
 Foreign:      1 entries
 Last full:    never
 Last partial: never
+Oldest check: unknown
 exit value: 0
 vrfdir upgrade
 exit value: 0

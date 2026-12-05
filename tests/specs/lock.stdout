@@ -23,6 +23,7 @@ full_check=
 full_check.duration=
 partial_check=
 partial_check.duration=
+oldest_check=2026-01-01T00:00:00Z
 add: the lock file cannot be opened, nothing is added
 exit value: 3
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a

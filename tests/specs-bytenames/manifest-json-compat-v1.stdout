@@ -6,6 +6,7 @@ Total size:   30 B
 Checksums:    0 sha256, 7 md5 (run 'vrfdir upgrade')
 Last full:    never
 Last partial: never
+Oldest check: unknown
 exit value: 0
 
 vrfdir status

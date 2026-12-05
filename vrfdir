@@ -676,6 +676,7 @@ class TextOutput:
             check = info['checks'][kind] or {}
             print('%s_check=%s' % (kind, check.get('time', '')))
             print('%s_check.duration=%s' % (kind, check.get('duration', '')))
+        print('oldest_check=%s' % (info['oldest_check'] or ''))
         for (key, _, value) in info['env'] or ():
             print('env.%s=%s' % (key, value))
 
@@ -725,6 +726,13 @@ class TextOutput:
                        duration2human(check['duration'])))
             else:
                 print('%-14snever' % label)
+
+        if info['oldest_check'] is not None:
+            print('Oldest check: %s' % time_for_info(info['oldest_check']))
+        elif info['files'] - info['foreign'] > 0:
+            print('Oldest check: unknown')
+        else:
+            print('Oldest check: no files')
 
         if info['env'] is not None:
             print()
@@ -782,7 +790,8 @@ class JsonOutput(TextOutput):
                    md5=info['md5'], foreign=info['foreign'],
                    created=info['created'], modified=info['modified'],
                    full_check=info['checks']['full'],
-                   partial_check=info['checks']['partial'], env=env)
+                   partial_check=info['checks']['partial'],
+                   oldest_check=info['oldest_check'], env=env)
 
     def version(self, version, env):
         self.write('version', version=version,
@@ -1924,6 +1933,25 @@ class VrfdirRepo:
     # with a wrong checksum have a new modification time, see
     # mtime_changed(), and were most likely edited.
     #
+    # The time when the checksum of the file which was calculated
+    # longest ago was calculated, as in manifest.json, the same time
+    # as the order of check() with --time-limit uses (the add counts as
+    # a check). None when there are no files here or one has neither
+    # time (a repository of an older format has no add times). The
+    # foreign entries are not read on this system, so they are left out.
+    def oldest_check(self, state):
+        oldest = None
+
+        for name in self.files:
+            last = max(state.checked(name_to_json(name)) or '',
+                       self.files[name].get('added', ''))
+            if last == '':
+                return None
+            if oldest is None or last < oldest:
+                oldest = last
+
+        return oldest
+
     # The files are checked in the order of their names, or with a
     # limit (the seconds the check may take) the ones checked longest
     # ago first, so that the next run goes on where this one stopped.
@@ -3509,7 +3537,8 @@ def cmd_info(args):
     stats = dict(repo.get_stats(), **repo.get_details())
 
     # read only, so that info works on a read-only filesystem
-    checks = load_state(warn=False).checks
+    state = load_state(warn=False)
+    checks = state.checks
 
     info = {
         'format': stats['FileVersion'],
@@ -3522,6 +3551,7 @@ def cmd_info(args):
         'created': repo.created,
         'modified': repo.modified,
         'checks': {kind: checks.get(kind) for kind in CHECK_KINDS},
+        'oldest_check': repo.oldest_check(state),
         'env': environment_info('.') if args.full else None,
     }
 
@@ -4058,6 +4088,14 @@ Show information about the repository:
                or 1h27m, no seconds from one hour on), or never. A check
                which was interrupted is not recorded. They are kept
                in .vrfdir/state.json
+  Oldest check when the checksum of the file which was calculated
+               longest ago was calculated (UTC), by 'vrfdir check' or
+               when the file was added. After partial checks it shows
+               how far the files have been checked: all the files
+               were checked at this time or later. It is 'unknown'
+               when a file has no time (a repository of an older
+               format has no add times, and a check stores them) and
+               'no files' without files. Foreign entries are left out
 
 Info shows no file names. Sizes are shown in KiB, MiB and so on. With
 --machine-readable the exact values are printed as key=value lines
@@ -4067,7 +4105,8 @@ foreign, created (the time as in manifest.json, 2026-01-31T12:00:00Z),
 created.writer, created.version, modified, modified.writer (empty
 when not known), full_check (the time as in manifest.json, empty
 when never), full_check.duration (seconds), partial_check and
-partial_check.duration, without the hints.
+partial_check.duration, oldest_check (the time as in manifest.json,
+empty when not known), without the hints.
 
 With --full the output ends with an Environment section, for bug
 reports: the version of vrfdir, Python (and the compiler which built
