@@ -416,7 +416,7 @@ def test_open(window, repo):
     assert w.result() == 'No differences'
     assert w.files() == [('', 'a'), ('', 'dir/b')]
     assert w.messages() == []
-    assert w.window.reading_label.isHidden()
+    assert w.dialog.isHidden()
 
 
 def test_open_cancelled(window):
@@ -600,15 +600,15 @@ def test_cancel_of_a_reload(window, gui, tmp_path):
     w.root = str(tmp_path)
 
     w.action_reload()
-    assert w.enabled() == {'cancel', 'quit'}
-    assert not w.window.reading_label.isHidden()
-    w.action_cancel()
+    assert w.enabled() == {'quit'}
+    assert w.dialog.label.text() == 'Reading the files…'
+    w.dialog.cancel_button.click()
     w.wait()
 
     assert w.result() == 'Cancelled'
     assert w.messages() == ['Warning: the files were not read, press F5 to '
                             'read them']
-    assert w.window.reading_label.isHidden()
+    assert w.dialog.isHidden()
 
 
 def test_close_during_a_reload(window, gui, tmp_path):
@@ -1156,7 +1156,34 @@ def test_warning(window):
     assert w.messages() == ['Warning: careful']
 
 
-def test_progress_and_cancel(window, gui, tmp_path):
+# Process the events until condition() is true.
+def wait_for(gui, condition):
+    deadline = time.monotonic() + TIMEOUT
+    while not condition():
+        assert time.monotonic() < deadline
+        gui.app.processEvents()
+        time.sleep(0.005)
+
+
+def press_cancel(dialog):
+    dialog.cancel_button.click()
+
+
+def press_escape(dialog):
+    from PySide6.QtCore import QEvent, Qt
+    from PySide6.QtGui import QKeyEvent
+    from PySide6.QtWidgets import QApplication
+
+    QApplication.sendEvent(
+        dialog, QKeyEvent(QEvent.KeyPress, Qt.Key_Escape, Qt.NoModifier))
+
+
+def close_dialog(dialog):
+    assert not dialog.close()
+
+
+@pytest.mark.parametrize('stop', [press_cancel, press_escape, close_dialog])
+def test_progress_and_cancel(window, gui, tmp_path, stop):
     runner = fake(gui, tmp_path, event('progress', **PROGRESS) +
                   'sys.stdin.readline()\n' +
                   event('message', level='error', text='interrupted') +
@@ -1164,23 +1191,123 @@ def test_progress_and_cancel(window, gui, tmp_path):
     w = window(runner)
     w.root = str(tmp_path)
     w.update_actions()
+    w.dialog.delay = 0
 
     w.action_check()
-    assert w.enabled() == {'cancel', 'quit'}
+    assert w.enabled() == {'quit'}
+    assert w.dialog.isModal()
+    assert w.dialog.label.text() == 'Checking…'
+    # busy until vrfdir tells how far it is
+    assert w.dialog.bar.maximum() == 0
 
-    deadline = time.monotonic() + TIMEOUT
-    while w.progress.isHidden() and time.monotonic() < deadline:
-        gui.app.processEvents()
-    assert w.progress.value() == 50
-    assert w.progress.format() == 'Checking: %p% (1/2 files, 5 B of 10 B)'
+    wait_for(gui, lambda: w.dialog.isVisible() and
+             w.dialog.bar.maximum() == 100)
+    assert w.dialog.bar.value() == 50
+    assert w.dialog.bar.format() == 'Checking: %p% (1/2 files, 5 B of 10 B)'
 
-    w.action_cancel()
+    stop(w.dialog)
+    # it stays until vrfdir has ended
+    assert w.dialog.isVisible()
+    assert w.dialog.label.text() == 'Cancelling…'
+    assert not w.dialog.cancel_button.isEnabled()
     assert w.result() == 'Cancelling…'
     w.wait()
 
-    assert w.progress.isHidden()
+    assert w.dialog.isHidden()
     assert w.result() == 'Cancelled'
     assert w.messages() == ['vrfdir check', 'Error: interrupted']
+
+
+# also vrfdir saves after the last progress event
+def test_progress_when_done(gui):
+    dialog = gui.ProgressDialog()
+    dialog.show_progress(PROGRESS)
+    assert dialog.bar.maximum() == 100
+
+    dialog.show_progress(dict(PROGRESS, done=True))
+
+    assert dialog.bar.maximum() == 0
+
+
+# one dialog over the command and the reading of the files after it
+def test_progress_over_the_reading(window, gui, tmp_path):
+    runner = fake(gui, tmp_path, 'if sys.argv[-1] == "list":\n'
+                  '    sys.stdin.readline()\n' + event('end', exit=0),
+                  reading=False)
+    w = window(runner)
+    w.root = str(tmp_path)
+    w.dialog.delay = 0
+
+    w.action_upgrade()
+    assert w.dialog.label.text() == 'Upgrading…'
+    wait_for(gui, lambda: w.runner.running() and w.command == 'list')
+
+    assert w.dialog.isVisible()
+    assert w.dialog.label.text() == 'Reading the files…'
+    w.dialog.cancel_button.click()
+    w.wait()
+    assert w.dialog.isHidden()
+
+
+def test_no_progress_for_a_quick_command(window, repo):
+    w = window()
+    # longer than the test may take
+    w.dialog.delay = 10 * TIMEOUT * 1000
+
+    w.open_directory(str(repo))
+    assert w.dialog.timer.isActive()
+    w.wait()
+
+    assert w.dialog.isHidden()
+    assert not w.dialog.timer.isActive()
+
+
+# the dialog is closed for the question
+def test_no_progress_over_the_refresh_question(window, repo, monkeypatch):
+    (repo / 'a').unlink()
+    w = window()
+    w.dialog.delay = 0
+    w.open_directory(str(repo))
+    w.wait()
+    shown = []
+
+    def ask(text):
+        shown.append((w.dialog.isVisible(), w.dialog.timer.isActive()))
+
+    monkeypatch.setattr(w.window, 'ask_refresh', ask)
+
+    w.do('refresh')
+
+    assert shown == [(False, False)]
+    assert w.dialog.isHidden()
+
+
+# the cancel comes when the dry run is already done
+def test_no_refresh_question_after_a_cancel(window, gui, tmp_path):
+    runner = fake(gui, tmp_path, 'sys.stdin.readline()\n' +
+                  event('end', exit=1) + 'sys.exit(1)\n')
+    w = window(runner)
+    w.root = str(tmp_path)
+
+    w.action_refresh()
+    assert w.dialog.label.text() == 'Looking for changes…'
+    w.dialog.cancel_button.click()
+    w.wait()
+
+    assert w.asked == []
+    assert w.dialog.isHidden()
+
+
+# init fails, there is nothing to read after it
+def test_progress_is_closed_without_a_repository(window, repo):
+    w = window()
+    w.dialog.delay = 0
+    w.directory = str(repo / 'dir')
+
+    w.do('init')
+
+    assert w.dialog.isHidden()
+    assert not w.dialog.timer.isActive()
 
 
 def test_vrfdir_cannot_be_run(window, gui, tmp_path):
@@ -1193,6 +1320,8 @@ def test_vrfdir_cannot_be_run(window, gui, tmp_path):
     assert w.messages()[1].startswith('Error: cannot run vrfdir: ')
     assert w.result() == 'Error'
     assert not w.runner.running()
+    assert w.dialog.isHidden()
+    assert not w.dialog.timer.isActive()
 
 
 def test_close(window, gui):

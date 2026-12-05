@@ -224,9 +224,10 @@ which a check has found corrupted keeps its `M` until a check without
 a time limit finds it fine or it is refreshed. Refresh… first shows
 what it would do and asks, also whether to store only the new
 modification times. A right click on selected files adds the new ones
-or refreshes the changed ones. Cancel stops a command like Ctrl-C,
-what it has done so far is saved. Quit (Ctrl+Q) closes the window, and
-asks first when a command is running. The information of the
+or refreshes the changed ones. While vrfdir takes long, a dialog shows
+the progress. Its Cancel button stops the command like Ctrl-C, what it
+has done so far is saved. Quit (Ctrl+Q) closes the window. Closing it
+while a command is running asks first. The information of the
 repository, also the version of its `manifest.json`, is at the top,
 what the commands did, the errors and the warnings at the bottom.
 

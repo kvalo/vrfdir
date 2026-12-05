@@ -17,7 +17,7 @@ import threading
 
 from PySide6.QtCore import (
     QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
-    QItemSelectionModel, QModelIndex, QObject, Qt, Signal, Slot)
+    QItemSelectionModel, QModelIndex, QObject, Qt, QTimer, Signal, Slot)
 from PySide6.QtGui import (
     QAction, QColor, QFontDatabase, QFontMetrics, QKeySequence)
 from PySide6.QtWidgets import (
@@ -657,6 +657,85 @@ class CheckDialog(QDialog):
         return ['check']
 
 
+# how long vrfdir may run, in milliseconds, before the progress dialog
+# appears, so that a quick command does not flash a window
+PROGRESS_DELAY = 500
+
+# what the progress dialog tells for the commands
+RUNNING = {
+    'init': 'Creating the repository…',
+    'add': 'Adding files…',
+    'refresh': 'Refreshing…',
+    'check': 'Checking…',
+    'upgrade': 'Upgrading…',
+}
+
+
+class ProgressDialog(QDialog):
+    '''The modal dialog while vrfdir runs: what it does, the progress
+    when vrfdir tells it and a Cancel button. Cancel, Escape and the
+    close button of the window only ask for the cancel, with the signal
+    cancelled: the dialog stays until finish().'''
+
+    cancelled = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('vrfdir')
+        self.setWindowModality(Qt.WindowModal)
+        self.setMinimumWidth(500)
+
+        self.delay = PROGRESS_DELAY
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.show)
+
+        self.label = QLabel()
+        self.bar = QProgressBar()
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        self.cancel_button = buttons.button(QDialogButtonBox.Cancel)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.label)
+        layout.addWidget(self.bar)
+        layout.addWidget(buttons)
+
+    # something starts, the dialog appears when it takes long
+    def begin(self, text):
+        self.label.setText(text)
+        self.cancel_button.setEnabled(True)
+        self.busy()
+
+        # not started again: the delay counts from the first one
+        if not self.isVisible() and not self.timer.isActive():
+            self.timer.start(self.delay)
+
+    # how far it is is not known
+    def busy(self):
+        self.bar.setRange(0, 0)
+
+    def show_progress(self, event):
+        if event['done']:
+            # vrfdir still saves what it has done
+            self.busy()
+            return
+
+        self.bar.setRange(0, 100)
+        self.bar.setValue(event['percent'])
+        self.bar.setFormat(progress_text(event))
+
+    def finish(self):
+        self.timer.stop()
+        self.hide()
+
+    # Cancel and Escape, also called for the close button
+    def reject(self):
+        self.label.setText('Cancelling…')
+        self.cancel_button.setEnabled(False)
+        self.cancelled.emit()
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -688,6 +767,8 @@ class MainWindow(QMainWindow):
         self.marks = {}
         # the last full check of the info event, or None
         self.full_check = None
+        # the user has asked to cancel the running command
+        self.cancelling = False
 
         # no new command after the window was closed
         self.closed = False
@@ -732,10 +813,6 @@ class MainWindow(QMainWindow):
                'Accept the deleted and the changed files')
         action('upgrade', 'Upgrade', self.action_upgrade,
                'Upgrade a repository of an older vrfdir')
-        toolbar.addSeparator()
-        action('cancel', 'Cancel', self.action_cancel,
-               'Stop the command, what was done so far is saved',
-               'Escape')
         toolbar.addSeparator()
         # not QKeySequence.Quit, Windows has no key for it
         action('quit', 'Quit', self.close, 'Close vrfdir-gui', 'Ctrl+Q')
@@ -796,15 +873,10 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.result = QLabel()
-        self.progress = QProgressBar()
-        self.progress.setRange(0, 100)
-        self.progress.setMinimumWidth(400)
-        self.progress.hide()
-        self.reading_label = QLabel('Reading the files…')
-        self.reading_label.hide()
         self.statusBar().addWidget(self.result, 1)
-        self.statusBar().addPermanentWidget(self.reading_label)
-        self.statusBar().addPermanentWidget(self.progress)
+
+        self.dialog = ProgressDialog(self)
+        self.dialog.cancelled.connect(self.cancel)
 
     def update_actions(self):
         running = self.runner.running()
@@ -817,7 +889,6 @@ class MainWindow(QMainWindow):
         self.actions['open'].setEnabled(not running)
         self.actions['init'].setEnabled(not running and self.root is None
                                         and self.directory is not None)
-        self.actions['cancel'].setEnabled(running)
 
     # The dialogs, apart so that the tests can answer them.
 
@@ -872,6 +943,7 @@ class MainWindow(QMainWindow):
         self.after = after
         self.summaries = []
         self.found = set()
+        self.cancelling = False
 
         self.messages.clear()
         self.add_message('vrfdir ' + ' '.join(args), 'command')
@@ -892,6 +964,13 @@ class MainWindow(QMainWindow):
             self.end_reading()
             return
 
+        if self.reading is not None:
+            self.dialog.begin('Reading the files…')
+        elif '--dry-run' in args:
+            self.dialog.begin('Looking for changes…')
+        else:
+            self.dialog.begin(RUNNING[self.command])
+
         self.update_actions()
 
     # Read the files of the table and the information of the
@@ -900,12 +979,11 @@ class MainWindow(QMainWindow):
     # after a command, whose result stays then.
     def reload(self, explicit=False):
         self.reading = Reading(explicit)
-        self.reading_label.show()
         self.start([READ_STEPS[0]], self.root)
 
     def end_reading(self):
         self.reading = None
-        self.reading_label.hide()
+        self.dialog.finish()
         self.update_actions()
 
     def on_event(self, event):
@@ -926,7 +1004,7 @@ class MainWindow(QMainWindow):
             self.add_message(event['text'], event['level'],
                              once=self.reading is not None)
         elif kind == 'progress':
-            self.show_progress(event)
+            self.dialog.show_progress(event)
         elif kind == 'info':
             self.show_info(event)
         # end and the events of a newer vrfdir are not needed
@@ -949,8 +1027,6 @@ class MainWindow(QMainWindow):
         self.result.setStyleSheet('color: %s; font-weight: bold' % color)
 
     def on_finished(self, code, problem):
-        self.progress.hide()
-
         if problem:
             self.add_message(problem, 'error')
 
@@ -986,6 +1062,8 @@ class MainWindow(QMainWindow):
         if (self.root is not None and not self.runner.running() and
                 not self.closed):
             self.reload()
+        elif not self.runner.running():
+            self.dialog.finish()
 
     def end_step(self, code, problem):
         reading = self.reading
@@ -1076,11 +1154,6 @@ class MainWindow(QMainWindow):
             item.setForeground(COLORS[level])
         self.messages.addItem(item)
         self.messages.scrollToBottom()
-
-    def show_progress(self, event):
-        self.progress.setValue(event['percent'])
-        self.progress.setFormat(progress_text(event))
-        self.progress.setVisible(not event['done'])
 
     def show_info(self, event):
         info = self.info
@@ -1222,8 +1295,12 @@ class MainWindow(QMainWindow):
             names = [name_to_path(name) for name in names]
 
         def preview(code):
-            if code != EXIT_DIFFERENCES:
+            # no question after a cancel, also one which came too late
+            if code != EXIT_DIFFERENCES or self.cancelling:
                 return
+
+            # the question is not behind the progress
+            self.dialog.finish()
 
             choice = self.ask_refresh('\n'.join(self.summaries))
             if choice == 'all':
@@ -1236,16 +1313,15 @@ class MainWindow(QMainWindow):
     def action_upgrade(self):
         self.run(['upgrade'])
 
-    def action_cancel(self):
-        self.cancel()
-        self.result.setText('Cancelling…')
-
+    # stop what runs, the progress dialog calls this
     def cancel(self):
+        self.cancelling = True
         if self.reading is not None:
             # also when it comes too late for the running step
             self.reading.cancelled = True
 
         self.runner.cancel()
+        self.result.setText('Cancelling…')
 
     def closeEvent(self, event):
         if self.runner.running():
