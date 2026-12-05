@@ -208,12 +208,13 @@ in its own directory, so keep the two files together:
 
 Open… selects the directory, and offers to create a repository when
 there is none. The table shows all the files of the repository, the
-added ones with their size, modification time and checksum, and the
-letter of `status` in front of the ones which differ, also the ones
-which are not added (hover over a letter for its meaning). It is read
-when the directory is opened and after every command. Files which
-change outside of the window are read with Reload (F5). The columns
-can be resized, and a click on a title sorts by it.
+added ones with their size, modification time, time of the last check
+and checksum, and the letter of `status` in front of the ones which
+differ, also the ones which are not added (hover over a letter for its
+meaning). It is read when the directory is opened and after every
+command. Files which change outside of the window are read with
+Reload (F5). The columns can be resized, and a click on a title sorts
+by it.
 
 Check (with an optional time limit), Add all, Add… (the new files
 below a directory), Refresh…, Upgrade and Scan run the command of the

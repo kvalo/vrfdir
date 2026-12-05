@@ -82,8 +82,8 @@ COLORS = {
 READ_STEPS = ('info', 'list', 'status')
 
 # the columns of the table
-COLUMNS = ['', 'Name', 'Size', 'Modified', 'Checksum']
-(CODE_COLUMN, NAME_COLUMN, SIZE_COLUMN, MTIME_COLUMN,
+COLUMNS = ['', 'Name', 'Size', 'Modified', 'Last checked', 'Checksum']
+(CODE_COLUMN, NAME_COLUMN, SIZE_COLUMN, MTIME_COLUMN, CHECKED_COLUMN,
  CHECKSUM_COLUMN) = range(len(COLUMNS))
 
 # the texts whose width the columns have at the start, the name gets
@@ -92,6 +92,7 @@ WIDEST = {
     CODE_COLUMN: 'MT',
     SIZE_COLUMN: '1023.9 KiB',
     MTIME_COLUMN: '2000-00-00 00:00:00 UTC',
+    CHECKED_COLUMN: '2000-00-00 00:00:00 UTC',
     CHECKSUM_COLUMN: 'sha256:' + '0' * 64,
 }
 NAME_WIDTH = 300
@@ -343,15 +344,17 @@ class Runner(QObject):
 class Row:
     '''A file of the table. name is the one of the JSON, code the letter
     of status, modified whether check has found it corrupted, the
-    others are of an entry event of list.'''
+    others are of an entry event of list. checked is None for a file
+    which was never checked, and also for one which is not added.'''
 
     def __init__(self, name, code='', size=None, mtime=None, checksum='',
-                 modified=False):
+                 modified=False, checked=None):
         self.name = name
         self.code = code
         self.modified = modified
         self.size = size
         self.mtime = mtime
+        self.checked = checked
         self.checksum = checksum
 
     def text(self, column):
@@ -363,6 +366,11 @@ class Row:
             return '' if self.size is None else format_size(self.size)
         if column == MTIME_COLUMN:
             return format_time(self.mtime)
+        if column == CHECKED_COLUMN:
+            # only an added file has a checksum
+            if self.checked is None:
+                return 'never' if self.checksum else ''
+            return format_time(self.checked)
         return self.checksum
 
     def letters(self):
@@ -374,6 +382,9 @@ class Row:
             return self.name.encode('utf-8', 'surrogateescape')
         if column == SIZE_COLUMN:
             return -1 if self.size is None else self.size
+        # the never checked first
+        if column == CHECKED_COLUMN:
+            return self.checked or ''
         return self.text(column)
 
 
@@ -385,7 +396,8 @@ class Row:
 def merge(entries, codes, marks):
     rows = {entry['name']: Row(entry['name'], size=entry['size'],
                                mtime=entry['mtime'],
-                               checksum=entry['checksum'])
+                               checksum=entry['checksum'],
+                               checked=entry['checked'])
             for entry in entries}
 
     for name in list(marks):

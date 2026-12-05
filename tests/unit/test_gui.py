@@ -476,7 +476,8 @@ def test_files(window, repo):
     assert [row[:3] for row in w.rows()] == [
         ('D', 'a', '5 B'), ('', 'dir/b', '5 B'), ('?', 'new', '')]
     assert w.rows()[1][3] == '2026-01-01 00:00:00 UTC'
-    assert w.rows()[1][4].startswith('sha256:')
+    assert w.rows()[1][4] == 'never'
+    assert w.rows()[1][5].startswith('sha256:')
     assert w.result() == 'Differences found'
     assert w.messages() == []
     assert w.cell(0, 0, Qt.ToolTipRole) == 'the file is deleted'
@@ -742,9 +743,14 @@ def test_columns(window, gui, repo):
     assert (w.table.columnWidth(checksum) >
             QFontMetrics(font).horizontalAdvance(w.rows()[0][checksum]))
 
-    # the name follows the window
+    # the name follows the window, which is made wide enough for all
+    # the columns, as the fonts differ between the systems
+    others = sum(widths(w)) - widths(w)[name]
+    wide = others + gui.NAME_WIDTH + 200
+    w.resize(wide, 800)
+    gui.app.processEvents()
     before = widths(w)
-    w.resize(1700, 800)
+    w.resize(wide + 300, 800)
     gui.app.processEvents()
     after = widths(w)
     assert after[name] > before[name]
@@ -753,7 +759,7 @@ def test_columns(window, gui, repo):
 
     # until the user has resized a column
     header.resizeSection(checksum, 200)
-    w.resize(1500, 800)
+    w.resize(wide + 100, 800)
     gui.app.processEvents()
     assert widths(w)[name] == after[name]
 
@@ -871,6 +877,35 @@ def test_open_forgets_the_marks(window, repo):
     w.wait()
 
     assert w.files() == [('', 'a'), ('', 'dir/b')]
+
+
+# when each file was last checked, read again after the check
+def test_last_checked(window, repo):
+    write(repo / 'new', 'new\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    column = gui_column(w, 'Last checked')
+
+    def checked():
+        return [(row[1], row[column]) for row in w.rows()]
+
+    assert checked() == [('a', 'never'), ('dir/b', 'never'), ('new', '')]
+
+    # a limit of 0 checks one file
+    w.time_limit.setText('0')
+    w.do('check')
+    assert checked() == [('a', '2026-01-01 00:00:00 UTC'),
+                         ('dir/b', 'never'), ('new', '')]
+
+    # the never checked before the others
+    w.sort(column)
+    assert [row[1] for row in w.rows()] == ['dir/b', 'new', 'a']
+
+    w.time_limit.setText('')
+    w.do('check')
+    assert [row[column] for row in w.rows()].count(
+        '2026-01-01 00:00:00 UTC') == 2
 
 
 def test_check_with_a_time_limit(window, repo):
