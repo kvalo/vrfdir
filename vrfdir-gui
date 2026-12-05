@@ -1213,7 +1213,8 @@ class MainWindow(QMainWindow):
                              ('created', 'Created'),
                              ('modified', 'Modified'),
                              ('full_check', 'Last full check'),
-                             ('partial_check', 'Last partial check')):
+                             ('partial_check', 'Last partial check'),
+                             ('oldest_check', 'Oldest check')):
             value = QLabel()
             value.setTextInteractionFlags(Qt.TextSelectableByMouse)
             form.addRow(label + ':', value)
@@ -1769,6 +1770,13 @@ class MainWindow(QMainWindow):
                 info[key].setText('%s, took %s' % (
                     format_time(value['time']),
                     format_duration(value['duration'])))
+
+        # the files were checked at this time or later, it is null when
+        # a file has no time and when there are no files
+        if event['oldest_check'] is None:
+            info['oldest_check'].setText('unknown')
+        else:
+            info['oldest_check'].setText(format_time(event['oldest_check']))
 
     def clear_info(self, text):
         self.full_check = None

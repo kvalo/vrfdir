@@ -1490,6 +1490,8 @@ def test_check_with_a_time_limit(window, repo):
                             'time limit reached: 1 file(s) not checked']
     assert w.result() == 'All checksums match'
     assert w.info('partial_check') == '2026-01-01 00:00:00, took 0s'
+    # one file was checked, the others still have the time of the add
+    assert w.info('oldest_check') == '2026-01-01 00:00:00'
 
 
 def test_add(window, repo):
@@ -1923,9 +1925,11 @@ def test_info_of_an_old_repository(window, gui):
     w.show_info({'event': 'info', 'format': 1, 'manifest': None,
                  'files': 3, 'size': 2048, 'sha256': 1, 'md5': 2,
                  'foreign': 1, 'created': None, 'modified': None,
-                 'full_check': None, 'partial_check': None, 'env': None})
+                 'full_check': None, 'partial_check': None,
+                 'oldest_check': None, 'env': None})
 
     assert w.info('format') == '1'
+    assert w.info('oldest_check') == 'unknown'
     assert w.info('checksums') == \
         '1 SHA-256, 2 MD5 (run Upgrade), 1 of another system'
     assert w.info('size') == '2.0 KiB'
