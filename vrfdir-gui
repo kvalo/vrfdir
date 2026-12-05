@@ -27,11 +27,12 @@ from PySide6.QtGui import (
     QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QIcon,
     QKeySequence)
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
-    QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-    QProgressBar, QPushButton, QRadioButton, QSpinBox, QSplitter, QStyle,
-    QTableView, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
+    QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
+    QFileDialog, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
+    QMessageBox, QProgressBar, QPushButton, QRadioButton, QSpinBox, QSplitter,
+    QStyle, QTableView, QTabWidget, QToolBar, QToolButton, QVBoxLayout,
+    QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -243,6 +244,11 @@ def format_time(text):
     return local.isoformat(' ')[:19]
 
 
+# '1 file', '2 files'
+def plural(count, word):
+    return '%d %s%s' % (count, word, '' if count == 1 else 's')
+
+
 def format_duration(secs):
     (minutes, secs) = divmod(int(secs), 60)
     (hours, minutes) = divmod(minutes, 60)
@@ -257,12 +263,9 @@ def format_duration(secs):
 
 
 # the text of the status bar after a command
-def describe(command, code, dry_run=False):
+def describe(command, code):
     if code == EXIT_OK:
         return DONE.get(command, 'Done')
-
-    if dry_run and code == EXIT_DIFFERENCES:
-        return 'Changes to refresh'
 
     return RESULTS.get(code, 'Ended with exit code %d' % code)
 
@@ -743,6 +746,87 @@ class CheckDialog(QDialog):
         return ['check']
 
 
+class RefreshDialog(QDialog):
+    '''What Refresh will do to the selected changed files, rows, and
+    whether to store only the new modification times.'''
+
+    def __init__(self, rows, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Refresh')
+        self.setMinimumWidth(500)
+
+        self.updated = sum(1 for row in rows if row.code in ('S', 'T'))
+        self.removed = sum(1 for row in rows if row.code in ('D', 'C'))
+        self.touched = sum(1 for row in rows if row.code == 'T')
+
+        self.summary = QLabel()
+        self.summary.setWordWrap(True)
+
+        self.files = QListWidget()
+        for row in rows:
+            item = QListWidgetItem('%s  %s' % (row.code,
+                                               display_name(row.name)))
+            item.setToolTip(CODES[row.code])
+            self.files.addItem(item)
+
+        self.warning = QLabel(
+            'Refresh only the changes that you made yourself. A file which '
+            'has changed without a reason may be damaged: restore it from a '
+            'backup instead.')
+        self.warning.setWordWrap(True)
+
+        self.times = QCheckBox(
+            'The files were only copied, not edited: keep their checksums '
+            'and store only the new modification times')
+        self.times.setToolTip(
+            'A copy without the times gives every file a new modification '
+            'time (T). Refresh would then also accept a file which the copy '
+            'damaged, this keeps the checksums so that Check still finds '
+            'it.')
+        self.times.setVisible(self.touched > 0)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        self.refresh_button = buttons.addButton('Refresh',
+                                                QDialogButtonBox.AcceptRole)
+        self.refresh_button.setDefault(True)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.summary)
+        layout.addWidget(self.files)
+        layout.addWidget(self.warning)
+        layout.addWidget(self.times)
+        layout.addWidget(buttons)
+
+        self.times.toggled.connect(self.update_summary)
+        self.update_summary()
+
+    def update_summary(self):
+        if self.times.isChecked():
+            text = ('The new modification time of %s will be stored, the '
+                    'checksums stay.' % plural(self.touched, 'file'))
+            others = self.updated + self.removed - self.touched
+            if others > 0:
+                text += ' The other %s will not be changed.' % (
+                    plural(others, 'file'))
+            self.summary.setText(text)
+            return
+
+        texts = []
+        if self.updated > 0:
+            texts.append('%s will be read again and get new checksums.' %
+                         plural(self.updated, 'changed file'))
+        if self.removed > 0:
+            texts.append('%s will be removed from the repository.' %
+                         plural(self.removed, 'deleted file'))
+        self.summary.setText(' '.join(texts))
+
+    # 'all', or 'times' for --times-only
+    def choice(self):
+        return 'times' if self.times.isChecked() else 'all'
+
+
 # how long vrfdir may run, in milliseconds, before the progress dialog
 # appears, so that a quick command does not flash a window
 PROGRESS_DELAY = 500
@@ -1014,17 +1098,12 @@ class MainWindow(QMainWindow):
         # the file of --files-from of the running command, or None
         self.list_file = None
 
-        # the summaries of the last command, for the refresh question
-        self.summaries = []
         # the files which the running command has found corrupted
         self.found = set()
         # the files which check has found corrupted, see merge()
         self.marks = {}
         # the last full check of the info event, or None
         self.full_check = None
-        # the user has asked to cancel the running command
-        self.cancelling = False
-
         # no new command after the window was closed
         self.closed = False
 
@@ -1354,30 +1433,12 @@ class MainWindow(QMainWindow):
             return None
         return dialog.arguments()
 
-    # 'all', 'times' or None
-    def ask_refresh(self, text):
-        box = QMessageBox(self)
-        box.setWindowTitle('Refresh')
-        box.setIcon(QMessageBox.Question)
-        box.setText(text)
-        box.setInformativeText(
-            'Refresh removes the deleted files from the repository and '
-            'reads the files with a new size or modification time again, '
-            'accepting their new content.\n\nOnly new times stores the '
-            'new modification times without reading the files, for '
-            'example after a copy without the times. The content is not '
-            'accepted, and the other changes stay.')
-        refresh = box.addButton('Refresh', QMessageBox.AcceptRole)
-        times = box.addButton('Only new times', QMessageBox.AcceptRole)
-        box.addButton(QMessageBox.Cancel)
-        box.exec()
-
-        clicked = box.clickedButton()
-        if clicked is refresh:
-            return 'all'
-        if clicked is times:
-            return 'times'
-        return None
+    # 'all', 'times' or None, for the Rows of the changed files
+    def ask_refresh(self, rows):
+        dialog = RefreshDialog(rows, self)
+        if dialog.exec() != QDialog.Accepted:
+            return None
+        return dialog.choice()
 
     # Run a command of vrfdir. after is called with the exit code. The
     # files are read again when it has ended. names are the files of
@@ -1402,9 +1463,7 @@ class MainWindow(QMainWindow):
         self.reading = None
         self.args = args
         self.after = after
-        self.summaries = []
         self.found = set()
-        self.cancelling = False
 
         self.messages.clear()
         self.add_message('vrfdir ' + ' '.join(args), 'command')
@@ -1428,8 +1487,6 @@ class MainWindow(QMainWindow):
 
         if self.reading is not None:
             self.dialog.begin('Reading the files…')
-        elif '--dry-run' in args:
-            self.dialog.begin('Looking for changes…')
         else:
             self.dialog.begin(RUNNING[self.command])
 
@@ -1458,7 +1515,6 @@ class MainWindow(QMainWindow):
             if self.reading is not None:
                 self.reading.entries.append(event)
         elif kind == 'summary':
-            self.summaries.append(event['text'])
             self.add_message(event['text'], 'summary')
         elif kind == 'message':
             # the steps of a reading tell the same errors, also the
@@ -1528,8 +1584,7 @@ class MainWindow(QMainWindow):
             # the exit code is not one of vrfdir
             self.show_result('vrfdir failed', EXIT_ERROR)
         else:
-            self.show_result(describe(command, code, '--dry-run' in self.args),
-                             code)
+            self.show_result(describe(command, code), code)
 
         self.update_actions()
 
@@ -1755,35 +1810,25 @@ class MainWindow(QMainWindow):
         if names:
             self.run(['add'], names=names)
 
-    # Show what refresh would do with the selected changed files, ask
-    # and refresh.
+    # Show what refresh will do with the selected changed files, ask and
+    # refresh.
     def action_refresh(self):
-        names = self.selected_names('changed')
-        if not names:
+        rows = self.selected_rows('changed')
+        if not rows:
             return
 
-        def preview(code):
-            # no question after a cancel, also one which came too late
-            if code != EXIT_DIFFERENCES or self.cancelling:
-                return
+        choice = self.ask_refresh(rows)
+        if choice is None:
+            return
 
-            # the question is not behind the progress
-            self.dialog.finish()
-
-            choice = self.ask_refresh('\n'.join(self.summaries))
-            if choice == 'all':
-                self.run(['refresh'], names=names)
-            elif choice == 'times':
-                self.run(['refresh', '--times-only'], names=names)
-
-        self.run(['refresh', '--dry-run'], after=preview, names=names)
+        args = ['refresh'] if choice == 'all' else ['refresh', '--times-only']
+        self.run(args, names=[row.name for row in rows])
 
     def action_upgrade(self):
         self.run(['upgrade'])
 
     # stop what runs, the progress dialog calls this
     def cancel(self):
-        self.cancelling = True
         if self.reading is not None:
             # also when it comes too late for the running step
             self.reading.cancelled = True

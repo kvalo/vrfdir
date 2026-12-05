@@ -327,20 +327,25 @@ def test_format_duration(gui, secs, text):
     assert gui.format_duration(secs) == text
 
 
-@pytest.mark.parametrize('command, code, dry_run, text', [
-    ('check', 0, False, 'All checksums match'),
-    ('export', 0, False, 'Done'),
-    ('refresh', 1, True, 'Changes to refresh'),
-    ('refresh', 0, True, 'Repository refreshed'),
-    ('status', 1, False, 'Differences found'),
-    ('check', 2, False, 'Corruption found'),
-    ('add', 3, False, 'Error'),
-    ('add', 64, False, 'Wrong command line, this is a bug in vrfdir-gui'),
-    ('check', 130, False, 'Cancelled'),
-    ('check', 7, False, 'Ended with exit code 7'),
+@pytest.mark.parametrize('command, code, text', [
+    ('check', 0, 'All checksums match'),
+    ('export', 0, 'Done'),
+    ('refresh', 0, 'Repository refreshed'),
+    ('status', 1, 'Differences found'),
+    ('check', 2, 'Corruption found'),
+    ('add', 3, 'Error'),
+    ('add', 64, 'Wrong command line, this is a bug in vrfdir-gui'),
+    ('check', 130, 'Cancelled'),
+    ('check', 7, 'Ended with exit code 7'),
 ])
-def test_describe(gui, command, code, dry_run, text):
-    assert gui.describe(command, code, dry_run) == text
+def test_describe(gui, command, code, text):
+    assert gui.describe(command, code) == text
+
+
+@pytest.mark.parametrize('count, text', [(0, '0 files'), (1, '1 file'),
+                                         (2, '2 files')])
+def test_plural(gui, count, text):
+    assert gui.plural(count, 'file') == text
 
 
 def test_progress_text(gui):
@@ -1615,8 +1620,8 @@ def test_refresh(window, repo):
 
     w.do('refresh')
 
-    assert w.asked == [('refresh', '1 file(s) would be removed, 0 file(s) '
-                        'would be updated')]
+    assert [(kind, [row.name for row in rows])
+            for (kind, rows) in w.asked] == [('refresh', ['a'])]
     assert tab_files(w, 'all') == [('', 'dir/b')]
     assert w.commands() == ['vrfdir refresh --files-from LIST', 'D a',
                             '1 file(s) removed, 0 file(s) updated']
@@ -1650,7 +1655,8 @@ def test_refresh_cancelled(window, repo):
 
     w.do('refresh')
 
-    assert w.result() == 'Changes to refresh'
+    assert w.messages() == []
+    assert w.result() == 'Differences found'
     assert w.info('files') == '2'
 
 
@@ -1661,12 +1667,13 @@ def test_refresh_nothing_to_do(window, repo):
     w.open_directory(str(repo))
     w.wait()
     os.utime(repo / 'a', (1767225600, 1767225600))
+    w.answers['refresh'] = ['all']
     w.select('changed')
 
     w.do('refresh')
 
-    assert w.asked == []
     assert w.result() == 'Repository refreshed'
+    assert w.files() == []
 
 
 def test_refresh_from_the_context_menu(window, repo):
@@ -1955,33 +1962,16 @@ def test_no_progress_over_the_refresh_question(window, repo, monkeypatch):
     w.wait()
     shown = []
 
-    def ask(text):
-        shown.append((w.dialog.isVisible(), w.dialog.timer.isActive()))
+    def ask(rows):
+        shown.append((w.dialog.isVisible(), w.dialog.timer.isActive(),
+                      w.runner.running()))
 
     monkeypatch.setattr(w.window, 'ask_refresh', ask)
     w.select('changed')
 
     w.do('refresh')
 
-    assert shown == [(False, False)]
-    assert w.dialog.isHidden()
-
-
-# the cancel comes when the dry run is already done
-def test_no_refresh_question_after_a_cancel(window, gui, tmp_path):
-    runner = fake(gui, tmp_path, 'sys.stdin.readline()\n' +
-                  event('end', exit=1) + 'sys.exit(1)\n')
-    w = window(runner)
-    w.root = str(tmp_path)
-    w.window.set_rows([gui.Row('a', code='D')])
-    w.select('changed')
-
-    w.action_refresh()
-    assert w.dialog.label.text() == 'Looking for changes…'
-    w.dialog.cancel_button.click()
-    w.wait()
-
-    assert w.asked == []
+    assert shown == [(False, False, False)]
     assert w.dialog.isHidden()
 
 
@@ -2172,17 +2162,74 @@ def test_ask_yes_no(gui, monkeypatch, button, answer):
     assert gui.MainWindow().ask_yes_no('title', 'text') is answer
 
 
-@pytest.mark.parametrize('index, answer', [(0, 'all'), (1, 'times'),
-                                           (2, None)])
-def test_ask_refresh(gui, monkeypatch, index, answer):
-    from PySide6.QtWidgets import QMessageBox
+def refresh_dialog(gui, *codes):
+    return gui.RefreshDialog([gui.Row('file%d' % i, code=code)
+                              for (i, code) in enumerate(codes)])
 
-    def click(box):
-        box.buttons()[index].click()
 
-    monkeypatch.setattr(QMessageBox, 'exec', click)
+def test_refresh_dialog(gui):
+    from PySide6.QtCore import Qt
 
-    assert gui.MainWindow().ask_refresh('text') == answer
+    dialog = refresh_dialog(gui, 'D', 'S', 'S')
+
+    assert dialog.windowTitle() == 'Refresh'
+    assert dialog.summary.text() == (
+        '2 changed files will be read again and get new checksums. '
+        '1 deleted file will be removed from the repository.')
+    assert [dialog.files.item(i).text()
+            for i in range(dialog.files.count())] == [
+        'D  file0', 'S  file1', 'S  file2']
+    assert dialog.files.item(0).data(Qt.ToolTipRole) == gui.CODES['D']
+    assert dialog.warning.text().startswith('Refresh only the changes')
+    # only for the files with T
+    assert dialog.times.isHidden()
+    assert dialog.refresh_button.isDefault()
+    assert dialog.choice() == 'all'
+
+
+@pytest.mark.parametrize('codes, text', [
+    ('S', '1 changed file will be read again and get new checksums.'),
+    ('C', '1 deleted file will be removed from the repository.'),
+])
+def test_refresh_dialog_of_one_kind(gui, codes, text):
+    assert refresh_dialog(gui, *codes).summary.text() == text
+
+
+def test_refresh_dialog_only_the_times(gui):
+    dialog = refresh_dialog(gui, 'T', 'T', 'D')
+    assert not dialog.times.isHidden()
+    assert dialog.summary.text() == (
+        '2 changed files will be read again and get new checksums. '
+        '1 deleted file will be removed from the repository.')
+
+    dialog.times.setChecked(True)
+
+    assert dialog.choice() == 'times'
+    assert dialog.summary.text() == (
+        'The new modification time of 2 files will be stored, the '
+        'checksums stay. The other 1 file will not be changed.')
+
+    dialog = refresh_dialog(gui, 'T')
+    dialog.times.setChecked(True)
+    assert dialog.summary.text() == (
+        'The new modification time of 1 file will be stored, the '
+        'checksums stay.')
+
+
+@pytest.mark.parametrize('times, answer', [(False, 'all'), (True, 'times'),
+                                           (None, None)])
+def test_ask_refresh(gui, monkeypatch, times, answer):
+    def exec_(dialog):
+        if times is None:
+            dialog.reject()
+        else:
+            dialog.times.setChecked(times)
+            dialog.refresh_button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(gui.RefreshDialog, 'exec', exec_)
+
+    assert gui.MainWindow().ask_refresh([gui.Row('a', code='T')]) == answer
 
 
 def test_main(gui, monkeypatch, repo):
