@@ -762,6 +762,134 @@ def test_new_rows_with_a_filter(window, gui):
     assert [row[1] for row in w.rows()] == ['x']
 
 
+def tab_titles(w):
+    return [w.tabs.tabText(i) for i in range(w.tabs.count())]
+
+
+# the rows of the tab key, without changing the current one
+def tab_files(w, key):
+    model = w.models[key]
+    return [(model.data(model.index(i, 0)), model.data(model.index(i, 1)))
+            for i in range(model.rowCount())]
+
+
+# the changed files and the new ones also have a tab of their own
+def test_tabs(window, repo):
+    write(repo / 'new', 'new\n')
+    write(repo / 'dir' / 'other', 'other\n')
+    (repo / 'a').unlink()
+    os.utime(repo / 'dir' / 'b', (1767312000, 1767312000))
+    w = window()
+
+    w.open_directory(str(repo))
+    w.wait()
+
+    assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)']
+    assert tab_files(w, 'all') == [('D', 'a'), ('T', 'dir/b'),
+                                   ('?', 'dir/other'), ('?', 'new')]
+    assert tab_files(w, 'changed') == [('D', 'a'), ('T', 'dir/b')]
+    assert tab_files(w, 'new') == [('?', 'dir/other'), ('?', 'new')]
+
+    # the filter is for every tab, the titles count all the files
+    w.filter.setText('dir')
+    assert tab_files(w, 'changed') == [('T', 'dir/b')]
+    assert tab_files(w, 'new') == [('?', 'dir/other')]
+    assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)']
+
+
+# refresh does not change a file which is only corrupt
+def test_tabs_of_a_corrupt_file(window, gui):
+    w = window()
+
+    w.window.set_rows([gui.Row('a', modified=True),
+                       gui.Row('b', code='T', modified=True)])
+
+    assert tab_files(w, 'all') == [('M', 'a'), ('MT', 'b')]
+    assert tab_files(w, 'changed') == [('MT', 'b')]
+    assert tab_files(w, 'new') == []
+
+
+def test_show_tab(window, gui):
+    w = window()
+
+    for (key, index) in (('new', 2), ('changed', 1), ('all', 0)):
+        w.menu_actions['show_' + key].trigger()
+        assert w.tabs.currentIndex() == index
+        assert w.current_key() == key
+        assert w.table is w.tables[key]
+        assert w.model is w.models[key]
+
+
+# each tab has its own selection and its own order
+def test_tabs_keep_their_view(window, gui):
+    w = window()
+    w.window.set_rows([gui.Row('a', code='?'), gui.Row('b'),
+                       gui.Row('c', code='?')])
+
+    w.show_tab('new')
+    w.table.selectRow(1)
+    click(w, 'Name')
+    assert [row[1] for row in w.rows()] == ['c', 'a']
+
+    w.show_tab('all')
+    assert [row[1] for row in w.rows()] == ['a', 'b', 'c']
+    assert w.selected_rows() == []
+    w.menu_actions['select_all'].trigger()
+    assert len(w.selected_rows()) == 3
+
+    w.show_tab('new')
+    assert [row.name for row in w.selected_rows()] == ['c']
+    assert [row[1] for row in w.rows()] == ['c', 'a']
+
+
+# the sort menu shows and changes the order of the current tab
+def test_sort_menu_of_the_tabs(window, gui):
+    from PySide6.QtCore import Qt
+
+    w = window()
+    w.window.set_rows([gui.Row('a', code='?'), gui.Row('b', code='?')])
+
+    def checked():
+        return [a.text() for group in (w.sort_columns, w.sort_orders)
+                for a in group.actions() if a.isChecked()]
+
+    w.show_tab('new')
+    click(w, 'Name')
+    assert checked() == ['Name', '&Descending']
+
+    # the order of another tab does not change the menu
+    w.show_tab('all')
+    assert checked() == ['Name', '&Ascending']
+    w.tables['new'].horizontalHeader().setSortIndicator(
+        gui_column(w, 'Size'), Qt.AscendingOrder)
+    assert checked() == ['Name', '&Ascending']
+
+    w.show_tab('new')
+    assert checked() == ['Size', '&Ascending']
+    w.sort_orders.actions()[1].trigger()
+    assert w.tables['new'].horizontalHeader().sortIndicatorOrder() == \
+        Qt.DescendingOrder
+    assert w.tables['all'].horizontalHeader().sortIndicatorOrder() == \
+        Qt.AscendingOrder
+
+
+# a reload keeps the tab, another directory starts from All files
+def test_tab_after_reload_and_open(window, repo):
+    write(repo / 'new', 'new\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.show_tab('new')
+
+    w.do('reload')
+    assert w.current_key() == 'new'
+    assert w.files() == [('?', 'new')]
+
+    w.open_directory(str(repo))
+    assert w.current_key() == 'all'
+    w.wait()
+
+
 def test_model_headers(gui):
     from PySide6.QtCore import Qt
 
@@ -928,13 +1056,15 @@ def test_menus(window):
         '&File': ['Open…', 'Init', 'Quit'],
         '&Edit': ['Copy &Name', 'Copy &Checksum', 'Select &All', '&Find'],
         '&Repository': ['Check…', 'Add all', 'Add…', 'Refresh…', 'Upgrade'],
-        '&View': ['Reload', '&Sort By'],
+        '&View': ['Reload', '&All Files', '&Changed', '&New', '&Sort By'],
         '&Help': ['&About vrfdir-gui', 'About &Qt'],
     }
     shortcuts = {key: a.shortcut().toString()
                  for (key, a) in w.menu_actions.items()}
     assert shortcuts['find'] == 'Ctrl+F'
     assert shortcuts['copy_name'] == 'Ctrl+C'
+    assert [shortcuts['show_' + key] for key in ('all', 'changed', 'new')] \
+        == ['Ctrl+1', 'Ctrl+2', 'Ctrl+3']
 
 
 def test_sort_menu(window, gui):

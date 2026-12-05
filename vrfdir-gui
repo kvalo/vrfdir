@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
     QProgressBar, QRadioButton, QSpinBox, QSplitter, QStyle, QTableView,
-    QToolBar, QVBoxLayout, QWidget)
+    QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -104,6 +104,14 @@ ICONS = {
     'add': (('folder-new',), 'FolderNew', 'SP_FileDialogNewFolder'),
     'refresh': (('document-save',), 'DocumentSave', 'SP_DialogSaveButton'),
 }
+
+# The tabs, each with a table of its own: the key, the title and the
+# letters of status of its files, None for all of them.
+GROUPS = [
+    ('all', 'All files', None),
+    ('changed', 'Changed', 'SDCT'),
+    ('new', 'New', '?'),
+]
 
 # the columns of the table
 COLUMNS = ['', 'Name', 'Size', 'Modified', 'Last checked', 'Checksum']
@@ -542,9 +550,6 @@ class FilesModel(QAbstractTableModel):
         function()
         self.visible = [row for row in self.rows if self.matches(row)]
         self.endResetModel()
-
-    def clear(self):
-        self.set_rows([])
 
     # new rows, sorted like the old ones
     def set_rows(self, rows):
@@ -1022,30 +1027,27 @@ class MainWindow(QMainWindow):
             form.addRow(label + ':', value)
             self.info[key] = value
 
-        # the files
+        # the files, the filter is for every tab
         self.filter = QLineEdit()
         self.filter.setPlaceholderText('Filter the names')
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self.apply_filter)
 
-        self.model = FilesModel(self)
-        self.table = FilesView(self.model)
-        header = self.table.horizontalHeader()
-        # A click on a title sorts by the column, the next one the other
-        # way, QHeaderView turns the indicator itself. At the start it
-        # shows the order of vrfdir, the bytes of the names.
-        header.setSectionsClickable(True)
-        header.setSortIndicatorShown(True)
-        header.setSortIndicator(NAME_COLUMN, Qt.AscendingOrder)
-        header.sortIndicatorChanged.connect(self.sort)
-        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.table.customContextMenuRequested.connect(self.context_menu)
+        # key of GROUPS -> its model, its table and its page
+        self.models = {}
+        self.tables = {}
+        self.pages = {}
+        self.tabs = QTabWidget()
+        for (key, title, letters) in GROUPS:
+            self.build_tab(key, title)
+        self.tabs.currentChanged.connect(self.tab_changed)
+        self.update_tabs()
 
         files = QWidget()
         layout = QVBoxLayout(files)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.filter)
-        layout.addWidget(self.table)
+        layout.addWidget(self.tabs)
 
         # the summaries, the errors and the warnings
         self.messages = QListWidget()
@@ -1070,6 +1072,68 @@ class MainWindow(QMainWindow):
         self.dialog.cancelled.connect(self.cancel)
 
         self.build_menus()
+
+    # A tab with its own table, so that each keeps its selection, its
+    # order and where it is scrolled to.
+    def build_tab(self, key, title):
+        model = FilesModel(self)
+        table = FilesView(model)
+        header = table.horizontalHeader()
+        # A click on a title sorts by the column, the next one the other
+        # way, QHeaderView turns the indicator itself. At the start it
+        # shows the order of vrfdir, the bytes of the names.
+        header.setSectionsClickable(True)
+        header.setSortIndicatorShown(True)
+        header.setSortIndicator(NAME_COLUMN, Qt.AscendingOrder)
+        header.sortIndicatorChanged.connect(
+            lambda column, order: self.sort(key, column, order))
+        table.setContextMenuPolicy(Qt.CustomContextMenu)
+        table.customContextMenuRequested.connect(self.context_menu)
+
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(table)
+
+        self.models[key] = model
+        self.tables[key] = table
+        self.pages[key] = page
+        self.tabs.addTab(page, title)
+
+    def current_key(self):
+        return GROUPS[self.tabs.currentIndex()][0]
+
+    # the table and the model of the current tab
+    @property
+    def table(self):
+        return self.tables[self.current_key()]
+
+    @property
+    def model(self):
+        return self.models[self.current_key()]
+
+    # the titles of the tabs, with the number of their files
+    def update_tabs(self):
+        for (i, (key, title, letters)) in enumerate(GROUPS):
+            self.tabs.setTabText(i, '%s (%d)' % (title,
+                                                 len(self.models[key].rows)))
+
+    def tab_changed(self):
+        header = self.table.horizontalHeader()
+        self.check_sort_menu(header.sortIndicatorSection(),
+                             header.sortIndicatorOrder())
+
+    def show_tab(self, key):
+        self.tabs.setCurrentWidget(self.pages[key])
+
+    # The rows of the files to every tab, the ones of its letters.
+    def set_rows(self, rows):
+        for (key, title, letters) in GROUPS:
+            group = [row for row in rows
+                     if letters is None or row.code and row.code in letters]
+            self.reset_table(lambda: self.models[key].set_rows(group), key)
+
+        self.update_tabs()
 
     # The menu bar: the actions of the toolbar and some more, which are
     # in self.menu_actions.
@@ -1099,8 +1163,8 @@ class MainWindow(QMainWindow):
         action(menu, 'copy_name', 'Copy &Name', self.copy_names,
                QKeySequence.Copy)
         action(menu, 'copy_checksum', 'Copy &Checksum', self.copy_checksums)
-        action(menu, 'select_all', 'Select &All', self.table.selectAll,
-               QKeySequence.SelectAll)
+        action(menu, 'select_all', 'Select &All',
+               lambda: self.table.selectAll(), QKeySequence.SelectAll)
         menu.addSeparator()
         action(menu, 'find', '&Find', self.find, QKeySequence.Find)
 
@@ -1110,6 +1174,13 @@ class MainWindow(QMainWindow):
 
         menu = add_menu('&View')
         menu.addAction(self.actions['reload'])
+        menu.addSeparator()
+        for (i, (key, text)) in enumerate((('all', '&All Files'),
+                                           ('changed', '&Changed'),
+                                           ('new', '&New'))):
+            action(menu, 'show_' + key, text,
+                   lambda checked=False, key=key: self.show_tab(key),
+                   'Ctrl+%d' % (i + 1))
         menu.addSeparator()
         self.build_sort_menu(menu.addMenu('&Sort By'))
 
@@ -1129,20 +1200,22 @@ class MainWindow(QMainWindow):
             actions.triggered.connect(lambda a: function(a.data()))
             return actions
 
-        header = self.table.horizontalHeader()
+        # the one of the current tab
+        def header():
+            return self.table.horizontalHeader()
+
         self.sort_columns = group(
             [(column, title or 'Status')
              for (column, title) in enumerate(COLUMNS)],
-            lambda column: header.setSortIndicator(
-                column, header.sortIndicatorOrder()))
+            lambda column: header().setSortIndicator(
+                column, header().sortIndicatorOrder()))
         menu.addSeparator()
         self.sort_orders = group(
             [(False, '&Ascending'), (True, '&Descending')],
-            lambda descending: header.setSortIndicator(
-                header.sortIndicatorSection(),
+            lambda descending: header().setSortIndicator(
+                header().sortIndicatorSection(),
                 Qt.DescendingOrder if descending else Qt.AscendingOrder))
-        self.check_sort_menu(header.sortIndicatorSection(),
-                             header.sortIndicatorOrder())
+        self.tab_changed()
 
     def check_sort_menu(self, column, order):
         self.sort_columns.actions()[column].setChecked(True)
@@ -1376,12 +1449,11 @@ class MainWindow(QMainWindow):
 
             # for example a damaged manifest.json, what the table has
             # may not be true anymore
-            self.model.clear()
+            self.set_rows([])
             self.show_result(describe(step, code), code)
         else:
             # also after an error of status, with what it could read
-            rows = merge(reading.entries, reading.codes, self.marks)
-            self.reset_table(lambda: self.model.set_rows(rows))
+            self.set_rows(merge(reading.entries, reading.codes, self.marks))
 
             if code not in (EXIT_OK, EXIT_DIFFERENCES):
                 self.show_result(describe(step, code), code)
@@ -1393,39 +1465,48 @@ class MainWindow(QMainWindow):
 
         self.end_reading()
 
-    # the sort indicator of the table has changed
-    def sort(self, column, order):
-        self.reset_table(lambda: self.model.sort(column, order))
-        self.check_sort_menu(column, order)
+    # the sort indicator of the table of the tab key has changed
+    def sort(self, key, column, order):
+        self.reset_table(lambda: self.models[key].sort(column, order), key)
+        if key == self.current_key():
+            self.check_sort_menu(column, order)
 
     def apply_filter(self):
-        self.reset_table(
-            lambda: self.model.set_filter(self.filter.text()))
+        for key in self.models:
+            self.reset_table(
+                lambda: self.models[key].set_filter(self.filter.text()), key)
 
-    def selected_rows(self):
-        return [self.model.visible[index.row()]
-                for index in self.table.selectionModel().selectedRows()]
+    # of the table of the tab key, or of the current one
+    def selected_rows(self, key=None):
+        key = key or self.current_key()
+        model = self.models[key]
+        return [model.visible[index.row()] for index in
+                self.tables[key].selectionModel().selectedRows()]
 
-    # Change the model with function, which resets the view. The
-    # selected files which are still visible stay selected, and the
-    # file at the top stays there.
-    def reset_table(self, function):
-        selected = {row.name for row in self.selected_rows()}
-        top = self.table.rowAt(0)
-        top = self.model.visible[top].name if top > 0 else None
+    # Change the model of the tab key (or of the current one) with
+    # function, which resets the view. The selected files which are
+    # still visible stay selected, and the file at the top stays there.
+    def reset_table(self, function, key=None):
+        key = key or self.current_key()
+        model = self.models[key]
+        table = self.tables[key]
+
+        selected = {row.name for row in self.selected_rows(key)}
+        top = table.rowAt(0)
+        top = model.visible[top].name if top > 0 else None
 
         function()
 
         selection = QItemSelection()
-        for (i, row) in enumerate(self.model.visible):
+        for (i, row) in enumerate(model.visible):
             if row.name in selected:
-                index = self.model.index(i, 0)
+                index = model.index(i, 0)
                 selection.select(index, index)
             if row.name == top:
-                self.table.scrollTo(self.model.index(i, NAME_COLUMN),
-                                    QAbstractItemView.PositionAtTop)
+                table.scrollTo(model.index(i, NAME_COLUMN),
+                               QAbstractItemView.PositionAtTop)
 
-        self.table.selectionModel().select(
+        table.selectionModel().select(
             selection, QItemSelectionModel.Select | QItemSelectionModel.Rows)
 
     # once leaves out a message which is already there
@@ -1509,7 +1590,8 @@ class MainWindow(QMainWindow):
         self.directory = path
         self.root = find_repo_root(path)
         self.marks.clear()
-        self.model.clear()
+        self.set_rows([])
+        self.show_tab('all')
         self.messages.clear()
         self.result.setText('')
 
