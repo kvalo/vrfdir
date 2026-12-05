@@ -118,15 +118,17 @@ class Window:
         self.wait()
 
     def rows(self):
-        table = self.window.table
-        rows = []
-        for row in range(table.rowCount()):
-            if table.isRowHidden(row):
-                continue
-            rows.append(tuple(table.item(row, column).text()
-                              if table.item(row, column) else ''
-                              for column in range(table.columnCount())))
-        return rows
+        model = self.window.model
+        return [tuple(self.cell(row, column)
+                      for column in range(model.columnCount()))
+                for row in range(model.rowCount())]
+
+    def cell(self, row, column, role=None):
+        model = self.window.model
+        index = model.index(row, column)
+        if role is None:
+            return model.data(index)
+        return model.data(index, role)
 
     def files(self):
         return [(row[0], row[1]) for row in self.rows()]
@@ -466,7 +468,9 @@ def test_status(window, repo):
     assert w.files() == [('D', 'a'), ('?', 'new')]
     assert w.result() == 'Differences found'
     assert w.messages() == ['vrfdir status']
-    assert w.table.item(0, 0).toolTip() == 'the file is deleted'
+    from PySide6.QtCore import Qt
+
+    assert w.cell(0, 0, Qt.ToolTipRole) == 'the file is deleted'
 
 
 def test_filter(window, repo):
@@ -494,6 +498,60 @@ def test_sort(window, repo):
     assert [row[1] for row in w.rows()] == ['dir/b', 'a']
     w.sort(gui_column(w, 'Name'))
     assert [row[1] for row in w.rows()] == ['a', 'dir/b']
+
+
+# the selected files stay selected when the table is sorted or filtered
+def test_selection_stays(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('list')
+    w.table.selectRow(1)
+
+    w.sort(gui_column(w, 'Name'))
+    w.sort(gui_column(w, 'Name'))
+    assert [row.name for row in w.selected_rows()] == ['dir/b']
+
+    w.filter.setText('b')
+    assert [row.name for row in w.selected_rows()] == ['dir/b']
+
+    w.filter.setText('a')
+    assert w.selected_rows() == []
+
+
+def test_scroll_stays(window, gui):
+    w = window()
+    w.show()
+    for i in range(200):
+        w.add_row('%03d' % i)
+    gui.app.processEvents()
+    w.table.verticalScrollBar().setValue(100)
+
+    w.sort(gui_column(w, 'Name'))
+    gui.app.processEvents()
+
+    assert w.model.visible[w.table.rowAt(0)].name == '100'
+    w.close()
+
+
+# a row of a hidden file is not added to the view
+def test_row_with_a_filter(window):
+    w = window()
+    w.filter.setText('x')
+
+    w.add_row('a')
+    w.add_row('x')
+
+    assert [row[1] for row in w.rows()] == ['x']
+
+
+def test_model_headers(gui):
+    from PySide6.QtCore import Qt
+
+    model = gui.FilesModel()
+
+    assert model.headerData(1, Qt.Horizontal) == 'Name'
+    assert model.headerData(1, Qt.Vertical) is None
 
 
 def gui_column(w, title):

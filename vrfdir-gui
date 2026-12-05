@@ -15,13 +15,15 @@ import subprocess
 import sys
 import threading
 
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, Slot
+from PySide6.QtCore import (
+    QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
+    QItemSelectionModel, QModelIndex, QObject, Qt, Signal, Slot)
 from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QFormLayout, QGroupBox,
     QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMainWindow, QMenu, QMessageBox, QProgressBar, QSplitter, QTableWidget,
-    QTableWidgetItem, QToolBar, QVBoxLayout, QWidget)
+    QMainWindow, QMenu, QMessageBox, QProgressBar, QSplitter, QTableView,
+    QToolBar, QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -323,6 +325,115 @@ class Runner(QObject):
         QCoreApplication.sendPostedEvents(self, QEvent.MetaCall)
 
 
+class Row:
+    '''A file of the table. name is the one of the JSON, code the letter
+    of a file event, the others are of an entry event.'''
+
+    def __init__(self, name, code='', size=None, mtime=None, checksum=''):
+        self.name = name
+        self.code = code
+        self.size = size
+        self.mtime = mtime
+        self.checksum = checksum
+
+    def text(self, column):
+        if column == CODE_COLUMN:
+            return self.code
+        if column == NAME_COLUMN:
+            return display_name(self.name)
+        if column == SIZE_COLUMN:
+            return '' if self.size is None else '%d' % self.size
+        if column == MTIME_COLUMN:
+            return format_time(self.mtime)
+        return self.checksum
+
+    # what the column is sorted by, the names in the order of vrfdir
+    def key(self, column):
+        if column == NAME_COLUMN:
+            return self.name.encode('utf-8', 'surrogateescape')
+        if column == SIZE_COLUMN:
+            return -1 if self.size is None else self.size
+        return self.text(column)
+
+
+class FilesModel(QAbstractTableModel):
+    '''The files of the table: all the rows, and of them the visible
+    ones, whose name has the text of the filter. It sorts and filters
+    the rows itself, as a repository can have a lot of files.'''
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.rows = []
+        self.visible = []
+        self.filter = ''
+        # (column, order) or None for the order of the rows
+        self.order = None
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.visible)
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(COLUMNS)
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if orientation == Qt.Horizontal and role == Qt.DisplayRole:
+            return COLUMNS[section]
+        return None
+
+    def data(self, index, role=Qt.DisplayRole):
+        row = self.visible[index.row()]
+        column = index.column()
+
+        if role == Qt.DisplayRole:
+            return row.text(column)
+
+        if role == Qt.ToolTipRole:
+            if column in (CODE_COLUMN, NAME_COLUMN):
+                return CODES.get(row.code)
+
+        if role == Qt.TextAlignmentRole:
+            if column == CODE_COLUMN:
+                return Qt.AlignCenter
+            if column == SIZE_COLUMN:
+                return Qt.AlignRight | Qt.AlignVCenter
+
+        return None
+
+    def matches(self, row):
+        return self.filter in display_name(row.name).casefold()
+
+    # change the rows with function and show the ones of the filter
+    def change(self, function):
+        self.beginResetModel()
+        function()
+        self.visible = [row for row in self.rows if self.matches(row)]
+        self.endResetModel()
+
+    def clear(self):
+        self.order = None
+        self.change(self.rows.clear)
+
+    # a new row at the end, also when the others are sorted
+    def append(self, row):
+        self.rows.append(row)
+
+        if self.matches(row):
+            end = len(self.visible)
+            self.beginInsertRows(QModelIndex(), end, end)
+            self.visible.append(row)
+            self.endInsertRows()
+
+    def set_filter(self, text):
+        self.filter = text.casefold()
+        self.change(lambda: None)
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        self.order = (column, order)
+        self.change(lambda: self.rows.sort(
+            key=lambda row: row.key(column),
+            reverse=order == Qt.DescendingOrder))
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -431,8 +542,9 @@ class MainWindow(QMainWindow):
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self.apply_filter)
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.model = FilesModel(self)
+        self.table = QTableView()
+        self.table.setModel(self.model)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.verticalHeader().setVisible(False)
@@ -551,7 +663,7 @@ class MainWindow(QMainWindow):
 
         if shown:
             self.table.horizontalHeader().setSortIndicatorShown(False)
-            self.table.setRowCount(0)
+            self.model.clear()
             self.show_columns(self.command == 'list')
             self.messages.clear()
             self.add_message('vrfdir ' + ' '.join(args), 'command')
@@ -628,45 +740,42 @@ class MainWindow(QMainWindow):
                 header.sortIndicatorOrder() == Qt.AscendingOrder):
             order = Qt.DescendingOrder
 
-        self.table.sortItems(column, order)
+        self.reset_table(lambda: self.model.sort(column, order))
         header.setSortIndicator(column, order)
         header.setSortIndicatorShown(True)
 
-    def add_row(self, name, code='', size=None, mtime=None, checksum=''):
-        row = self.table.rowCount()
-        self.table.insertRow(row)
-
-        item = QTableWidgetItem(code)
-        item.setTextAlignment(Qt.AlignCenter)
-        item.setToolTip(CODES.get(code, ''))
-        self.table.setItem(row, CODE_COLUMN, item)
-
-        item = QTableWidgetItem(display_name(name))
-        item.setData(Qt.UserRole, name)
-        if code:
-            item.setToolTip(CODES.get(code, ''))
-        self.table.setItem(row, NAME_COLUMN, item)
-
-        if size is not None:
-            item = QTableWidgetItem()
-            item.setData(Qt.DisplayRole, size)
-            item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self.table.setItem(row, SIZE_COLUMN, item)
-            self.table.setItem(row, MTIME_COLUMN,
-                               QTableWidgetItem(format_time(mtime)))
-            self.table.setItem(row, CHECKSUM_COLUMN,
-                               QTableWidgetItem(checksum))
-
-        self.filter_row(row)
-
-    def filter_row(self, row):
-        text = self.filter.text().casefold()
-        name = self.table.item(row, NAME_COLUMN).text().casefold()
-        self.table.setRowHidden(row, text not in name)
+    def add_row(self, name, **fields):
+        self.model.append(Row(name, **fields))
 
     def apply_filter(self):
-        for row in range(self.table.rowCount()):
-            self.filter_row(row)
+        self.reset_table(
+            lambda: self.model.set_filter(self.filter.text()))
+
+    def selected_rows(self):
+        return [self.model.visible[index.row()]
+                for index in self.table.selectionModel().selectedRows()]
+
+    # Change the model with function, which resets the view. The
+    # selected files which are still visible stay selected, and the
+    # file at the top stays there.
+    def reset_table(self, function):
+        selected = {row.name for row in self.selected_rows()}
+        top = self.table.rowAt(0)
+        top = self.model.visible[top].name if top > 0 else None
+
+        function()
+
+        selection = QItemSelection()
+        for (i, row) in enumerate(self.model.visible):
+            if row.name in selected:
+                index = self.model.index(i, 0)
+                selection.select(index, index)
+            if row.name == top:
+                self.table.scrollTo(self.model.index(i, NAME_COLUMN),
+                                    QAbstractItemView.PositionAtTop)
+
+        self.table.selectionModel().select(
+            selection, QItemSelectionModel.Select | QItemSelectionModel.Rows)
 
     def add_message(self, text, level):
         prefix = {'error': 'Error: ', 'warning': 'Warning: '}.get(level, '')
@@ -717,14 +826,8 @@ class MainWindow(QMainWindow):
 
     # the names of the selected rows, only of the ones with one of codes
     def selected_names(self, codes):
-        names = []
-        for index in self.table.selectionModel().selectedRows():
-            row = index.row()
-            code = self.table.item(row, CODE_COLUMN).text()
-            if code and code in codes:
-                names.append(self.table.item(row, NAME_COLUMN).data(
-                    Qt.UserRole))
-        return names
+        return [row.name for row in self.selected_rows()
+                if row.code and row.code in codes]
 
     def context_menu(self, position):
         menu = self.make_context_menu()
@@ -752,7 +855,7 @@ class MainWindow(QMainWindow):
         path = os.path.abspath(path)
         self.directory = path
         self.root = find_repo_root(path)
-        self.table.setRowCount(0)
+        self.model.clear()
         self.messages.clear()
         self.result.setText('')
 
