@@ -217,20 +217,23 @@ Reload (F5). The columns can be resized, and a click on a title sorts
 by it, a second one the other way. The times are in the local time
 zone.
 
-Check…, Add all, Add… (the new files below a directory), Refresh… and
-Upgrade run the command of the same name. Check… asks whether to read
-every file, telling how long the last full check took, or to stop
-after a time, which checks the files checked longest ago first. A file
-which a check has found corrupted keeps its `M` until a check without
-a time limit finds it fine or it is refreshed. Refresh… first shows
-what it would do and asks, also whether to store only the new
-modification times. A right click on selected files adds the new ones
-or refreshes the changed ones. While vrfdir takes long, a dialog shows
-the progress. Its Cancel button stops the command like Ctrl-C, what it
-has done so far is saved. Quit (Ctrl+Q) closes the window. Closing it
-while a command is running asks first. The information of the
-repository, also the version of its `manifest.json`, is at the top,
-what the commands did, the errors and the warnings at the bottom.
+The commands are in the menus and in the toolbar. Check…, Add all,
+Add… (the new files below a directory), Refresh… and Upgrade run the
+command of the same name. Check… asks whether to read every file,
+telling how long the last full check took, or to stop after a time,
+which checks the files checked longest ago first. A file which a check
+has found corrupted keeps its `M` until a check without a time limit
+finds it fine or it is refreshed. Refresh… first shows what it would
+do and asks, also whether to store only the new modification times. A
+right click on selected files adds the new ones or refreshes the
+changed ones. While vrfdir takes long, a dialog shows the progress.
+Its Cancel button stops the command like Ctrl-C, what it has done so
+far is saved. Quit (Ctrl+Q) closes the window. Closing it while a
+command is running asks first. The information of the repository, also
+the version of its `manifest.json`, is at the top, what the commands
+did, the errors and the warnings at the bottom. The Edit menu copies
+the names or the checksums of the selected files and Find (Ctrl+F)
+goes to the filter.
 
 ### Output for other programs
 

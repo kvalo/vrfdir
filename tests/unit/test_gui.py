@@ -891,6 +891,95 @@ def test_sort_by_the_letters(window, repo):
     assert [row[0] for row in w.rows()] == ['', '?', 'D']
 
 
+def menus(w):
+    return {title: [a.text() for a in menu.actions() if not a.isSeparator()]
+            for (title, menu) in w.menus.items()}
+
+
+def test_menus(window):
+    w = window()
+
+    assert [a.text() for a in w.menuBar().actions()] == list(w.menus)
+    assert menus(w) == {
+        '&File': ['Open…', 'Init', 'Quit'],
+        '&Edit': ['Copy &Name', 'Copy &Checksum', 'Select &All', '&Find'],
+        '&Repository': ['Check…', 'Add all', 'Add…', 'Refresh…', 'Upgrade'],
+        '&View': ['Reload', '&Sort By'],
+        '&Help': ['About &Qt'],
+    }
+    shortcuts = {key: a.shortcut().toString()
+                 for (key, a) in w.menu_actions.items()}
+    assert shortcuts['find'] == 'Ctrl+F'
+    assert shortcuts['copy_name'] == 'Ctrl+C'
+
+
+def test_sort_menu(window, gui):
+    w = window()
+    w.set_rows(gui.Row('a', size=2), gui.Row('b', size=1))
+
+    def checked():
+        return [a.text() for group in (w.sort_columns, w.sort_orders)
+                for a in group.actions() if a.isChecked()]
+
+    def choose(group, text):
+        (a,) = [a for a in group.actions() if a.text() == text]
+        a.trigger()
+
+    assert checked() == ['Name', '&Ascending']
+
+    choose(w.sort_columns, 'Size')
+    assert [row[1] for row in w.rows()] == ['b', 'a']
+    choose(w.sort_orders, '&Descending')
+    assert [row[1] for row in w.rows()] == ['a', 'b']
+    choose(w.sort_columns, 'Name')
+    assert [row[1] for row in w.rows()] == ['b', 'a']
+    choose(w.sort_orders, '&Ascending')
+    assert [row[1] for row in w.rows()] == ['a', 'b']
+    assert w.sort_columns.actions()[0].text() == 'Status'
+
+    # the menu follows the titles
+    click(w, 'Size')
+    assert checked() == ['Size', '&Ascending']
+
+
+def test_copy(window, gui):
+    clipboard = gui.app.clipboard()
+    w = window()
+    w.set_rows(gui.Row('a', checksum='sha256:1'), gui.Row('new\nline'))
+    clipboard.setText('before')
+
+    # nothing selected, the clipboard stays
+    w.menu_actions['copy_name'].trigger()
+    assert clipboard.text() == 'before'
+
+    w.menu_actions['select_all'].trigger()
+    w.menu_actions['copy_name'].trigger()
+    assert clipboard.text() == 'a\nnew\\nline'
+    w.menu_actions['copy_checksum'].trigger()
+    assert clipboard.text() == 'sha256:1'
+
+
+def test_find(window, gui):
+    w = window()
+    w.show()
+    w.filter.setText('abc')
+
+    w.menu_actions['find'].trigger()
+
+    assert w.filter.selectedText() == 'abc'
+    assert w.window.focusWidget() is w.window.filter
+
+
+def test_about_qt(window, gui, monkeypatch):
+    shown = []
+    monkeypatch.setattr(gui.QMessageBox, 'aboutQt', shown.append)
+    w = window()
+
+    w.menu_actions['about_qt'].trigger()
+
+    assert shown == [w.window]
+
+
 def test_check_corruption(window, repo):
     write(repo / 'a', 'xxxx\n')
     w = window()

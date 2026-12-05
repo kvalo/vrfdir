@@ -20,7 +20,7 @@ from PySide6.QtCore import (
     QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
     QItemSelectionModel, QModelIndex, QObject, Qt, QTimer, Signal, Slot)
 from PySide6.QtGui import (
-    QAction, QColor, QFontDatabase, QFontMetrics, QKeySequence)
+    QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QKeySequence)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
@@ -898,6 +898,104 @@ class MainWindow(QMainWindow):
         self.dialog = ProgressDialog(self)
         self.dialog.cancelled.connect(self.cancel)
 
+        self.build_menus()
+
+    # The menu bar: the actions of the toolbar and some more, which are
+    # in self.menu_actions.
+    def build_menus(self):
+        self.menu_actions = {}
+        # title -> QMenu
+        self.menus = {}
+
+        def action(menu, key, text, function, shortcut=None):
+            a = menu.addAction(text)
+            a.triggered.connect(function)
+            if shortcut is not None:
+                a.setShortcut(QKeySequence(shortcut))
+            self.menu_actions[key] = a
+
+        def add_menu(title):
+            self.menus[title] = self.menuBar().addMenu(title)
+            return self.menus[title]
+
+        menu = add_menu('&File')
+        menu.addAction(self.actions['open'])
+        menu.addAction(self.actions['init'])
+        menu.addSeparator()
+        menu.addAction(self.actions['quit'])
+
+        menu = add_menu('&Edit')
+        action(menu, 'copy_name', 'Copy &Name', self.copy_names,
+               QKeySequence.Copy)
+        action(menu, 'copy_checksum', 'Copy &Checksum', self.copy_checksums)
+        action(menu, 'select_all', 'Select &All', self.table.selectAll,
+               QKeySequence.SelectAll)
+        menu.addSeparator()
+        action(menu, 'find', '&Find', self.find, QKeySequence.Find)
+
+        menu = add_menu('&Repository')
+        for key in ('check', 'add_all', 'add', 'refresh', 'upgrade'):
+            menu.addAction(self.actions[key])
+
+        menu = add_menu('&View')
+        menu.addAction(self.actions['reload'])
+        menu.addSeparator()
+        self.build_sort_menu(menu.addMenu('&Sort By'))
+
+        menu = add_menu('&Help')
+        action(menu, 'about_qt', 'About &Qt', self.about_qt)
+
+    # The column and the order, like a click on the titles
+    def build_sort_menu(self, menu):
+        def group(texts, function):
+            actions = QActionGroup(self)
+            for (value, text) in texts:
+                a = menu.addAction(text)
+                a.setCheckable(True)
+                a.setData(value)
+                actions.addAction(a)
+            actions.triggered.connect(lambda a: function(a.data()))
+            return actions
+
+        header = self.table.horizontalHeader()
+        self.sort_columns = group(
+            [(column, title or 'Status')
+             for (column, title) in enumerate(COLUMNS)],
+            lambda column: header.setSortIndicator(
+                column, header.sortIndicatorOrder()))
+        menu.addSeparator()
+        self.sort_orders = group(
+            [(False, '&Ascending'), (True, '&Descending')],
+            lambda descending: header.setSortIndicator(
+                header.sortIndicatorSection(),
+                Qt.DescendingOrder if descending else Qt.AscendingOrder))
+        self.check_sort_menu(header.sortIndicatorSection(),
+                             header.sortIndicatorOrder())
+
+    def check_sort_menu(self, column, order):
+        self.sort_columns.actions()[column].setChecked(True)
+        self.sort_orders.actions()[
+            order == Qt.DescendingOrder].setChecked(True)
+
+    def copy(self, texts):
+        if texts:
+            QApplication.clipboard().setText('\n'.join(texts))
+
+    def copy_names(self):
+        self.copy([display_name(row.name) for row in self.selected_rows()])
+
+    # of the selected files which are added
+    def copy_checksums(self):
+        self.copy([row.checksum for row in self.selected_rows()
+                   if row.checksum])
+
+    def find(self):
+        self.filter.setFocus()
+        self.filter.selectAll()
+
+    def about_qt(self):
+        QMessageBox.aboutQt(self)
+
     def update_actions(self):
         running = self.runner.running()
         repo = self.root is not None and not running
@@ -1123,6 +1221,7 @@ class MainWindow(QMainWindow):
     # the sort indicator of the table has changed
     def sort(self, column, order):
         self.reset_table(lambda: self.model.sort(column, order))
+        self.check_sort_menu(column, order)
 
     def apply_filter(self):
         self.reset_table(
