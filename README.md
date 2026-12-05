@@ -214,7 +214,8 @@ differ, also the ones which are not added (hover over a letter for its
 meaning). It is read when the directory is opened and after every
 command. Files which change outside of the window are read with
 Reload (F5). The columns can be resized, and a click on a title sorts
-by it.
+by it, a second one the other way. The times are in the local time
+zone.
 
 Check…, Add all, Add… (the new files below a directory), Refresh… and
 Upgrade run the command of the same name. Check… asks whether to read

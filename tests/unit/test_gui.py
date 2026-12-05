@@ -13,6 +13,7 @@ import runpy
 import subprocess
 import sys
 import time
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -36,8 +37,11 @@ def free_the_last_windows():
 
 
 @pytest.fixture
-def gui(vrfdir_gui):
+def gui(vrfdir_gui, monkeypatch):
     from PySide6.QtWidgets import QApplication
+
+    # not the time zone of the machine
+    monkeypatch.setattr(vrfdir_gui, 'LOCAL_ZONE', timezone.utc)
 
     gc.collect()
     app = QApplication.instance() or QApplication([])
@@ -237,9 +241,41 @@ def test_format_size(gui, value, text):
 
 
 def test_format_time(gui):
-    assert gui.format_time('2026-01-02T03:04:05Z') == \
-        '2026-01-02 03:04:05 UTC'
+    assert gui.format_time('2026-01-02T03:04:05Z') == '2026-01-02 03:04:05'
     assert gui.format_time(None) == ''
+
+
+def test_format_time_in_another_zone(gui, monkeypatch):
+    monkeypatch.setattr(gui, 'LOCAL_ZONE', timezone(timedelta(hours=-5)))
+
+    assert gui.format_time('2026-01-02T03:04:05Z') == '2026-01-01 22:04:05'
+
+
+# the zone of the system, with summer time
+@pytest.mark.skipif(sys.platform == 'win32', reason='Windows has no tzset')
+def test_format_time_of_the_system(gui, monkeypatch):
+    monkeypatch.setattr(gui, 'LOCAL_ZONE', None)
+    with monkeypatch.context() as m:
+        m.setenv('TZ', 'EET-2EEST,M3.5.0/3,M10.5.0/4')
+        time.tzset()
+        winter = gui.format_time('2026-01-02T03:04:05Z')
+        summer = gui.format_time('2026-07-02T03:04:05Z')
+    time.tzset()
+
+    assert (winter, summer) == ('2026-01-02 05:04:05', '2026-07-02 06:04:05')
+
+
+# the system cannot tell the local time of it
+@pytest.mark.parametrize('error', [OSError, OverflowError, ValueError])
+def test_format_time_which_cannot_be_converted(gui, monkeypatch, error):
+    class Broken(datetime):
+        def astimezone(self, zone=None):
+            raise error()
+
+    monkeypatch.setattr(gui, 'datetime', Broken)
+
+    assert gui.format_time('1601-01-02T03:04:05Z') == \
+        '1601-01-02 03:04:05 UTC'
 
 
 @pytest.mark.parametrize('secs, text', [(3, '3s'), (63, '1m03s'),
@@ -417,7 +453,7 @@ def test_open(window, repo):
     assert w.info('files') == '2'
     assert w.info('size') == '10 B'
     assert w.info('checksums') == '2 SHA-256, 0 MD5'
-    assert w.info('created') == '2026-01-01 00:00:00 UTC by vrfdir test'
+    assert w.info('created') == '2026-01-01 00:00:00 by vrfdir test'
     assert w.info('full_check') == 'never'
     assert w.enabled() == {'open', 'reload', 'check', 'add_all', 'add',
                            'refresh', 'upgrade', 'quit'}
@@ -492,7 +528,7 @@ def test_files(window, repo):
 
     assert [row[:3] for row in w.rows()] == [
         ('D', 'a', '5 B'), ('', 'dir/b', '5 B'), ('?', 'new', '')]
-    assert w.rows()[1][3] == '2026-01-01 00:00:00 UTC'
+    assert w.rows()[1][3] == '2026-01-01 00:00:00'
     assert w.rows()[1][4] == 'never'
     assert w.rows()[1][5].startswith('sha256:')
     assert w.result() == 'Differences found'
@@ -867,7 +903,7 @@ def test_check_corruption(window, repo):
     assert w.files() == [('M', 'a'), ('', 'dir/b')]
     assert w.messages() == ['vrfdir check', 'M a', '1 file(s) modified']
     assert w.result() == 'Corruption found'
-    assert w.info('full_check') == '2026-01-01 00:00:00 UTC, took 0s'
+    assert w.info('full_check') == '2026-01-01 00:00:00, took 0s'
 
     # status cannot see it, the mark stays
     w.do('reload')
@@ -957,7 +993,7 @@ def test_last_checked(window, repo):
     # a limit of 0 checks one file
     w.answers['check'] = [PARTIAL]
     w.do('check')
-    assert checked() == [('a', '2026-01-01 00:00:00 UTC'),
+    assert checked() == [('a', '2026-01-01 00:00:00'),
                          ('dir/b', 'never'), ('new', '')]
 
     # the never checked before the others
@@ -966,7 +1002,7 @@ def test_last_checked(window, repo):
 
     w.do('check')
     assert [row[column] for row in w.rows()].count(
-        '2026-01-01 00:00:00 UTC') == 2
+        '2026-01-01 00:00:00') == 2
 
 
 def test_check_with_a_time_limit(window, repo):
@@ -980,7 +1016,7 @@ def test_check_with_a_time_limit(window, repo):
     assert w.messages() == ['vrfdir check --time-limit 0',
                             'time limit reached: 1 file(s) not checked']
     assert w.result() == 'All checksums match'
-    assert w.info('partial_check') == '2026-01-01 00:00:00 UTC, took 0s'
+    assert w.info('partial_check') == '2026-01-01 00:00:00, took 0s'
 
 
 def test_add_all(window, repo):
@@ -1485,7 +1521,7 @@ def test_check_dialog_with_a_last_full_check(gui):
                               'duration': 5220})
 
     assert dialog.last.text() == \
-        'The last full check took 1h27m (2026-01-02 03:04:05 UTC).'
+        'The last full check took 1h27m (2026-01-02 03:04:05).'
 
 
 @pytest.mark.parametrize('button, answer', [(True, ['check']),

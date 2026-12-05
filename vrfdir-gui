@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import threading
+from datetime import datetime, timezone
 
 from PySide6.QtCore import (
     QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
@@ -90,8 +91,8 @@ COLUMNS = ['', 'Name', 'Size', 'Modified', 'Last checked', 'Checksum']
 WIDEST = {
     CODE_COLUMN: 'MT',
     SIZE_COLUMN: '1023.9 KiB',
-    MTIME_COLUMN: '2000-00-00 00:00:00 UTC',
-    CHECKED_COLUMN: '2000-00-00 00:00:00 UTC',
+    MTIME_COLUMN: '2000-00-00 00:00:00',
+    CHECKED_COLUMN: '2000-00-00 00:00:00',
     CHECKSUM_COLUMN: 'sha256:' + '0' * 64,
 }
 NAME_WIDTH = 300
@@ -149,12 +150,25 @@ def format_size(value):
     return '%.1f %s' % (value, unit)
 
 
-# '2026-01-01T00:00:00Z' -> '2026-01-01 00:00:00 UTC'
+# the time zone in which the times are shown, None is the one of the
+# system
+LOCAL_ZONE = None
+
+
+# A time of vrfdir, '2026-01-01T00:00:00Z', in the local time:
+# '2026-01-01 02:00:00'. One which the system cannot convert, like one
+# before 1970 on Windows, stays in UTC and says so.
 def format_time(text):
     if text is None:
         return ''
 
-    return '%s %s UTC' % (text[:10], text[11:19])
+    try:
+        utc = datetime.strptime(text, '%Y-%m-%dT%H:%M:%SZ')
+        local = utc.replace(tzinfo=timezone.utc).astimezone(LOCAL_ZONE)
+    except (ValueError, OverflowError, OSError):
+        return '%s %s UTC' % (text[:10], text[11:19])
+
+    return local.isoformat(' ')[:19]
 
 
 def format_duration(secs):
