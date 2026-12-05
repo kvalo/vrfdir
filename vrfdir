@@ -1193,6 +1193,7 @@ class ProgressMeter:
             details = '%d files, %s' % (files, bytes2human(size))
 
         # nothing is known about the speed before some data is read
+        left = None
         read = size - unread
         if read > 0 and elapsed > 0:
             speed = read / elapsed
@@ -1216,12 +1217,12 @@ class ProgressMeter:
 
             # the check stops at the limit, which is what is left
             if not done:
-                details += ', %s left' % (
-                    duration2human(max(self.limit - elapsed, 0)))
+                left = max(self.limit - elapsed, 0)
+                details += ', %s left' % duration2human(left)
 
         if self.json:
             self.event(files, files_total, size, size_total, unread,
-                       elapsed, fraction, done)
+                       elapsed, left, fraction, done)
             return
 
         line = '%s: %d%% (%s)' % (self.title, min(fraction, 1) * 100,
@@ -1249,12 +1250,14 @@ class ProgressMeter:
     # The progress event of --json, the numbers of the meter. Like the
     # meter it is turned off when it cannot be written.
     def event(self, files, files_total, size, size_total, unread, elapsed,
-              fraction, done):
+              left, fraction, done):
         try:
             output.progress(title=self.title, files=files,
                             files_total=files_total, size=size,
                             size_total=size_total, unread=unread,
-                            elapsed=round(elapsed, 3), limit=self.limit,
+                            elapsed=round(elapsed, 3),
+                            left=None if left is None else round(left, 3),
+                            limit=self.limit,
                             percent=int(min(fraction, 1) * 100), done=done)
         except OSError:
             self.quiet = True

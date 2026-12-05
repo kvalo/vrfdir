@@ -287,6 +287,10 @@ bytes to read (except with `--time-limit`):
     unread      0              bytes of the files which could not be
                                read, part of size
     elapsed     1.25           seconds since the first event, number
+    left        3.75           seconds left, number: the time to read
+                               the rest at the speed so far, with a
+                               limit the time until it. null before
+                               some data is read and in the last one
     limit       null           --time-limit in seconds or null
     percent     25             int 0..100, with a limit the larger of
                                the part of the time and of the data

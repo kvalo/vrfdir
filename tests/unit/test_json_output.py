@@ -239,12 +239,12 @@ def test_progress(vrfdir, json_mode, clock, capsys):
     common = {'event': 'progress', 'title': 'Checking', 'files_total': 4,
               'size_total': 20, 'limit': None}
     assert events(capsys.readouterr().out) == [
-        dict(common, files=1, size=5, unread=0, elapsed=0.0, percent=25,
-             done=False),
-        dict(common, files=3, size=15, unread=5, elapsed=1.0, percent=75,
-             done=False),
-        dict(common, files=4, size=20, unread=5, elapsed=1.25, percent=100,
-             done=True),
+        dict(common, files=1, size=5, unread=0, elapsed=0.0, left=None,
+             percent=25, done=False),
+        dict(common, files=3, size=15, unread=5, elapsed=1.0, left=0.5,
+             percent=75, done=False),
+        dict(common, files=4, size=20, unread=5, elapsed=1.25, left=None,
+             percent=100, done=True),
     ]
 
 
@@ -259,6 +259,7 @@ def test_progress_with_a_limit(vrfdir, json_mode, clock, capsys):
     (first, second) = events(capsys.readouterr().out)
     assert (first['percent'], first['limit']) == (0, 10)
     assert (second['percent'], second['elapsed']) == (75, 4.0)
+    assert (first['left'], second['left']) == (10, 6.0)
 
 
 def test_progress_quiet(vrfdir, json_mode, clock, capsys):
