@@ -558,6 +558,26 @@ def gui_column(w, title):
     return w.gui.COLUMNS.index(title)
 
 
+# the units of vrfdir info, sorted by the bytes
+def test_sizes(window):
+    from PySide6.QtCore import Qt
+
+    w = window()
+    for (name, size) in (('big', 3 * 1024 ** 2), ('small', 900),
+                         ('middle', 2048)):
+        w.add_row(name, size=size)
+    w.add_row('new', code='?')
+    column = gui_column(w, 'Size')
+
+    w.sort(column)
+
+    assert [(row[1], row[column]) for row in w.rows()] == [
+        ('new', ''), ('small', '900 B'), ('middle', '2.0 KiB'),
+        ('big', '3.0 MiB')]
+    assert w.cell(0, column, Qt.ToolTipRole) is None
+    assert w.cell(3, column, Qt.ToolTipRole) == '3145728 bytes'
+
+
 def test_check_corruption(window, repo):
     write(repo / 'a', 'xxxx\n')
     w = window()
@@ -594,8 +614,8 @@ def test_list(window, repo):
     w.do('list')
 
     assert [row[1:4] for row in w.rows()] == [
-        ('a', '5', '2026-01-01 00:00:00 UTC'),
-        ('dir/b', '5', '2026-01-01 00:00:00 UTC')]
+        ('a', '5 B', '2026-01-01 00:00:00 UTC'),
+        ('dir/b', '5 B', '2026-01-01 00:00:00 UTC')]
     assert w.rows()[0][4].startswith('sha256:')
     assert w.table.isColumnHidden(0)
     assert w.result() == 'Files listed'

@@ -342,7 +342,7 @@ class Row:
         if column == NAME_COLUMN:
             return display_name(self.name)
         if column == SIZE_COLUMN:
-            return '' if self.size is None else '%d' % self.size
+            return '' if self.size is None else format_size(self.size)
         if column == MTIME_COLUMN:
             return format_time(self.mtime)
         return self.checksum
@@ -390,6 +390,8 @@ class FilesModel(QAbstractTableModel):
         if role == Qt.ToolTipRole:
             if column in (CODE_COLUMN, NAME_COLUMN):
                 return CODES.get(row.code)
+            if column == SIZE_COLUMN and row.size is not None:
+                return '%d bytes' % row.size
 
         if role == Qt.TextAlignmentRole:
             if column == CODE_COLUMN:
