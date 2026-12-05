@@ -235,3 +235,12 @@ replacement characters, and `manifest.json` has it as escaped bytes.
 Check with `tests/console` on Windows what the user sees, and whether
 the name works in every command (add, status, check, export). Only CI
 can run it.
+
+## vrfdir-gui in a short window
+
+The Repository box at the top of the window has nine lines and keeps
+its height. In a window less than about 700 pixels high the tabs get
+too little room, and the panel of the Changed and the New tab cuts
+its text. Make the information of the repository smaller, for example
+fewer lines, a box which can be collapsed or a part of the splitter,
+so that the files get the room.
