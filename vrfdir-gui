@@ -1883,7 +1883,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    app.setApplicationName('vrfdir')
+    app.setApplicationName('vrfdir-gui')
 
     window = MainWindow()
     window.show()
