@@ -930,19 +930,21 @@ class MainWindow(QMainWindow):
         toolbar.setMovable(False)
         self.addToolBar(toolbar)
 
-        def action(key, text, function, tip, shortcut=None):
+        # one which is not in_toolbar is only in a menu, build_menus()
+        def action(key, text, function, tip, shortcut=None, in_toolbar=True):
             a = QAction(text, self)
             a.setToolTip(tip)
             a.triggered.connect(function)
             if shortcut is not None:
                 a.setShortcut(QKeySequence(shortcut))
-            toolbar.addAction(a)
+            if in_toolbar:
+                toolbar.addAction(a)
             self.actions[key] = a
 
         action('open', 'Open…', self.action_open,
                'Open a directory with a repository', QKeySequence.Open)
         action('init', 'Init', self.action_init,
-               'Create a repository in the directory')
+               'Create a repository in the directory', in_toolbar=False)
         action('reload', 'Reload', self.action_reload,
                'Read the files again, for the changes made outside of '
                'vrfdir-gui', 'F5')
@@ -957,10 +959,10 @@ class MainWindow(QMainWindow):
         action('refresh', 'Refresh…', self.action_refresh,
                'Accept the deleted and the changed files')
         action('upgrade', 'Upgrade', self.action_upgrade,
-               'Upgrade a repository of an older vrfdir')
-        toolbar.addSeparator()
+               'Upgrade a repository of an older vrfdir', in_toolbar=False)
         # not QKeySequence.Quit, Windows has no key for it
-        action('quit', 'Quit', self.close, 'Close vrfdir-gui', 'Ctrl+Q')
+        action('quit', 'Quit', self.close, 'Close vrfdir-gui', 'Ctrl+Q',
+               in_toolbar=False)
 
         # the information of the repository
         self.info_box = QGroupBox('Repository')

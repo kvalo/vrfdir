@@ -994,6 +994,18 @@ def test_find(window, gui):
     assert w.window.focusWidget() is w.window.filter
 
 
+# Init, Upgrade and Quit are rare, they are only in the menus
+def test_toolbar(window, gui):
+    from PySide6.QtWidgets import QToolBar
+
+    w = window()
+    toolbar = w.window.findChild(QToolBar)
+
+    assert [a.text() for a in toolbar.actions() if not a.isSeparator()] == [
+        'Open…', 'Reload', 'Check…', 'Add all', 'Add…', 'Refresh…']
+    assert not toolbar.actions()[-1].isSeparator()
+
+
 def test_about_qt(window, gui, monkeypatch):
     shown = []
     monkeypatch.setattr(gui.QMessageBox, 'aboutQt', shown.append)
