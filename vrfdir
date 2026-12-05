@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import argparse
+import bisect
 import errno
 import hashlib
 import itertools
@@ -2086,14 +2087,23 @@ class VrfdirRepo:
         # for disk_name()
         listings = {}
 
+        # The names below a directory are next to each other in the
+        # sorted names, so that a long list of paths does not go
+        # through all the names for every path.
+        names = sorted(self.files)
+
         for path in paths:
             name = command_name(path, 'refresh', listings)
 
             if name == '.':
                 found = set(self.files)
             else:
-                found = {n for n in self.files
-                         if n == name or n.startswith(name + '/')}
+                found = {name} if name in self.files else set()
+                prefix = name + '/'
+                i = bisect.bisect_left(names, prefix)
+                while i < len(names) and names[i].startswith(prefix):
+                    found.add(names[i])
+                    i += 1
 
             if not found:
                 raise refuse_path('refresh', name, 'it has no added files. '

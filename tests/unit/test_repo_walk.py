@@ -669,22 +669,45 @@ def test_open_binary_file(vrfdir, workdir):
 
 
 @pytest.mark.parametrize('paths,selected', [
-    (['.'], ['a', 'dir/b', 'dir/sub/c', 'gone']),
+    (['.'], ['a', 'dir-x', 'dir.y', 'dir/b', 'dir/sub/c', 'gone']),
     (['dir'], ['dir/b', 'dir/sub/c']),
     (['dir/'], ['dir/b', 'dir/sub/c']),
     (['dir/b'], ['dir/b']),
     # a deleted file can be named
     (['gone'], ['gone']),
     (['a', 'dir/sub'], ['a', 'dir/sub/c']),
+    # the names which sort between dir and dir/ are not below it
+    (['dir', 'dir-x'], ['dir-x', 'dir/b', 'dir/sub/c']),
 ])
 def test_refresh_selection(vrfdir, workdir, paths, selected):
     make_file('a')
     make_file('dir/b')
     make_file('dir/sub/c')
     repo = repo_with(vrfdir, **{'a': 1, 'dir/b': 1, 'dir/sub/c': 1,
-                                'gone': 1})
+                                'gone': 1, 'dir-x': 1, 'dir.y': 1})
 
     assert sorted(repo.refresh_selection(paths)) == selected
+
+
+# the entries of a repository, which count how often they are gone
+# through
+class CountedFiles(dict):
+    walks = 0
+
+    def __iter__(self):
+        self.walks += 1
+        return super().__iter__()
+
+
+# A path for every added file, like --files-from of a program gives,
+# does not go through all the names for every path.
+def test_refresh_selection_of_many_paths(vrfdir, workdir):
+    names = ['dir%d/file%d' % (i % 10, i) for i in range(1000)]
+    repo = repo_with(vrfdir, **dict.fromkeys(names, 1))
+    repo.files = CountedFiles(repo.files)
+
+    assert repo.refresh_selection(names + ['dir7']) == set(names)
+    assert repo.files.walks == 1
 
 
 @pytest.mark.parametrize('path,reason', [
