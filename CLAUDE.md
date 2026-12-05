@@ -28,8 +28,7 @@ not valid UTF-8. So no file name goes on the command line: `add` and
 `refresh` get the names with `--files-from`, and the top directory of
 the repository is entered with `os.chdir()` around
 `QProcess.start()`, which the process inherits, never with
-`setWorkingDirectory()`. The tests call `gc.collect()` before each
-test to free their old windows. Locally PySide6 comes from the Debian
+`setWorkingDirectory()`. Locally PySide6 comes from the Debian
 package `python3-pyside6.qtwidgets`, never pip; CI may use pip.
 
 ## Commands

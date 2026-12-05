@@ -7,7 +7,6 @@
 # cannot give when the test wants it: a crash, output which is not
 # JSON, and a command which waits for the cancel.
 
-import gc
 import hashlib
 import os
 import re
@@ -27,17 +26,6 @@ VRFDIR = os.path.join(SRCDIR, 'vrfdir')
 TIMEOUT = 60
 
 
-# The windows of the tests are garbage with reference cycles, and the
-# garbage collector runs in whatever thread allocates. Qt objects which
-# are freed in the thread of read_output() crash Python later, so they
-# are freed here, in the thread of the GUI: before every test, and
-# after the last one for the threads of the other tests.
-@pytest.fixture(scope='module', autouse=True)
-def free_the_last_windows():
-    yield
-    gc.collect()
-
-
 @pytest.fixture
 def gui(vrfdir_gui, monkeypatch):
     from PySide6.QtWidgets import QApplication
@@ -45,7 +33,6 @@ def gui(vrfdir_gui, monkeypatch):
     # not the time zone of the machine
     monkeypatch.setattr(vrfdir_gui, 'LOCAL_ZONE', timezone.utc)
 
-    gc.collect()
     app = QApplication.instance() or QApplication([])
     vrfdir_gui.app = app
     return vrfdir_gui
