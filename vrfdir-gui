@@ -665,6 +665,7 @@ class MainWindow(QMainWindow):
         form = QFormLayout(self.info_box)
         self.info = {}
         for (key, label) in (('directory', 'Directory'),
+                             ('format', 'Manifest version'),
                              ('files', 'Files'), ('size', 'Total size'),
                              ('checksums', 'Checksums'),
                              ('created', 'Created'),
@@ -997,6 +998,7 @@ class MainWindow(QMainWindow):
 
     def show_info(self, event):
         info = self.info
+        info['format'].setText('%d' % event['format'])
         info['files'].setText('%d' % event['files'])
         info['size'].setText(format_size(event['size']))
 

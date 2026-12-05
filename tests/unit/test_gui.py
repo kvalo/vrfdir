@@ -397,6 +397,7 @@ def test_open(window, repo):
     assert w.root == str(repo)
     assert w.windowTitle() == '%s - vrfdir' % repo
     assert w.info('directory') == str(repo)
+    assert w.info('format') == '4'
     assert w.info('files') == '2'
     assert w.info('size') == '10 B'
     assert w.info('checksums') == '2 SHA-256, 0 MD5'
@@ -1124,6 +1125,7 @@ def test_info_of_an_old_repository(window, gui):
                  'foreign': 1, 'created': None, 'modified': None,
                  'full_check': None, 'partial_check': None, 'env': None})
 
+    assert w.info('format') == '1'
     assert w.info('checksums') == \
         '1 SHA-256, 2 MD5 (run Upgrade), 1 of another system'
     assert w.info('size') == '2.0 KiB'

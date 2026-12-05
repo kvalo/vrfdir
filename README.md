@@ -225,8 +225,8 @@ only the new modification times. A right click on selected files adds
 the new ones or refreshes the changed ones. Cancel stops a command
 like Ctrl-C, what it has done so far is saved. Quit (Ctrl+Q) closes
 the window, and asks first when a command is running. The information
-of the repository is at the top, what the commands did, the errors and
-the warnings at the bottom.
+of the repository, also the version of its `manifest.json`, is at the
+top, what the commands did, the errors and the warnings at the bottom.
 
 ### Output for other programs
 
