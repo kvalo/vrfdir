@@ -34,12 +34,12 @@ cancel-at 1 vrfdir -j check
 {"event":"message","level":"error","text":"interrupted"}
 {"event":"end","exit":130}
 vrfdir -j list 
-{"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"c","checksum":"sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"d","checksum":"sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"e","checksum":"sha256:92bb8dfca790bff5f828acc389dd2b4035bbd5d3dd18b5f919372b4c6913fd5a","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"f","checksum":"sha256:a494305eb971fa6679f92b40576974f33f18db4d601784bd0f6bc1756e4930a1","size":5,"mtime":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"c","checksum":"sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"d","checksum":"sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"e","checksum":"sha256:92bb8dfca790bff5f828acc389dd2b4035bbd5d3dd18b5f919372b4c6913fd5a","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"f","checksum":"sha256:a494305eb971fa6679f92b40576974f33f18db4d601784bd0f6bc1756e4930a1","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
 {"event":"end","exit":0}
 another vrfdir is changing the repository
 locked vrfdir -j add d 
@@ -53,9 +53,9 @@ vrfdir -j export
 {"event":"message","level":"error","text":"cannot export the checksums: 3 file(s) still have an MD5 checksum. Run 'vrfdir upgrade' first"}
 {"event":"end","exit":3}
 vrfdir -j list 
-{"event":"entry","name":"a","checksum":"md5:e5828c564f71fea3a12dde8bd5d27063","size":5,"mtime":null}
-{"event":"entry","name":"b","checksum":"md5:9448a1bf333fadd2a57965ec38487b89","size":5,"mtime":null}
-{"event":"entry","name":"c","checksum":"md5:b26795c69684a7c9cc4a94ff70a95b71","size":5,"mtime":null}
+{"event":"entry","name":"a","checksum":"md5:e5828c564f71fea3a12dde8bd5d27063","size":5,"mtime":null,"checked":null}
+{"event":"entry","name":"b","checksum":"md5:9448a1bf333fadd2a57965ec38487b89","size":5,"mtime":null,"checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"c","checksum":"md5:b26795c69684a7c9cc4a94ff70a95b71","size":5,"mtime":null,"checked":"2026-01-01T00:00:00Z"}
 {"event":"end","exit":0}
 vrfdir -j upgrade 
 {"event":"file","code":"M","name":"c"}
@@ -65,7 +65,7 @@ vrfdir -j upgrade
 {"event":"summary","kind":"upgrade_modified","counts":{"modified":1},"text":"1 file(s) modified, they still have the MD5 checksum"}
 {"event":"end","exit":2}
 vrfdir -j list 
-{"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"c","checksum":"md5:b26795c69684a7c9cc4a94ff70a95b71","size":5,"mtime":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"c","checksum":"md5:b26795c69684a7c9cc4a94ff70a95b71","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
 {"event":"end","exit":0}

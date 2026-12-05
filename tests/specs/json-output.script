@@ -81,6 +81,9 @@ run 2 -j check --quiet
 run 0 -j check --time-limit 0
 run 0 -j upgrade
 run 0 -j list
+echo a damaged state.json, no times of the checks
+echo garbage > .vrfdir/state.json
+run 0 -j list
 
 echo the command line, an abbreviation and short options together
 run 0 --js status

@@ -213,7 +213,8 @@ The events, in the order a command writes them:
               counts {"modified": 2}   its numbers, ints
               text  "2 file(s) modified"   the line of the text output
     entry     name, checksum "sha256:<hex>" or "md5:<hex>",
-              size (int, bytes), mtime "2026-01-01T00:00:00Z" or null
+              size (int, bytes), mtime "2026-01-01T00:00:00Z" or null,
+              checked "2026-01-01T00:00:00Z" or null
     export    name, checksum "<hex>"   the SHA-256, without sha256:
     info      see below
     progress  see below
@@ -253,6 +254,11 @@ program which only shows it. The kinds and their counts:
     upgrade_failed       failed        upgrade
     upgrade_skipped      skipped       upgrade
     scanned              files         scan
+
+`checked` of an `entry` is the one of `state.json`, the time when the
+checksum of the file was last calculated, also when it did not match.
+It is null when the file has not been checked, also when
+`state.json` is missing or cannot be used.
 
 `info` has the values of `info --machine-readable` as numbers and
 objects. `--machine-readable` changes nothing with `--json`:

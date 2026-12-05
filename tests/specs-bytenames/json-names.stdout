@@ -12,9 +12,9 @@ status in ascii
 add in ascii
 {"event":"end","exit":0}
 list in utf-8
-{"event":"entry","name":"iso8859-1: \udcc4","checksum":"sha256:49ca5d81054fdd20572294b9350b605d05e0df91da09a46fb8bde7fd6c1c172d","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"new\nline","checksum":"sha256:49ca5d81054fdd20572294b9350b605d05e0df91da09a46fb8bde7fd6c1c172d","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"utf-8: \u00e4","checksum":"sha256:49ca5d81054fdd20572294b9350b605d05e0df91da09a46fb8bde7fd6c1c172d","size":5,"mtime":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"iso8859-1: \udcc4","checksum":"sha256:49ca5d81054fdd20572294b9350b605d05e0df91da09a46fb8bde7fd6c1c172d","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"new\nline","checksum":"sha256:49ca5d81054fdd20572294b9350b605d05e0df91da09a46fb8bde7fd6c1c172d","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"utf-8: \u00e4","checksum":"sha256:49ca5d81054fdd20572294b9350b605d05e0df91da09a46fb8bde7fd6c1c172d","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
 {"event":"end","exit":0}
 scan in utf-8
 {"event":"file","code":"E","name":"iso8859-1: \udcc4"}

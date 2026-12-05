@@ -13,9 +13,9 @@ vrfdir -j status
 vrfdir --json check
 {"event":"end","exit":0}
 vrfdir -j list
-{"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"dir/c","checksum":"sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd","size":5,"mtime":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"dir/c","checksum":"sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
 {"event":"end","exit":0}
 vrfdir -j export
 {"event":"export","name":"a","checksum":"11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772"}
@@ -100,9 +100,15 @@ vrfdir -j check --time-limit 0
 vrfdir -j upgrade
 {"event":"end","exit":0}
 vrfdir -j list
-{"event":"entry","name":"a","checksum":"sha256:f3101a792d2582f571a2c4febe7925e52891d9a422d1dbfadc9dccfbc9b5d9bf","size":7,"mtime":"2026-01-01T00:00:00Z"}
-{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-02T00:00:00Z"}
-{"event":"entry","name":"d","checksum":"sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c","size":5,"mtime":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"a","checksum":"sha256:f3101a792d2582f571a2c4febe7925e52891d9a422d1dbfadc9dccfbc9b5d9bf","size":7,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-02T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"entry","name":"d","checksum":"sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c","size":5,"mtime":"2026-01-01T00:00:00Z","checked":"2026-01-01T00:00:00Z"}
+{"event":"end","exit":0}
+a damaged state.json, no times of the checks
+vrfdir -j list
+{"event":"entry","name":"a","checksum":"sha256:f3101a792d2582f571a2c4febe7925e52891d9a422d1dbfadc9dccfbc9b5d9bf","size":7,"mtime":"2026-01-01T00:00:00Z","checked":null}
+{"event":"entry","name":"b","checksum":"sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48","size":5,"mtime":"2026-01-02T00:00:00Z","checked":null}
+{"event":"entry","name":"d","checksum":"sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}
 {"event":"end","exit":0}
 the command line, an abbreviation and short options together
 vrfdir --js status

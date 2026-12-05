@@ -21,10 +21,10 @@ project adheres to [Semantic Versioning][semver].
   as `full_check`, `full_check.duration`, `partial_check` and
   `partial_check.duration`.
 - `-j`/`--json` writes the output of every command as JSON Lines for
-  another program: the files, the summary lines with their numbers,
-  the errors and the warnings, the progress and the exit code. The
-  line `cancel` on stdin stops it like Ctrl-C. FORMAT.md describes
-  it.
+  another program: the files (`list` also with the time of the last
+  check of each file), the summary lines with their numbers, the
+  errors and the warnings, the progress and the exit code. The line
+  `cancel` on stdin stops it like Ctrl-C. FORMAT.md describes it.
 - `vrfdir-gui`, a graphical user interface with PySide6 (Qt 6), which
   runs vrfdir with `--json`. It shows all the files of the repository
   with their differences in one table.

@@ -640,8 +640,9 @@ class TextOutput:
     def summary(self, kind, text, **counts):
         print(text)
 
-    # an added file, for list
-    def entry(self, name, entry):
+    # an added file, for list, checked is the time of its last check or
+    # None, which only --json prints
+    def entry(self, name, entry, checked):
         print_named('%s  %-12d %s ' % (entry['checksum'], entry['size'],
                                        mtime_for_list(entry)), name)
 
@@ -756,14 +757,14 @@ class JsonOutput(TextOutput):
     def summary(self, kind, text, **counts):
         self.write('summary', kind=kind, counts=counts, text=text)
 
-    def entry(self, name, entry):
+    def entry(self, name, entry, checked):
         mtime = None
         if 'mtime' in entry:
             mtime = format_time(entry['mtime'] // 10**9)
 
         self.write('entry', name=name_to_json(name),
                    checksum=entry['checksum'], size=entry['size'],
-                   mtime=mtime)
+                   mtime=mtime, checked=checked)
 
     def export(self, name, checksum):
         self.write('export', name=name_to_json(name), checksum=checksum)
@@ -2195,7 +2196,9 @@ class VrfdirRepo:
 
     # The same, sorted by the bytes of the name in manifest.json so that
     # the order does not depend on the locale or on the order the files
-    # were added.
+    # were added. Returns (name, entry, key in manifest.json): the name
+    # of a foreign entry is only for the eyes, its key cannot be made
+    # of it.
     def sorted_entries(self):
         keyed = [(name_to_json(name).encode('utf-8', 'surrogateescape'),
                   name, self.files[name]) for name in self.files]
@@ -2204,7 +2207,8 @@ class VrfdirRepo:
                   for key in self.foreign]
         keyed.sort(key=lambda e: e[0])
 
-        return [(name, entry) for (_, name, entry) in keyed]
+        return [(name, entry, key.decode('utf-8', 'surrogateescape'))
+                for (key, name, entry) in keyed]
 
     # locked is set when the caller holds the lock of the repository
     @staticmethod
@@ -3195,8 +3199,11 @@ def cmd_list(args):
 
     repo = open_repo()
 
-    for (name, entry) in repo.sorted_entries():
-        output.entry(name, entry)
+    # only --json has the times of the checks, read like cmd_info()
+    state = load_state(warn=False) if output.json else RepoState()
+
+    for (name, entry, key) in repo.sorted_entries():
+        output.entry(name, entry, state.checked(key))
 
 
 def cmd_export(args):
@@ -3213,7 +3220,7 @@ def cmd_export(args):
                      md5_files)
         sys.exit(EXIT_ERROR)
 
-    for (name, entry) in repo.sorted_entries():
+    for (name, entry, _) in repo.sorted_entries():
         output.export(name, split_checksum(entry['checksum'])[1])
 
 
@@ -3912,6 +3919,11 @@ algorithm, sha256: or md5: (for files added by an older vrfdir). The
 files are not read, the output is what was stored when they were
 added. A name with a newline is escaped, see 'vrfdir
 --help'.
+
+With --json every file also has the time when 'vrfdir check' last
+calculated its checksum, from .vrfdir/state.json. It is null when the
+file has not been checked, also when state.json is missing or
+damaged. The text output does not have it.
 
 It works on a read-only filesystem (a disk mounted read-only, a
 snapshot, an optical disc) and changes nothing.

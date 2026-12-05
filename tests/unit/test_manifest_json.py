@@ -790,6 +790,17 @@ def test_stats(vrfdir):
     assert repo.get_details() == {'Md5': 1}
 
 
+# the key of a foreign entry, with which its times in state.json are
+# found, is not the name which is shown
+def test_sorted_entries_have_the_keys(vrfdir):
+    repo = vrfdir.VrfdirRepo()
+    repo.files['b'] = entry()
+    repo.foreign['a\udcffy'] = entry(size=2)
+
+    assert repo.sorted_entries() == [
+        ('a\\xffy', entry(size=2), 'a\udcffy'), ('b', entry(), 'b')]
+
+
 def test_stats_count_the_foreign_entries(vrfdir):
     repo = vrfdir.VrfdirRepo()
     repo.files['a'] = entry(size=10)
