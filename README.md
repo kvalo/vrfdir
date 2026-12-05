@@ -217,9 +217,9 @@ Reload (F5). The columns can be resized, and a click on a title sorts
 by it.
 
 Check (with an optional time limit), Add all, Add… (the new files
-below a directory), Refresh…, Upgrade and Scan run the command of the
-same name. A file which Check has found corrupted keeps its `M` until
-a check without a time limit finds it fine or it is refreshed.
+below a directory), Refresh… and Upgrade run the command of the same
+name. A file which Check has found corrupted keeps its `M` until a
+check without a time limit finds it fine or it is refreshed.
 Refresh… first shows what it would do and asks, also whether to store
 only the new modification times. A right click on selected files adds
 the new ones or refreshes the changed ones. Cancel stops a command

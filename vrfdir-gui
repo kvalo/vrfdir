@@ -49,7 +49,6 @@ CODES = {
     '?': 'the file is not added',
     'M': 'the last check found that the content of the file has changed: '
          'corruption, or an edit if the modification time has changed too',
-    'E': 'the name is not valid in the encoding of the file names',
 }
 
 # what a command did when it ended with EXIT_OK
@@ -60,7 +59,6 @@ DONE = {
     'status': 'No differences',
     'check': 'All checksums match',
     'upgrade': 'Repository is up to date',
-    'scan': 'Scan done',
 }
 
 RESULTS = {
@@ -655,10 +653,6 @@ class MainWindow(QMainWindow):
         action('upgrade', 'Upgrade', self.action_upgrade,
                'Upgrade a repository of an older vrfdir')
         toolbar.addSeparator()
-        action('scan', 'Scan', self.action_scan,
-               'Find names which are not valid in the encoding of the '
-               'file names')
-        toolbar.addSeparator()
         action('cancel', 'Cancel', self.action_cancel,
                'Stop the command, what was done so far is saved',
                'Escape')
@@ -742,8 +736,6 @@ class MainWindow(QMainWindow):
         self.actions['open'].setEnabled(not running)
         self.actions['init'].setEnabled(not running and self.root is None
                                         and self.directory is not None)
-        self.actions['scan'].setEnabled(not running and
-                                        self.directory is not None)
         self.actions['cancel'].setEnabled(running)
         self.time_limit.setEnabled(repo)
 
@@ -904,9 +896,8 @@ class MainWindow(QMainWindow):
         if after is not None and not self.closed:
             after(code)
 
-        # scan changes nothing
-        if (command != 'scan' and self.root is not None and
-                not self.runner.running() and not self.closed):
+        if (self.root is not None and not self.runner.running() and
+                not self.closed):
             self.reload()
 
     def end_step(self, code, problem):
@@ -1156,9 +1147,6 @@ class MainWindow(QMainWindow):
 
     def action_upgrade(self):
         self.run(['upgrade'])
-
-    def action_scan(self):
-        self.run(['scan'], cwd=self.directory)
 
     def action_cancel(self):
         self.cancel()

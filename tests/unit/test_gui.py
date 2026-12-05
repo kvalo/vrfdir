@@ -403,7 +403,7 @@ def test_open(window, repo):
     assert w.info('created') == '2026-01-01 00:00:00 UTC by vrfdir test'
     assert w.info('full_check') == 'never'
     assert w.enabled() == {'open', 'reload', 'check', 'add_all', 'add',
-                           'refresh', 'upgrade', 'scan', 'quit'}
+                           'refresh', 'upgrade', 'quit'}
     # the files are there without a command
     assert w.result() == 'No differences'
     assert w.files() == [('', 'a'), ('', 'dir/b')]
@@ -429,7 +429,7 @@ def test_open_without_a_repository(window, tmp_path):
 
     assert w.root is None
     assert w.info('directory') == '%s (no repository)' % tmp_path
-    assert w.enabled() == {'open', 'init', 'scan', 'quit'}
+    assert w.enabled() == {'open', 'init', 'quit'}
     assert not (tmp_path / '.vrfdir').exists()
 
 
@@ -1105,28 +1105,14 @@ def test_upgrade(window, repo):
     assert w.result() == 'Repository is up to date'
 
 
-def test_scan_without_a_repository(window, tmp_path):
-    write(tmp_path / 'f', 'f\n')
-    w = window()
-    w.answers['yes_no'] = [False]
-    w.open_directory(str(tmp_path))
-    w.wait()
-
-    w.do('scan')
-
-    assert w.messages() == ['vrfdir scan', '1 files']
-    assert w.result() == 'Scan done'
-    assert w.files() == []
-
-
-# the names which scan finds are in the messages
+# the file events of a command are in the messages
 def test_file_event_of_a_command(window):
     w = window()
 
-    w.on_event({'event': 'file', 'code': 'E', 'name': 'bad \udcff'})
+    w.on_event({'event': 'file', 'code': '?', 'name': 'bad \udcff'})
     w.on_event({'event': 'entry', 'name': 'a'})
 
-    assert w.messages() == ['E bad \\xff']
+    assert w.messages() == ['? bad \\xff']
     assert w.files() == []
 
 
