@@ -381,6 +381,9 @@ class Row:
             return self.name.encode('utf-8', 'surrogateescape')
         if column == SIZE_COLUMN:
             return -1 if self.size is None else self.size
+        # the stored times, not the shown ones
+        if column == MTIME_COLUMN:
+            return self.mtime or ''
         # the never checked first
         if column == CHECKED_COLUMN:
             return self.checked or ''
@@ -843,10 +846,13 @@ class MainWindow(QMainWindow):
         self.model = FilesModel(self)
         self.table = FilesView(self.model)
         header = self.table.horizontalHeader()
-        # in the order of vrfdir, the bytes of the names, until a
-        # column is clicked
+        # A click on a title sorts by the column, the next one the other
+        # way, QHeaderView turns the indicator itself. At the start it
+        # shows the order of vrfdir, the bytes of the names.
         header.setSectionsClickable(True)
-        header.sectionClicked.connect(self.sort)
+        header.setSortIndicatorShown(True)
+        header.setSortIndicator(NAME_COLUMN, Qt.AscendingOrder)
+        header.sortIndicatorChanged.connect(self.sort)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.context_menu)
 
@@ -1100,18 +1106,9 @@ class MainWindow(QMainWindow):
 
         self.end_reading()
 
-    # a click on a column sorts by it, the next one the other way
-    def sort(self, column):
-        header = self.table.horizontalHeader()
-        order = Qt.AscendingOrder
-        if (header.isSortIndicatorShown() and
-                header.sortIndicatorSection() == column and
-                header.sortIndicatorOrder() == Qt.AscendingOrder):
-            order = Qt.DescendingOrder
-
+    # the sort indicator of the table has changed
+    def sort(self, column, order):
         self.reset_table(lambda: self.model.sort(column, order))
-        header.setSortIndicator(column, order)
-        header.setSortIndicatorShown(True)
 
     def apply_filter(self):
         self.reset_table(

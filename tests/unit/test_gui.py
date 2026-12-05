@@ -155,11 +155,20 @@ class Window:
                 if action.isEnabled()}
 
 
+# The windows are hidden at the end: one which is still shown when the
+# garbage collector frees it crashes Python.
 @pytest.fixture
 def window(gui, monkeypatch):
+    made = []
+
     def make(runner=None):
-        return Window(gui, monkeypatch, runner)
-    return make
+        made.append(Window(gui, monkeypatch, runner))
+        return made[-1]
+
+    yield make
+
+    for w in made:
+        w.window.hide()
 
 
 # A vrfdir which runs this Python code instead. The reading of the
@@ -512,8 +521,7 @@ def test_reload_keeps_the_view(window, repo):
     w = window()
     w.open_directory(str(repo))
     w.wait()
-    w.sort(gui_column(w, 'Name'))
-    w.sort(gui_column(w, 'Name'))
+    click(w, 'Name')
     w.table.selectRow(0)
     w.filter.setText('b')
     w.filter.setText('')
@@ -646,11 +654,10 @@ def test_sort(window, repo):
     w.open_directory(str(repo))
     w.wait()
 
-    w.sort(gui_column(w, 'Name'))
-    assert [row[1] for row in w.rows()] == ['a', 'dir/b']
-    w.sort(gui_column(w, 'Name'))
+    # at the start the table is already sorted by the name
+    click(w, 'Name')
     assert [row[1] for row in w.rows()] == ['dir/b', 'a']
-    w.sort(gui_column(w, 'Name'))
+    click(w, 'Name')
     assert [row[1] for row in w.rows()] == ['a', 'dir/b']
 
 
@@ -661,8 +668,8 @@ def test_selection_stays(window, repo):
     w.wait()
     w.table.selectRow(1)
 
-    w.sort(gui_column(w, 'Name'))
-    w.sort(gui_column(w, 'Name'))
+    click(w, 'Name')
+    click(w, 'Name')
     assert [row.name for row in w.selected_rows()] == ['dir/b']
 
     w.filter.setText('b')
@@ -679,7 +686,7 @@ def test_scroll_stays(window, gui):
     gui.app.processEvents()
     w.table.verticalScrollBar().setValue(100)
 
-    w.sort(gui_column(w, 'Name'))
+    click(w, 'Name')
     gui.app.processEvents()
 
     assert w.model.visible[w.table.rowAt(0)].name == '100'
@@ -704,8 +711,56 @@ def test_model_headers(gui):
     assert model.headerData(1, Qt.Vertical) is None
 
 
+# every column both ways, and another column starts ascending
+def test_sort_by_clicks(window, gui):
+    from PySide6.QtCore import Qt
+
+    w = window()
+    w.set_rows(gui.Row('a', size=2, mtime='2026-01-02T00:00:00Z'),
+               gui.Row('b', size=1, mtime='2026-01-03T00:00:00Z'),
+               gui.Row('c', size=3, mtime='2026-01-01T00:00:00Z'))
+    header = w.table.horizontalHeader()
+
+    def names():
+        return ''.join(row[1] for row in w.rows())
+
+    # at the start the order of the names
+    assert header.sortIndicatorSection() == gui_column(w, 'Name')
+    assert header.sortIndicatorOrder() == Qt.AscendingOrder
+
+    seen = []
+    for title in ('Name', 'Name', 'Name', 'Size', 'Size', 'Modified',
+                  'Modified', 'Name'):
+        click(w, title)
+        seen.append(names())
+
+    assert seen == ['cba', 'abc', 'cba', 'bac', 'cab', 'cab', 'bac', 'abc']
+
+
 def gui_column(w, title):
     return w.gui.COLUMNS.index(title)
+
+
+# A real click on the title of a column, QtTest is not everywhere
+def click(w, title):
+    from PySide6.QtCore import QEvent, QPointF, Qt
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtWidgets import QApplication
+
+    w.show()
+    w.gui.app.processEvents()
+    header = w.table.horizontalHeader()
+    column = gui_column(w, title)
+    # the middle, the edges resize
+    position = QPointF(header.sectionViewportPosition(column) +
+                       header.sectionSize(column) / 2, header.height() / 2)
+    on_screen = header.viewport().mapToGlobal(position)
+    for (kind, buttons) in ((QEvent.MouseButtonPress, Qt.LeftButton),
+                            (QEvent.MouseButtonRelease, Qt.NoButton)):
+        QApplication.sendEvent(header.viewport(), QMouseEvent(
+            kind, position, on_screen, Qt.LeftButton, buttons,
+            Qt.NoModifier))
+    w.gui.app.processEvents()
 
 
 # the units of vrfdir info, sorted by the bytes
@@ -717,7 +772,7 @@ def test_sizes(window, gui):
                gui.Row('middle', size=2048), gui.Row('new', code='?'))
     column = gui_column(w, 'Size')
 
-    w.sort(column)
+    click(w, 'Size')
 
     assert [(row[1], row[column]) for row in w.rows()] == [
         ('new', ''), ('small', '900 B'), ('middle', '2.0 KiB'),
@@ -795,7 +850,7 @@ def test_sort_by_the_letters(window, repo):
     w.open_directory(str(repo))
     w.wait()
 
-    w.sort(gui_column(w, ''))
+    click(w, '')
 
     assert [row[0] for row in w.rows()] == ['', '?', 'D']
 
@@ -906,7 +961,7 @@ def test_last_checked(window, repo):
                          ('dir/b', 'never'), ('new', '')]
 
     # the never checked before the others
-    w.sort(column)
+    click(w, 'Last checked')
     assert [row[1] for row in w.rows()] == ['dir/b', 'new', 'a']
 
     w.do('check')
