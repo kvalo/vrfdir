@@ -929,7 +929,7 @@ def test_menus(window):
         '&Edit': ['Copy &Name', 'Copy &Checksum', 'Select &All', '&Find'],
         '&Repository': ['Check…', 'Add all', 'Add…', 'Refresh…', 'Upgrade'],
         '&View': ['Reload', '&Sort By'],
-        '&Help': ['About &Qt'],
+        '&Help': ['&About vrfdir-gui', 'About &Qt'],
     }
     shortcuts = {key: a.shortcut().toString()
                  for (key, a) in w.menu_actions.items()}
@@ -1002,6 +1002,57 @@ def test_about_qt(window, gui, monkeypatch):
     w.menu_actions['about_qt'].trigger()
 
     assert shown == [w.window]
+
+
+def test_about(gui):
+    dialog = gui.AboutDialog(gui.Runner().command)
+    fields = dict(dialog.fields)
+    printed = subprocess.run([sys.executable, VRFDIR, '--version'],
+                             capture_output=True, text=True,
+                             encoding='utf-8').stdout
+
+    assert fields['vrfdir-gui'] == gui.version_string()
+    assert printed.startswith('vrfdir %s\n' % fields['vrfdir'])
+    # the labels of vrfdir --version
+    for label in gui.ENVIRONMENT.values():
+        assert '  %s:' % label in printed, label
+        assert fields[label], label
+    assert fields['Qt'] and fields['PySide6']
+    assert dialog.problem.isHidden()
+    assert 'href="https://github.com/kvalo/vrfdir"' in dialog.links.text()
+
+    dialog.copy_button.click()
+    assert gui.app.clipboard().text() == dialog.text()
+    assert 'vrfdir-gui: %s\n' % gui.version_string() in dialog.text()
+
+
+@pytest.mark.parametrize('code, problem', [
+    (event('end', exit=0), 'vrfdir did not tell its version'),
+    ('sys.exit("Traceback: a bug")\n',
+     'vrfdir ended without a result (exit code 1)\nTraceback: a bug'),
+])
+def test_about_without_the_version(gui, tmp_path, code, problem):
+    dialog = gui.AboutDialog(fake(gui, tmp_path, code).command)
+
+    assert dict(dialog.fields)['vrfdir'] == 'unknown'
+    assert dialog.problem.text() == problem
+
+
+def test_about_when_vrfdir_cannot_be_run(gui, tmp_path):
+    dialog = gui.AboutDialog([str(tmp_path / 'no-such-program')])
+
+    assert dict(dialog.fields)['vrfdir'] == 'unknown'
+    assert dialog.problem.text().startswith('cannot run vrfdir: ')
+
+
+def test_about_menu(window, gui, monkeypatch):
+    shown = []
+    monkeypatch.setattr(gui.AboutDialog, 'exec',
+                        lambda dialog: shown.append(dialog.windowTitle()))
+
+    window().menu_actions['about'].trigger()
+
+    assert shown == ['About vrfdir-gui']
 
 
 def test_check_corruption(window, repo):

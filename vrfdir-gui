@@ -17,9 +17,11 @@ import sys
 import threading
 from datetime import datetime, timezone
 
+import PySide6
 from PySide6.QtCore import (
     QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
-    QItemSelectionModel, QModelIndex, QObject, Qt, QTimer, Signal, Slot)
+    QItemSelectionModel, QModelIndex, QObject, Qt, QTimer, Signal, Slot,
+    qVersion)
 from PySide6.QtGui import (
     QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QKeySequence)
 from PySide6.QtWidgets import (
@@ -34,6 +36,9 @@ VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 # The release of vrfdir-gui, the same as VERSION of vrfdir, they are
 # released together.
 VERSION = '0.3.0+git'
+
+# the home of vrfdir on the net
+URL = 'https://github.com/kvalo/vrfdir'
 
 # the directory of the repository, like VRFDIR_DIRECTORY of vrfdir
 VRFDIR_DIRECTORY = '.vrfdir'
@@ -771,6 +776,111 @@ class ProgressDialog(QDialog):
         self.cancelled.emit()
 
 
+# the labels of the environment in the version event of vrfdir, like
+# the ones of 'vrfdir --version'
+ENVIRONMENT = {
+    'python': 'Python',
+    'python_build': 'Python build',
+    'system': 'System',
+    'os': 'OS',
+    'fs_encoding': 'Name encoding',
+    'locale_encoding': 'Locale',
+    'case_insensitive': 'Case',
+}
+
+
+# Ask vrfdir, run as command, for its version and the system. Returns
+# (the version event or None, what went wrong or ''). It is quick, so
+# it is waited for here.
+def read_version(command):
+    runner = Runner(command)
+    events = []
+    problems = []
+    runner.event.connect(events.append)
+    runner.finished.connect(lambda code, problem: problems.append(problem))
+
+    try:
+        runner.start(['--version'], os.path.dirname(VRFDIR))
+    except OSError as e:
+        return (None, 'cannot run vrfdir: %s' % (e.strerror or e))
+
+    runner.wait()
+
+    for event in events:
+        if event['event'] == 'version':
+            return (event, '')
+
+    return (None, problems[0] or 'vrfdir did not tell its version')
+
+
+class AboutDialog(QDialog):
+    '''The versions and the system, for a bug report, and where vrfdir
+    comes from.'''
+
+    def __init__(self, command, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('About vrfdir-gui')
+
+        (event, problem) = read_version(command)
+
+        # (label, value)
+        self.fields = [('vrfdir-gui', version_string())]
+        if event is None:
+            self.fields.append(('vrfdir', 'unknown'))
+        else:
+            self.fields.append(('vrfdir', event['version']))
+            self.fields += [(ENVIRONMENT.get(key, key), value)
+                            for (key, value) in event['env'].items()
+                            if key != 'vrfdir']
+        self.fields += [('PySide6', PySide6.__version__), ('Qt', qVersion())]
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(
+            '<h2>vrfdir-gui</h2>A graphical user interface for vrfdir, '
+            'the directory checksum verifier.'))
+
+        form = QFormLayout()
+        for (label, value) in self.fields:
+            widget = QLabel(value)
+            widget.setTextFormat(Qt.PlainText)
+            widget.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            form.addRow(label + ':', widget)
+        layout.addLayout(form)
+
+        self.problem = QLabel(problem)
+        self.problem.setTextFormat(Qt.PlainText)
+        self.problem.setWordWrap(True)
+        self.problem.setStyleSheet('color: #c62828')
+        self.problem.setVisible(problem != '')
+        layout.addWidget(self.problem)
+
+        self.links = QLabel(
+            'Copyright © 2026 Kalle Valo<br>'
+            'License GPL-3.0-or-later: <a href="https://gnu.org/licenses/'
+            'gpl.html">GNU GPL version 3 or later</a>. There is NO '
+            'WARRANTY.<br><br>'
+            '<a href="%s">%s</a><br>'
+            '<a href="%s/issues">Report a bug</a>' % (URL, URL, URL))
+        self.links.setOpenExternalLinks(True)
+        self.links.setTextInteractionFlags(Qt.TextBrowserInteraction)
+        layout.addWidget(self.links)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        self.copy_button = buttons.addButton('Copy',
+                                             QDialogButtonBox.ActionRole)
+        self.copy_button.setToolTip(
+            'Copy the versions and the system, for a bug report')
+        self.copy_button.clicked.connect(self.copy)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def text(self):
+        return ''.join('%s: %s\n' % field for field in self.fields)
+
+    def copy(self):
+        QApplication.clipboard().setText(self.text())
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -961,6 +1071,7 @@ class MainWindow(QMainWindow):
         self.build_sort_menu(menu.addMenu('&Sort By'))
 
         menu = add_menu('&Help')
+        action(menu, 'about', '&About vrfdir-gui', self.about)
         action(menu, 'about_qt', 'About &Qt', self.about_qt)
 
     # The column and the order, like a click on the titles
@@ -1010,6 +1121,9 @@ class MainWindow(QMainWindow):
     def find(self):
         self.filter.setFocus()
         self.filter.selectAll()
+
+    def about(self):
+        AboutDialog(self.runner.command, self).exec()
 
     def about_qt(self):
         QMessageBox.aboutQt(self)

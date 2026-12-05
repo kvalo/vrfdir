@@ -233,7 +233,8 @@ command is running asks first. The information of the repository, also
 the version of its `manifest.json`, is at the top, what the commands
 did, the errors and the warnings at the bottom. The Edit menu copies
 the names or the checksums of the selected files and Find (Ctrl+F)
-goes to the filter.
+goes to the filter. Help, About vrfdir-gui shows the versions and the
+system, which a bug report needs.
 
 ### Output for other programs
 
