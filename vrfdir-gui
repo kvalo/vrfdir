@@ -11,12 +11,11 @@
 import argparse
 import json
 import os
-import queue
 import subprocess
 import sys
 import threading
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, Qt, Signal, Slot
 from PySide6.QtGui import QAction, QColor, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QFormLayout, QGroupBox,
@@ -84,9 +83,6 @@ COLUMNS = ['', 'Name', 'Size', 'Modified', 'Checksum']
 
 # how much of the stderr of vrfdir is shown when it crashed
 STDERR_SHOWN = 4000
-
-# how often the output of vrfdir is taken, in milliseconds
-POLL_MS = 50
 
 
 # The top directory of the repository which has directory, the one
@@ -193,10 +189,9 @@ def exit_code(returncode):
 
 
 # Read the output of a vrfdir process, in a thread of its own. It
-# knows nothing of Qt, it only puts what it read in the queue output:
-# (process, event) for every event, the dict of the JSON, and at the
-# end (process, (exit code, problem)), see Runner.
-def read_output(process, output):
+# calls send with every event, the dict of the JSON, and at the end
+# with (exit code, problem), see Runner.
+def read_output(process, send):
     errors = []
     reader = threading.Thread(
         target=lambda: errors.append(process.stderr.read()), daemon=True)
@@ -218,7 +213,7 @@ def read_output(process, output):
         if event['event'] == 'end':
             ended = True
 
-        output.put((process, event))
+        send(event)
 
     code = exit_code(process.wait())
     reader.join()
@@ -233,7 +228,7 @@ def read_output(process, output):
         if stderr:
             problem += '\n' + stderr[-STDERR_SHOWN:]
 
-    output.put((process, (code, problem)))
+    send((code, problem))
 
 
 class Runner(QObject):
@@ -243,13 +238,17 @@ class Runner(QObject):
     the exit code and a text of what went wrong when vrfdir crashed (no
     end event, or a line which is not JSON), empty otherwise.
 
-    read_output() reads the output in a thread and a timer of the
-    object takes what it read, so that no Qt object is used or freed
-    in that thread.
+    read_output() reads the output in a thread, which sends it to the
+    object with the signal received. The connection is queued, so Qt
+    calls receive() in the thread of the object, from its event loop.
+    The thread uses nothing else of Qt, and it is joined before the
+    object lets go of it.
     '''
 
-    event = Signal(dict)
+    event = Signal(object)
     finished = Signal(int, str)
+    # from the thread of read_output() to receive()
+    received = Signal(object)
 
     def __init__(self, command=None):
         super().__init__()
@@ -258,10 +257,7 @@ class Runner(QObject):
         self.command = command or [sys.executable, VRFDIR]
         self.process = None
         self.thread = None
-        self.queue = queue.SimpleQueue()
-        self.timer = QTimer(self)
-        self.timer.setInterval(POLL_MS)
-        self.timer.timeout.connect(self.deliver)
+        self.received.connect(self.receive, Qt.QueuedConnection)
 
     def running(self):
         return self.process is not None
@@ -278,30 +274,21 @@ class Runner(QObject):
             stderr=subprocess.PIPE, creationflags=flags)
 
         self.thread = threading.Thread(target=read_output,
-                                       args=(self.process, self.queue),
+                                       args=(self.process, self.received.emit),
                                        daemon=True)
         self.thread.start()
-        self.timer.start()
 
-    # Emit what the thread has read. What is left of a process which
-    # has already ended is dropped.
-    def deliver(self):
-        while True:
-            try:
-                (process, item) = self.queue.get_nowait()
-            except queue.Empty:
-                return
-
-            if process is not self.process:
-                continue
-
-            if isinstance(item, dict):
-                self.event.emit(item)
-            else:
-                self.end(*item)
+    # what the thread has read, see read_output()
+    @Slot(object)
+    def receive(self, item):
+        if isinstance(item, dict):
+            self.event.emit(item)
+        else:
+            self.end(*item)
 
     def end(self, code, problem):
-        self.timer.stop()
+        # it has sent its last item
+        self.thread.join()
 
         # a cancel which came too late is still in the buffer
         try:
@@ -332,7 +319,8 @@ class Runner(QObject):
             return
 
         self.thread.join()
-        self.deliver()
+        # all of it is sent, call receive() now
+        QCoreApplication.sendPostedEvents(self, QEvent.MetaCall)
 
 
 class MainWindow(QMainWindow):

@@ -7,6 +7,7 @@
 # cannot give when the test wants it: a crash, output which is not
 # JSON, and a command which waits for the cancel.
 
+import gc
 import os
 import runpy
 import subprocess
@@ -23,10 +24,22 @@ VRFDIR = os.path.join(SRCDIR, 'vrfdir')
 TIMEOUT = 60
 
 
+# The windows of the tests are garbage with reference cycles, and the
+# garbage collector runs in whatever thread allocates. Qt objects which
+# are freed in the thread of read_output() crash Python later, so they
+# are freed here, in the thread of the GUI: before every test, and
+# after the last one for the threads of the other tests.
+@pytest.fixture(scope='module', autouse=True)
+def free_the_last_windows():
+    yield
+    gc.collect()
+
+
 @pytest.fixture
 def gui(vrfdir_gui):
     from PySide6.QtWidgets import QApplication
 
+    gc.collect()
     app = QApplication.instance() or QApplication([])
     vrfdir_gui.app = app
     return vrfdir_gui
@@ -345,13 +358,20 @@ def test_runner_wait(gui, tmp_path):
     assert not runner.running()
     assert finished == [(0, '')]
 
-    # what is left of another process is dropped
-    events = []
-    runner.event.connect(events.append)
-    runner.queue.put((object(), {'event': 'end', 'exit': 0}))
-    runner.queue.put((object(), (0, '')))
-    runner.deliver()
-    assert events == [] and finished == [(0, '')]
+    # nothing is delivered a second time
+    gui.app.processEvents()
+    assert finished == [(0, '')]
+
+
+# the names which are not valid UTF-8 are surrogates in the events
+def test_runner_name_with_a_surrogate(gui, tmp_path):
+    runner = fake(gui, tmp_path, event('file', code='?', name='bad \udcff') +
+                  event('end', exit=1) + 'sys.exit(1)\n')
+
+    (events, finished) = run(gui, runner, ['status'], tmp_path)
+
+    assert events[0]['name'] == 'bad \udcff'
+    assert finished == [(1, '')]
 
 
 # the window

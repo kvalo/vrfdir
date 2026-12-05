@@ -21,11 +21,16 @@ checksums), the tests use them to check that.
 PySide6 (Qt 6) as its only dependency besides the standard library.
 It runs the `vrfdir` next to it with `--json` (FORMAT.md) in a
 process of its own and reads every result from that output, never the
-repository or the data itself. A thread reads the output and knows
-nothing of Qt: it fills a queue, which a timer of the GUI empties. A
-Qt object used or freed in that thread crashed the tests. Locally
-PySide6 comes from the Debian package `python3-pyside6.qtwidgets`,
-never pip; CI may use pip.
+repository or the data itself. A thread reads the output and sends it
+to the GUI with a queued signal, nothing polls. The thread uses nothing
+else of Qt and is joined before it is let go: a Qt object used or freed
+in that thread crashed the tests. The garbage collector runs in any
+thread, so the tests call `gc.collect()` before each test to free
+their old windows in the GUI thread. It is a `threading.Thread`, as
+coverage does not see the code of a `QThread` on every Python. A
+`QProcess` cannot be used, it destroys the names which are not valid
+UTF-8 in the arguments. Locally PySide6 comes from the Debian package
+`python3-pyside6.qtwidgets`, never pip; CI may use pip.
 
 ## Commands
 
