@@ -18,7 +18,8 @@ import threading
 from PySide6.QtCore import (
     QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
     QItemSelectionModel, QModelIndex, QObject, Qt, Signal, Slot)
-from PySide6.QtGui import QAction, QColor, QKeySequence
+from PySide6.QtGui import (
+    QAction, QColor, QFontDatabase, QFontMetrics, QKeySequence)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFileDialog, QFormLayout, QGroupBox,
     QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -82,6 +83,18 @@ COLORS = {
 COLUMNS = ['', 'Name', 'Size', 'Modified', 'Checksum']
 (CODE_COLUMN, NAME_COLUMN, SIZE_COLUMN, MTIME_COLUMN,
  CHECKSUM_COLUMN) = range(len(COLUMNS))
+
+# the texts whose width the columns have at the start, the name gets
+# the rest of the window but not less than NAME_WIDTH
+WIDEST = {
+    CODE_COLUMN: 'MT',
+    SIZE_COLUMN: '1023.9 KiB',
+    MTIME_COLUMN: '2000-00-00 00:00:00 UTC',
+    CHECKSUM_COLUMN: 'sha256:' + '0' * 64,
+}
+NAME_WIDTH = 300
+# the space around the text of a cell, also for the sort indicator
+CELL_MARGIN = 24
 
 # how much of the stderr of vrfdir is shown when it crashed
 STDERR_SHOWN = 4000
@@ -393,6 +406,9 @@ class FilesModel(QAbstractTableModel):
             if column == SIZE_COLUMN and row.size is not None:
                 return '%d bytes' % row.size
 
+        if role == Qt.FontRole and column == CHECKSUM_COLUMN:
+            return self.checksum_font()
+
         if role == Qt.TextAlignmentRole:
             if column == CODE_COLUMN:
                 return Qt.AlignCenter
@@ -400,6 +416,10 @@ class FilesModel(QAbstractTableModel):
                 return Qt.AlignRight | Qt.AlignVCenter
 
         return None
+
+    @staticmethod
+    def checksum_font():
+        return QFontDatabase.systemFont(QFontDatabase.FixedFont)
 
     def matches(self, row):
         return self.filter in display_name(row.name).casefold()
@@ -436,6 +456,71 @@ class FilesModel(QAbstractTableModel):
             reverse=order == Qt.DescendingOrder))
 
 
+class FilesView(QTableView):
+    '''The table of the files. The user can resize every column. The
+    column of the names fills the window until the user has resized
+    one.'''
+
+    def __init__(self, model):
+        super().__init__()
+
+        self.setModel(model)
+        self.resized_by_user = False
+        # the sizes are changed here, not by the user
+        self.fitting = False
+
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollPerPixel)
+        self.setWordWrap(False)
+        self.verticalHeader().setVisible(False)
+
+        header = self.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.sectionResized.connect(self.section_resized)
+
+        self.fitting = True
+        fixed = QFontMetrics(model.checksum_font())
+        for (column, text) in WIDEST.items():
+            metrics = (fixed if column == CHECKSUM_COLUMN
+                       else self.fontMetrics())
+            title = self.fontMetrics().horizontalAdvance(COLUMNS[column])
+            self.setColumnWidth(
+                column,
+                max(metrics.horizontalAdvance(text), title) + CELL_MARGIN)
+        self.fitting = False
+
+    def section_resized(self):
+        if not self.fitting:
+            self.resized_by_user = True
+
+    # the columns of list, the others have only the letter and the name
+    def show_columns(self, entries):
+        self.fitting = True
+        self.setColumnHidden(CODE_COLUMN, entries)
+        for column in (SIZE_COLUMN, MTIME_COLUMN, CHECKSUM_COLUMN):
+            self.setColumnHidden(column, not entries)
+        self.fitting = False
+        self.fit()
+
+    def fit(self):
+        if self.resized_by_user:
+            return
+
+        others = sum(self.columnWidth(column)
+                     for column in range(len(COLUMNS))
+                     if column != NAME_COLUMN)
+
+        self.fitting = True
+        self.setColumnWidth(NAME_COLUMN,
+                            max(self.viewport().width() - others, NAME_WIDTH))
+        self.fitting = False
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -464,7 +549,8 @@ class MainWindow(QMainWindow):
         self.closed = False
 
         self.setWindowTitle('vrfdir')
-        self.resize(1000, 700)
+        # wide enough for the whole checksum next to the name
+        self.resize(1400, 800)
         self.build()
         self.update_actions()
 
@@ -545,23 +631,15 @@ class MainWindow(QMainWindow):
         self.filter.textChanged.connect(self.apply_filter)
 
         self.model = FilesModel(self)
-        self.table = QTableView()
-        self.table.setModel(self.model)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.verticalHeader().setVisible(False)
+        self.table = FilesView(self.model)
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(NAME_COLUMN, QHeaderView.Stretch)
-        for column in (CODE_COLUMN, SIZE_COLUMN, MTIME_COLUMN):
-            header.setSectionResizeMode(column,
-                                        QHeaderView.ResizeToContents)
         # in the order of vrfdir, the bytes of the names, until a
         # column is clicked
         header.setSectionsClickable(True)
         header.sectionClicked.connect(self.sort)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self.context_menu)
-        self.show_columns(False)
+        self.table.show_columns(False)
 
         files = QWidget()
         layout = QVBoxLayout(files)
@@ -592,12 +670,6 @@ class MainWindow(QMainWindow):
         self.progress.hide()
         self.statusBar().addWidget(self.result, 1)
         self.statusBar().addPermanentWidget(self.progress)
-
-    # the columns of list, the others have only the letter and the name
-    def show_columns(self, entries):
-        self.table.setColumnHidden(CODE_COLUMN, entries)
-        for column in (SIZE_COLUMN, MTIME_COLUMN, CHECKSUM_COLUMN):
-            self.table.setColumnHidden(column, not entries)
 
     def update_actions(self):
         running = self.runner.running()
@@ -666,7 +738,7 @@ class MainWindow(QMainWindow):
         if shown:
             self.table.horizontalHeader().setSortIndicatorShown(False)
             self.model.clear()
-            self.show_columns(self.command == 'list')
+            self.table.show_columns(self.command == 'list')
             self.messages.clear()
             self.add_message('vrfdir ' + ' '.join(args), 'command')
             self.result.setText('Running vrfdir %s…' % self.command)

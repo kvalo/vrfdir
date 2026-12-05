@@ -578,6 +578,65 @@ def test_sizes(window):
     assert w.cell(3, column, Qt.ToolTipRole) == '3145728 bytes'
 
 
+def widths(w):
+    return [w.table.columnWidth(column)
+            for column in range(w.model.columnCount())]
+
+
+def test_columns(window, gui, repo):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFontMetrics
+    from PySide6.QtWidgets import QHeaderView
+
+    w = window()
+    w.show()
+    w.open_directory(str(repo))
+    w.wait()
+    w.do('list')
+    header = w.table.horizontalHeader()
+    checksum = gui_column(w, 'Checksum')
+    name = gui_column(w, 'Name')
+
+    assert all(header.sectionResizeMode(column) == QHeaderView.Interactive
+               for column in range(w.model.columnCount()))
+    # all of the checksum is visible
+    font = w.cell(0, checksum, Qt.FontRole)
+    assert (w.table.columnWidth(checksum) >
+            QFontMetrics(font).horizontalAdvance(w.rows()[0][checksum]))
+
+    # the name follows the window
+    before = widths(w)
+    w.resize(1700, 800)
+    gui.app.processEvents()
+    after = widths(w)
+    assert after[name] > before[name]
+    assert after[checksum] == before[checksum]
+    assert sum(after) == w.table.viewport().width()
+
+    # until the user has resized a column
+    header.resizeSection(checksum, 200)
+    w.resize(1500, 800)
+    gui.app.processEvents()
+    assert widths(w)[name] == after[name]
+
+    # the widths stay when the files are read again
+    w.do('list')
+    assert widths(w)[checksum] == 200
+    assert widths(w)[name] == after[name]
+    w.close()
+
+
+def test_columns_of_a_narrow_window(window, gui):
+    w = window()
+    w.show()
+    w.table.show_columns(True)
+    w.resize(500, 500)
+    gui.app.processEvents()
+
+    assert w.table.columnWidth(gui_column(w, 'Name')) == gui.NAME_WIDTH
+    w.close()
+
+
 def test_check_corruption(window, repo):
     write(repo / 'a', 'xxxx\n')
     w = window()
