@@ -88,12 +88,16 @@ class Window:
     def __init__(self, gui, monkeypatch, runner=None):
         self.gui = gui
         self.window = gui.MainWindow(runner)
-        self.answers = {'yes_no': [], 'directory': [], 'refresh': []}
+        # check answers a full check unless the test says another thing
+        self.answers = {'yes_no': [], 'directory': [], 'refresh': [],
+                        'check': []}
         self.asked = []
 
         def answer(kind):
             def ask(*args):
                 self.asked.append((kind,) + args)
+                if kind == 'check' and not self.answers[kind]:
+                    return ['check']
                 return self.answers[kind].pop(0)
             return ask
 
@@ -174,6 +178,9 @@ def event(kind, **fields):
     line = dict(event=kind, **fields)
     return 'print(json.dumps(%r), flush=True)\n' % line
 
+
+# a limit of 0 checks one file, the dialog does not offer it
+PARTIAL = ['check', '--time-limit', '0']
 
 PROGRESS = dict(title='Checking', files=1, files_total=2, size=5,
                 size_total=10, unread=0, elapsed=0.5, limit=None,
@@ -827,12 +834,11 @@ def test_marks_of_checks(window, repo):
     # repaired, with the old time
     write(repo / 'a', 'aaaa\n')
 
-    w.time_limit.setText('0')
+    w.answers['check'] = [PARTIAL]
     write(repo / 'dir' / 'b', 'yyyy\n')
     w.do('check')
     assert [row[0] for row in w.rows()][0] == 'M'
 
-    w.time_limit.setText('')
     w.do('check')
     assert w.files() == [('', 'a'), ('M', 'dir/b')]
 
@@ -894,7 +900,7 @@ def test_last_checked(window, repo):
     assert checked() == [('a', 'never'), ('dir/b', 'never'), ('new', '')]
 
     # a limit of 0 checks one file
-    w.time_limit.setText('0')
+    w.answers['check'] = [PARTIAL]
     w.do('check')
     assert checked() == [('a', '2026-01-01 00:00:00 UTC'),
                          ('dir/b', 'never'), ('new', '')]
@@ -903,7 +909,6 @@ def test_last_checked(window, repo):
     w.sort(column)
     assert [row[1] for row in w.rows()] == ['dir/b', 'new', 'a']
 
-    w.time_limit.setText('')
     w.do('check')
     assert [row[column] for row in w.rows()].count(
         '2026-01-01 00:00:00 UTC') == 2
@@ -913,7 +918,7 @@ def test_check_with_a_time_limit(window, repo):
     w = window()
     w.open_directory(str(repo))
     w.wait()
-    w.time_limit.setText(' 0 ')
+    w.answers['check'] = [PARTIAL]
 
     w.do('check')
 
@@ -1255,6 +1260,81 @@ def test_quit_while_running(window, gui, tmp_path):
 
 
 # the real dialogs, answered without the screen
+
+
+def test_check_dialog(gui):
+    dialog = gui.CheckDialog(None)
+
+    assert dialog.full.isChecked()
+    assert dialog.last.text() == 'No full check has been done yet.'
+    assert not dialog.hours.isEnabled()
+    assert dialog.check_button.isEnabled()
+    assert dialog.arguments() == ['check']
+
+    dialog.partial.setChecked(True)
+    assert dialog.hours.isEnabled()
+    assert dialog.arguments() == ['check', '--time-limit', '10m']
+
+    dialog.minutes.setValue(0)
+    assert not dialog.check_button.isEnabled()
+    # a full check needs no time
+    dialog.full.setChecked(True)
+    assert dialog.check_button.isEnabled()
+
+
+@pytest.mark.parametrize('hours, minutes, limit', [
+    (1, 30, '1h30m'), (2, 0, '2h'), (0, 5, '5m'),
+])
+def test_check_dialog_limit(gui, repo, hours, minutes, limit):
+    dialog = gui.CheckDialog(None)
+    dialog.partial.setChecked(True)
+    dialog.hours.setValue(hours)
+    dialog.minutes.setValue(minutes)
+
+    assert dialog.arguments() == ['check', '--time-limit', limit]
+    # vrfdir takes it
+    assert vrfdir(*dialog.arguments(), cwd=repo) == 0
+
+
+def test_check_dialog_with_a_last_full_check(gui):
+    dialog = gui.CheckDialog({'time': '2026-01-02T03:04:05Z',
+                              'duration': 5220})
+
+    assert dialog.last.text() == \
+        'The last full check took 1h27m (2026-01-02 03:04:05 UTC).'
+
+
+@pytest.mark.parametrize('button, answer', [(True, ['check']),
+                                            (False, None)])
+def test_ask_check(gui, monkeypatch, button, answer):
+    def exec_(dialog):
+        if button:
+            dialog.check_button.click()
+        else:
+            dialog.reject()
+        return dialog.result()
+
+    monkeypatch.setattr(gui.CheckDialog, 'exec', exec_)
+
+    assert gui.MainWindow().ask_check(None) == answer
+
+
+# the dialog gets the last full check of the repository
+def test_check_asks(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.answers['check'] = [None]
+
+    w.do('check')
+    assert w.asked == [('check', None)]
+    assert w.info('full_check') == 'never'
+
+    w.do('check')
+    w.do('check')
+    assert w.asked[-1] == ('check', {'time': '2026-01-01T00:00:00Z',
+                                     'duration': 0})
+
 
 def test_ask_directory(gui, monkeypatch):
     from PySide6.QtWidgets import QFileDialog

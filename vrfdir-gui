@@ -21,10 +21,11 @@ from PySide6.QtCore import (
 from PySide6.QtGui import (
     QAction, QColor, QFontDatabase, QFontMetrics, QKeySequence)
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QFileDialog, QFormLayout, QGroupBox,
-    QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMainWindow, QMenu, QMessageBox, QProgressBar, QSplitter, QTableView,
-    QToolBar, QVBoxLayout, QWidget)
+    QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
+    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+    QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QProgressBar, QRadioButton, QSpinBox, QSplitter, QTableView, QToolBar,
+    QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -572,6 +573,90 @@ class FilesView(QTableView):
         self.fit()
 
 
+# the time which the dialog of check offers for a partial one
+PARTIAL_MINUTES = 10
+
+
+class CheckDialog(QDialog):
+    '''What to check: all the files, or only for a time. full_check is
+    the one of the info event, the last full check, or None.'''
+
+    def __init__(self, full_check, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Check')
+
+        self.full = QRadioButton('Full check: read every file')
+        self.full.setChecked(True)
+
+        if full_check is None:
+            last = 'No full check has been done yet.'
+        else:
+            last = 'The last full check took %s (%s).' % (
+                format_duration(full_check['duration']),
+                format_time(full_check['time']))
+        self.last = QLabel(last)
+        self.last.setIndent(24)
+
+        self.partial = QRadioButton('Partial check: stop after')
+        self.partial.setToolTip(
+            'The files checked longest ago first, so that the next '
+            'partial check goes on where this one stopped.')
+        self.hours = QSpinBox()
+        self.hours.setRange(0, 999)
+        self.hours.setSuffix(' h')
+        self.minutes = QSpinBox()
+        self.minutes.setRange(0, 59)
+        self.minutes.setSuffix(' min')
+        self.minutes.setValue(PARTIAL_MINUTES)
+
+        times = QHBoxLayout()
+        times.setContentsMargins(24, 0, 0, 0)
+        times.addWidget(self.hours)
+        times.addWidget(self.minutes)
+        times.addStretch()
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        self.check_button = buttons.addButton('Check',
+                                              QDialogButtonBox.AcceptRole)
+        self.check_button.setDefault(True)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.full)
+        layout.addWidget(self.last)
+        layout.addWidget(self.partial)
+        layout.addLayout(times)
+        layout.addWidget(buttons)
+
+        self.partial.toggled.connect(self.update_widgets)
+        self.hours.valueChanged.connect(self.update_widgets)
+        self.minutes.valueChanged.connect(self.update_widgets)
+        self.update_widgets()
+
+    def update_widgets(self):
+        partial = self.partial.isChecked()
+        self.hours.setEnabled(partial)
+        self.minutes.setEnabled(partial)
+        # a partial check needs a time
+        self.check_button.setEnabled(not partial or self.time_limit() != '')
+
+    # the --time-limit of a partial check, empty without a time
+    def time_limit(self):
+        text = ''
+        if self.hours.value() > 0:
+            text += '%dh' % self.hours.value()
+        if self.minutes.value() > 0:
+            text += '%dm' % self.minutes.value()
+        return text
+
+    # the arguments of vrfdir for what is chosen
+    def arguments(self):
+        if self.partial.isChecked():
+            return ['check', '--time-limit', self.time_limit()]
+        return ['check']
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -601,6 +686,8 @@ class MainWindow(QMainWindow):
         self.found = set()
         # the files which check has found corrupted, see merge()
         self.marks = {}
+        # the last full check of the info event, or None
+        self.full_check = None
 
         # no new command after the window was closed
         self.closed = False
@@ -634,15 +721,8 @@ class MainWindow(QMainWindow):
                'Read the files again, for the changes made outside of '
                'vrfdir-gui', 'F5')
         toolbar.addSeparator()
-        action('check', 'Check', self.action_check,
-               'Read every file and verify its checksum')
-        self.time_limit = QLineEdit()
-        self.time_limit.setPlaceholderText('time limit')
-        self.time_limit.setToolTip(
-            'Stop the check after this time (90s, 10m, 2h, 1h30m), the '
-            'files checked longest ago first. Empty checks all files.')
-        self.time_limit.setMaximumWidth(100)
-        toolbar.addWidget(self.time_limit)
+        action('check', 'Check…', self.action_check,
+               'Read the files and verify their checksums')
         toolbar.addSeparator()
         action('add_all', 'Add all', self.action_add_all,
                'Add all the new files of the repository')
@@ -738,7 +818,6 @@ class MainWindow(QMainWindow):
         self.actions['init'].setEnabled(not running and self.root is None
                                         and self.directory is not None)
         self.actions['cancel'].setEnabled(running)
-        self.time_limit.setEnabled(repo)
 
     # The dialogs, apart so that the tests can answer them.
 
@@ -748,6 +827,13 @@ class MainWindow(QMainWindow):
     def ask_yes_no(self, title, text):
         answer = QMessageBox.question(self, title, text)
         return answer == QMessageBox.Yes
+
+    # the arguments of vrfdir for the check, or None
+    def ask_check(self, full_check):
+        dialog = CheckDialog(full_check, self)
+        if dialog.exec() != QDialog.Accepted:
+            return None
+        return dialog.arguments()
 
     # 'all', 'times' or None
     def ask_refresh(self, text):
@@ -998,6 +1084,7 @@ class MainWindow(QMainWindow):
 
     def show_info(self, event):
         info = self.info
+        self.full_check = event['full_check']
         info['format'].setText('%d' % event['format'])
         info['files'].setText('%d' % event['files'])
         info['size'].setText(format_size(event['size']))
@@ -1027,6 +1114,7 @@ class MainWindow(QMainWindow):
                     format_duration(value['duration'])))
 
     def clear_info(self, text):
+        self.full_check = None
         for value in self.info.values():
             value.setText('')
         self.info['directory'].setText(text)
@@ -1105,11 +1193,9 @@ class MainWindow(QMainWindow):
         self.reload(explicit=True)
 
     def action_check(self):
-        limit = self.time_limit.text().strip()
-        if limit:
-            self.run(['check', '--time-limit', limit])
-        else:
-            self.run(['check'])
+        args = self.ask_check(self.full_check)
+        if args is not None:
+            self.run(args)
 
     def action_add_all(self):
         self.add_paths(['.'])
