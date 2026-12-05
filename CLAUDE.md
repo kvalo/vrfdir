@@ -426,9 +426,10 @@ is from a commit which is not in this repository (fetch first).
 
 ## Release process
 
-The version is only in `VERSION` in `vrfdir`, and CHANGELOG.md has a
-heading for it. Between releases the version is `<release>+git` and
-CHANGELOG.md has an `## [Unreleased]` heading above the last release.
+The version is in `VERSION` in `vrfdir`, `vrfdir-gui` has the same one
+in its `VERSION`, and CHANGELOG.md has a heading for it. Between
+releases the version is `<release>+git` and CHANGELOG.md has an
+`## [Unreleased]` heading above the last release.
 `test_changelog_matches_version` checks that they match. The version
 has nothing to do with `MANIFEST_VERSION`.
 
@@ -438,7 +439,8 @@ user of the other steps. Version numbers look like `0.1.0` and tags
 like `v0.1.0`.
 
 1. Make the release commit, subject `vrfdir: release vX.Y.Z`:
-   - Replace the `+git` version with `X.Y.Z` in `VERSION` in `vrfdir`.
+   - Replace the `+git` version with `X.Y.Z` in `VERSION` in `vrfdir`
+     and in `vrfdir-gui`.
    - In CHANGELOG.md, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`.
      Do not leave an empty `[Unreleased]` heading in the release
      commit.
@@ -491,7 +493,7 @@ like `v0.1.0`.
    user downloads both to the same directory.
 5. Once `origin/main` and the tag are on the release commit, make the
    post-release commit, subject `vrfdir: mark version as X.Y.Z+git`:
-   set `VERSION` to `X.Y.Z+git`, add `## [Unreleased]` back above
+   set both `VERSION`s to `X.Y.Z+git`, add `## [Unreleased]` back above
    `[X.Y.Z]` in CHANGELOG.md and its
    `[Unreleased]: .../compare/vX.Y.Z...HEAD` link reference. Run
    `./check`, `./unit` and `./lint`.

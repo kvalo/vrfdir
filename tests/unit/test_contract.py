@@ -106,6 +106,16 @@ def test_changelog_matches_version(vrfdir):
         assert headings[0] == vrfdir.VERSION
 
 
+# vrfdir-gui is released with vrfdir, read here so that it is tested
+# also without PySide6
+def test_version_of_the_gui(vrfdir):
+    with open('%s/vrfdir-gui' % SRCDIR) as f:
+        versions = re.findall(r"^VERSION = '([^']*)'$", f.read(),
+                              re.MULTILINE)
+
+    assert versions == [vrfdir.VERSION]
+
+
 def exit_calls():
     with open('%s/vrfdir' % SRCDIR) as f:
         tree = ast.parse(f.read())

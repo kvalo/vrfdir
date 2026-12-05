@@ -8,6 +8,7 @@
 # JSON, and a command which waits for the cancel.
 
 import gc
+import hashlib
 import os
 import runpy
 import subprocess
@@ -201,6 +202,29 @@ PROGRESS = dict(title='Checking', files=1, files_total=2, size=5,
 
 
 # the helpers
+
+def test_version_string(gui, monkeypatch):
+    with open(os.path.join(SRCDIR, 'vrfdir-gui'), 'rb') as f:
+        digest = hashlib.sha256(f.read()).hexdigest()[:8]
+    monkeypatch.setattr(gui, 'VERSION', '1.2.3+git')
+    assert gui.version_string() == '1.2.3+git.' + digest
+
+    monkeypatch.setattr(gui, '__file__', os.path.join(SRCDIR, 'no-such'))
+    assert gui.version_string() == '1.2.3+git.nohash'
+
+    monkeypatch.setattr(gui, 'VERSION', '1.2.3')
+    assert gui.version_string() == '1.2.3'
+
+
+@pytest.mark.parametrize('option', ['-V', '--version'])
+def test_version_option(gui, capsys, option):
+    with pytest.raises(SystemExit) as e:
+        gui.main([option])
+
+    assert e.value.code == 0
+    assert capsys.readouterr().out == \
+        'vrfdir-gui %s\n' % gui.version_string()
+
 
 def test_find_repo_root(gui, repo):
     assert gui.find_repo_root(str(repo)) == str(repo)

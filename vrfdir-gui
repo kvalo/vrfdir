@@ -9,6 +9,7 @@
 # the repository itself.
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -29,6 +30,10 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
+
+# The release of vrfdir-gui, the same as VERSION of vrfdir, they are
+# released together.
+VERSION = '0.3.0+git'
 
 # the directory of the repository, like VRFDIR_DIRECTORY of vrfdir
 VRFDIR_DIRECTORY = '.vrfdir'
@@ -101,6 +106,19 @@ CELL_MARGIN = 24
 
 # how much of the stderr of vrfdir is shown when it crashed
 STDERR_SHOWN = 4000
+
+
+# VERSION, with a short hash of this script for git builds, like
+# version_string() of vrfdir.
+def version_string():
+    if not VERSION.endswith('+git'):
+        return VERSION
+    try:
+        with open(__file__, 'rb') as f:
+            digest = hashlib.sha256(f.read()).hexdigest()[:8]
+    except OSError:
+        digest = 'nohash'
+    return '%s.%s' % (VERSION, digest)
 
 
 # The top directory of the repository which has directory, the one
@@ -1455,6 +1473,8 @@ def main(argv=None):
         prog='vrfdir-gui',
         description='A graphical user interface for vrfdir, the directory '
         'checksum verifier. It runs the vrfdir in its own directory.')
+    parser.add_argument('-V', '--version', action='version',
+                        version='vrfdir-gui %s' % version_string())
     parser.add_argument('directory', metavar='DIRECTORY', nargs='?',
                         help='the directory to open')
     args = parser.parse_args(argv)
