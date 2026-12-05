@@ -1006,6 +1006,82 @@ def test_toolbar(window, gui):
     assert not toolbar.actions()[-1].isSeparator()
 
 
+def test_toolbar_icons(window, gui):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QToolBar
+
+    w = window()
+    toolbar = w.window.findChild(QToolBar)
+
+    assert toolbar.toolButtonStyle() == Qt.ToolButtonTextUnderIcon
+    # also on a system without an icon theme
+    for a in toolbar.actions():
+        assert a.isSeparator() or not a.icon().isNull(), a.text()
+
+
+# the icon of the system when it has one, else the one of the style
+@pytest.mark.parametrize('found', [True, False])
+def test_theme_icon(gui, monkeypatch, found):
+    from PySide6.QtGui import QIcon, QPixmap
+    from PySide6.QtWidgets import QStyle
+
+    pixmap = QPixmap(8, 8)
+    pixmap.fill()
+    asked = []
+
+    def from_theme(name):
+        asked.append(name)
+        if found and name == 'dialog-ok-apply-symbolic':
+            return QIcon(pixmap)
+        return QIcon()
+
+    class Style:
+        def standardIcon(self, which):
+            assert which == QStyle.SP_DialogApplyButton
+            return 'of the style'
+
+    monkeypatch.setattr(gui.QIcon, 'fromTheme', from_theme)
+
+    icon = gui.theme_icon('check', Style())
+
+    names = ['object-select-symbolic', 'object-select',
+             'dialog-ok-apply-symbolic', 'dialog-ok-apply']
+    assert asked == (names[:3] if found else names)
+    assert (icon == 'of the style') is not found
+
+
+# the icon of the platform after the names of the themes
+def test_theme_icon_of_the_platform(gui, monkeypatch):
+    from PySide6.QtGui import QIcon
+
+    asked = []
+
+    def from_theme(name):
+        asked.append(name)
+        return QIcon()
+
+    class Themed:
+        ListAdd = 'of the platform'
+
+    monkeypatch.setattr(gui.QIcon, 'fromTheme', from_theme)
+    monkeypatch.setattr(gui.QIcon, 'ThemeIcon', Themed, raising=False)
+
+    gui.theme_icon('add_all', gui.QApplication.style())
+
+    assert asked == ['list-add-symbolic', 'list-add', 'of the platform']
+
+
+# every name of ICONS exists in this Qt
+def test_icons(gui):
+    from PySide6.QtGui import QIcon
+    from PySide6.QtWidgets import QStyle
+
+    for (_, member, fallback) in gui.ICONS.values():
+        assert hasattr(QStyle, fallback)
+        if member is not None and hasattr(QIcon, 'ThemeIcon'):
+            assert hasattr(QIcon.ThemeIcon, member)
+
+
 def test_about_qt(window, gui, monkeypatch):
     shown = []
     monkeypatch.setattr(gui.QMessageBox, 'aboutQt', shown.append)

@@ -23,13 +23,14 @@ from PySide6.QtCore import (
     QItemSelectionModel, QModelIndex, QObject, Qt, QTimer, Signal, Slot,
     qVersion)
 from PySide6.QtGui import (
-    QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QKeySequence)
+    QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QIcon,
+    QKeySequence)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
     QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
     QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-    QProgressBar, QRadioButton, QSpinBox, QSplitter, QTableView, QToolBar,
-    QVBoxLayout, QWidget)
+    QProgressBar, QRadioButton, QSpinBox, QSplitter, QStyle, QTableView,
+    QToolBar, QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -90,6 +91,19 @@ COLORS = {
 # what is run to read the files of the table and the information of the
 # repository, in this order
 READ_STEPS = ('info', 'list', 'status')
+
+# The icons of the toolbar: the names in the icon themes of
+# freedesktop.org, the name in QIcon.ThemeIcon or None, and the icon of
+# the Qt style when the system has none of them, see theme_icon().
+ICONS = {
+    'open': (('document-open',), 'DocumentOpen', 'SP_DialogOpenButton'),
+    'reload': (('view-refresh',), 'ViewRefresh', 'SP_BrowserReload'),
+    'check': (('object-select', 'dialog-ok-apply'), None,
+              'SP_DialogApplyButton'),
+    'add_all': (('list-add',), 'ListAdd', 'SP_FileIcon'),
+    'add': (('folder-new',), 'FolderNew', 'SP_FileDialogNewFolder'),
+    'refresh': (('document-save',), 'DocumentSave', 'SP_DialogSaveButton'),
+}
 
 # the columns of the table
 COLUMNS = ['', 'Name', 'Size', 'Modified', 'Last checked', 'Checksum']
@@ -881,6 +895,30 @@ class AboutDialog(QDialog):
         QApplication.clipboard().setText(self.text())
 
 
+# The icon of key of ICONS as the system has it: of the icon theme, or
+# of the platform (Qt 6.7 and later, also on Windows and macOS), or
+# else the one of style. The symbolic name is asked first: GNOME has
+# many icons only with it, and Qt gives for a name which a theme does
+# not have a more general one, like a plain folder for folder-new.
+def theme_icon(key, style):
+    (names, member, fallback) = ICONS[key]
+
+    candidates = []
+    for name in names:
+        candidates += [name + '-symbolic', name]
+
+    themed = getattr(QIcon, 'ThemeIcon', None)
+    if themed is not None and member is not None:
+        candidates.append(getattr(themed, member))
+
+    for candidate in candidates:
+        icon = QIcon.fromTheme(candidate)
+        if not icon.isNull():
+            return icon
+
+    return style.standardIcon(getattr(QStyle, fallback))
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -928,6 +966,8 @@ class MainWindow(QMainWindow):
         self.actions = {}
         toolbar = QToolBar('Commands')
         toolbar.setMovable(False)
+        # the text stays, icons alone do not tell Add all from Add
+        toolbar.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
         self.addToolBar(toolbar)
 
         # one which is not in_toolbar is only in a menu, build_menus()
@@ -938,6 +978,7 @@ class MainWindow(QMainWindow):
             if shortcut is not None:
                 a.setShortcut(QKeySequence(shortcut))
             if in_toolbar:
+                a.setIcon(theme_icon(key, self.style()))
                 toolbar.addAction(a)
             self.actions[key] = a
 
