@@ -20,17 +20,17 @@ checksums), the tests use them to check that.
 `vrfdir-gui` is the graphical user interface, a single file too, with
 PySide6 (Qt 6) as its only dependency besides the standard library.
 It runs the `vrfdir` next to it with `--json` (FORMAT.md) in a
-process of its own and reads every result from that output, never the
-repository or the data itself. A thread reads the output and sends it
-to the GUI with a queued signal, nothing polls. The thread uses nothing
-else of Qt and is joined before it is let go: a Qt object used or freed
-in that thread crashed the tests. The garbage collector runs in any
-thread, so the tests call `gc.collect()` before each test to free
-their old windows in the GUI thread. It is a `threading.Thread`, as
-coverage does not see the code of a `QThread` on every Python. A
-`QProcess` cannot be used, it destroys the names which are not valid
-UTF-8 in the arguments. Locally PySide6 comes from the Debian package
-`python3-pyside6.qtwidgets`, never pip; CI may use pip.
+`QProcess` and reads every result from that output, never the
+repository or the data itself. It reads the output when Qt tells that
+there is some, nothing polls and there is no thread. The arguments of
+a `QProcess` are QStrings, which destroy the bytes of a name which is
+not valid UTF-8. So no file name goes on the command line: `add` and
+`refresh` get the names with `--files-from`, and the top directory of
+the repository is entered with `os.chdir()` around
+`QProcess.start()`, which the process inherits, never with
+`setWorkingDirectory()`. The tests call `gc.collect()` before each
+test to free their old windows. Locally PySide6 comes from the Debian
+package `python3-pyside6.qtwidgets`, never pip; CI may use pip.
 
 ## Commands
 

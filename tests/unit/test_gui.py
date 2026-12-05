@@ -51,8 +51,8 @@ def gui(vrfdir_gui, monkeypatch):
     return vrfdir_gui
 
 
-# Deliver the signals of the threads until the window has nothing
-# running, also not the reading of the files after a command.
+# Deliver the signals of QProcess until the window has nothing running,
+# also not the reading of the files after a command.
 def wait(gui, runner):
     deadline = time.monotonic() + TIMEOUT
     while time.monotonic() < deadline:
@@ -356,11 +356,6 @@ def test_progress_text(gui):
         'Checking: %p% (1 files, 5 B)'
 
 
-@pytest.mark.parametrize('returncode, code', [(0, 0), (3, 3), (-2, 130)])
-def test_exit_code(gui, returncode, code):
-    assert gui.exit_code(returncode) == code
-
-
 # the runner
 
 def run(gui, runner, args, cwd):
@@ -440,17 +435,92 @@ def test_runner_cancel_when_nothing_runs(gui):
     gui.Runner().cancel()
 
 
-# vrfdir has ended, its stdin is closed
+# vrfdir is ending, its stdin is closed
 def test_runner_cancel_after_the_end(gui, tmp_path):
-    runner = fake(gui, tmp_path, 'sys.stdin.close()\n' +
-                  event('end', exit=0))
+    runner = fake(gui, tmp_path, 'import time\nsys.stdin.close()\n' +
+                  event('end', exit=0) + 'time.sleep(0.5)\n')
+    finished = []
+    runner.finished.connect(lambda code, problem:
+                            finished.append((code, problem)))
     runner.start([], str(tmp_path))
-    runner.process.wait()
-    runner.thread.join()
+    runner.process.waitForReadyRead(-1)
 
     runner.cancel()
 
     wait(gui, runner)
+    assert finished == [(0, '')]
+
+
+# killed, also without an end
+@pytest.mark.skipif(sys.platform == 'win32', reason='no signals on Windows')
+def test_runner_crash(gui, tmp_path):
+    runner = fake(gui, tmp_path, 'import os, signal\n'
+                  'os.kill(os.getpid(), signal.SIGKILL)\n')
+
+    (events, finished) = run(gui, runner, ['check'], tmp_path)
+
+    assert events == []
+    assert finished == [(3, 'vrfdir ended without a result (it crashed)')]
+
+
+def test_runner_last_line_without_a_newline(gui, tmp_path):
+    runner = fake(gui, tmp_path, 'sys.stdout.write(json.dumps('
+                  '{"event": "end", "exit": 0}))\n')
+
+    (events, finished) = run(gui, runner, ['check'], tmp_path)
+
+    assert events == [{'event': 'end', 'exit': 0}]
+    assert finished == [(0, '')]
+
+
+# vrfdir runs in the directory, the one of the GUI stays
+def test_runner_working_directory(gui, tmp_path):
+    runner = fake(gui, tmp_path, 'import os\n' +
+                  'print(json.dumps({"event": "cwd", "cwd": os.getcwd()}))\n' +
+                  event('end', exit=0))
+    home = os.getcwd()
+
+    (events, finished) = run(gui, runner, [], tmp_path)
+
+    assert os.path.samefile(events[0]['cwd'], tmp_path)
+    assert os.getcwd() == home
+
+    with pytest.raises(FileNotFoundError):
+        runner.start([], str(tmp_path / 'missing'))
+    assert os.getcwd() == home
+    assert not runner.running()
+
+
+# a QString cannot have the bytes, only the data can have such a name
+def test_runner_program_which_is_not_utf8(gui, tmp_path):
+    runner = gui.Runner(['/bin\udcff/python3'])
+
+    with pytest.raises(OSError) as e:
+        runner.start([], str(tmp_path))
+
+    assert str(e.value) == '/bin\\xff/python3 is not valid UTF-8'
+    assert not runner.running()
+
+
+# the top directory is not given to QProcess as a QString
+@pytest.mark.skipif(sys.platform in ('win32', 'darwin'),
+                    reason='a name is not bytes there')
+def test_repository_which_is_not_utf8(window, tmp_path):
+    data = tmp_path / os.fsdecode(b'data \xff')
+    write(data / 'a', 'aaaa\n')
+    assert vrfdir('init', cwd=data) == 0
+    assert vrfdir('add', '.', cwd=data) == 0
+    write(data / 'new', 'new\n')
+    w = window()
+
+    w.open_directory(str(data))
+    w.wait()
+    assert w.files() == [('', 'a'), ('?', 'new')]
+    w.select('new')
+    w.do('add')
+
+    assert w.result() == 'Files added'
+    assert w.info('files') == '2'
 
 
 def test_runner_wait(gui, tmp_path):

@@ -12,17 +12,14 @@ import argparse
 import hashlib
 import json
 import os
-import subprocess
 import sys
 import tempfile
-import threading
 from datetime import datetime, timezone
 
 import PySide6
 from PySide6.QtCore import (
-    QAbstractTableModel, QCoreApplication, QEvent, QItemSelection,
-    QItemSelectionModel, QModelIndex, QObject, Qt, QTimer, Signal, Slot,
-    qVersion)
+    QAbstractTableModel, QItemSelection, QItemSelectionModel, QModelIndex,
+    QObject, QProcess, Qt, QTimer, Signal, qVersion)
 from PySide6.QtGui import (
     QAction, QActionGroup, QColor, QFontDatabase, QFontMetrics, QIcon,
     QKeySequence)
@@ -289,76 +286,22 @@ def progress_text(event):
     return text
 
 
-# The exit code of the process. On a POSIX system vrfdir ends itself
-# with SIGINT after a cancel, which a shell shows as 128 + 2.
-def exit_code(returncode):
-    if returncode < 0:
-        return 128 - returncode
-
-    return returncode
-
-
-# Read the output of a vrfdir process, in a thread of its own. It
-# calls send with every event, the dict of the JSON, and at the end
-# with (exit code, problem), see Runner.
-def read_output(process, send):
-    errors = []
-    reader = threading.Thread(
-        target=lambda: errors.append(process.stderr.read()), daemon=True)
-    reader.start()
-
-    ended = False
-    garbage = []
-
-    for line in process.stdout:
-        try:
-            event = json.loads(line)
-        except ValueError:
-            event = None
-
-        if not isinstance(event, dict) or 'event' not in event:
-            garbage.append(line.decode('utf-8', 'backslashreplace'))
-            continue
-
-        if event['event'] == 'end':
-            ended = True
-
-        send(event)
-
-    code = exit_code(process.wait())
-    reader.join()
-
-    problem = ''
-    if garbage or not ended:
-        problem = 'vrfdir ended without a result (exit code %d)' % code
-        if garbage:
-            problem += ', it wrote: %s' % ''.join(garbage)[:STDERR_SHOWN]
-
-        stderr = errors[0].decode('utf-8', 'backslashreplace').strip()
-        if stderr:
-            problem += '\n' + stderr[-STDERR_SHOWN:]
-
-    send((code, problem))
-
-
 class Runner(QObject):
-    '''Run one vrfdir command at a time in a process of its own.
+    '''Run one vrfdir command at a time in a QProcess.
 
     Every JSON line of the output is the signal event, and finished has
     the exit code and a text of what went wrong when vrfdir crashed (no
     end event, or a line which is not JSON), empty otherwise.
 
-    read_output() reads the output in a thread, which sends it to the
-    object with the signal received. The connection is queued, so Qt
-    calls receive() in the thread of the object, from its event loop.
-    The thread uses nothing else of Qt, and it is joined before the
-    object lets go of it.
+    The arguments of a QProcess are QStrings, which cannot have the
+    bytes of a name which is not valid UTF-8. So no file name is on the
+    command line, vrfdir gets them with --files-from, and the working
+    directory is not given to the QProcess: it is entered with
+    os.chdir() while start() creates the process, which inherits it.
     '''
 
     event = Signal(object)
     finished = Signal(int, str)
-    # from the thread of read_output() to receive()
-    received = Signal(object)
 
     def __init__(self, command=None):
         super().__init__()
@@ -366,8 +309,6 @@ class Runner(QObject):
         # how vrfdir is run, the tests give another command
         self.command = command or [sys.executable, VRFDIR]
         self.process = None
-        self.thread = None
-        self.received.connect(self.receive, Qt.QueuedConnection)
 
     def running(self):
         return self.process is not None
@@ -375,62 +316,107 @@ class Runner(QObject):
     def start(self, args, cwd):
         assert self.process is None, 'a command is already running'
 
-        # no console window for vrfdir on Windows
-        flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        command = self.command + ['--json'] + args
+        for text in command:
+            try:
+                text.encode('utf-8')
+            except UnicodeEncodeError:
+                raise OSError('%s is not valid UTF-8' % display_name(text))
 
-        self.process = subprocess.Popen(
-            self.command + ['--json'] + args, cwd=cwd,
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, creationflags=flags)
+        process = QProcess(self)
+        process.setProgram(command[0])
+        process.setArguments(command[1:])
+        process.readyReadStandardOutput.connect(self.read_lines)
+        process.finished.connect(self.process_finished)
 
-        self.thread = threading.Thread(target=read_output,
-                                       args=(self.process, self.received.emit),
-                                       daemon=True)
-        self.thread.start()
+        # the exit code of the end event, and the lines which are not
+        # JSON events
+        self.code = None
+        self.garbage = []
+        self.process = process
 
-    # what the thread has read, see read_output()
-    @Slot(object)
-    def receive(self, item):
-        if isinstance(item, dict):
-            self.event.emit(item)
-        else:
-            self.end(*item)
-
-    def end(self, code, problem):
-        # it has sent its last item
-        self.thread.join()
-
-        # a cancel which came too late is still in the buffer
         try:
-            self.process.stdin.close()
-        except OSError:
-            pass
+            home = os.getcwd()
+            os.chdir(cwd)
+            try:
+                process.start()
+                started = process.waitForStarted(-1)
+            finally:
+                os.chdir(home)
 
+            if not started:
+                raise OSError(process.errorString())
+        except OSError:
+            self.process = None
+            process.deleteLater()
+            raise
+
+    def read_lines(self):
+        while self.process.canReadLine():
+            self.read_line(bytes(self.process.readLine()))
+
+    def read_line(self, line):
+        try:
+            event = json.loads(line)
+        except ValueError:
+            event = None
+
+        if not isinstance(event, dict) or 'event' not in event:
+            self.garbage.append(line.decode('utf-8', 'backslashreplace'))
+            return
+
+        if event['event'] == 'end':
+            self.code = event['exit']
+
+        self.event.emit(event)
+
+    # The exit code is the one of the end event: after a cancel vrfdir
+    # ends itself with SIGINT on a POSIX system, which QProcess does not
+    # tell.
+    def process_finished(self, exit_code, status):
+        process = self.process
+
+        self.read_lines()
+        # the last line without a newline
+        rest = bytes(process.readAllStandardOutput())
+        if rest:
+            self.read_line(rest)
+
+        code = self.code
+        problem = ''
+        if code is None or self.garbage:
+            if code is None and status == QProcess.CrashExit:
+                problem = 'vrfdir ended without a result (it crashed)'
+                code = EXIT_ERROR
+            else:
+                if code is None:
+                    code = exit_code
+                problem = ('vrfdir ended without a result (exit code %d)'
+                           % code)
+
+            if self.garbage:
+                problem += ', it wrote: %s' % (
+                    ''.join(self.garbage)[:STDERR_SHOWN])
+
+            stderr = bytes(process.readAllStandardError()).decode(
+                'utf-8', 'backslashreplace').strip()
+            if stderr:
+                problem += '\n' + stderr[-STDERR_SHOWN:]
+
+        process.deleteLater()
         self.process = None
-        self.thread = None
         self.finished.emit(code, problem)
 
     # vrfdir stops like after Ctrl-C and saves what it has done
     def cancel(self):
-        if self.process is None:
-            return
+        if self.process is not None:
+            self.process.write(b'cancel\n')
 
-        try:
-            self.process.stdin.write(b'cancel\n')
-            self.process.stdin.flush()
-        except OSError:
-            # it has already ended
-            pass
-
-    # Wait for the end of the command and deliver what it wrote, when
-    # the window is closed.
+    # Wait for the end of the command, when the window is closed or for a
+    # quick command. QProcess delivers what it read and finished here.
     def wait(self):
-        if self.process is None:
-            return
-
-        self.thread.join()
-        # all of it is sent, call receive() now
-        QCoreApplication.sendPostedEvents(self, QEvent.MetaCall)
+        if self.process is not None:
+            self.process.waitForFinished(-1)
 
 
 class Row:
