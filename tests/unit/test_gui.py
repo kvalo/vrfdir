@@ -10,6 +10,7 @@
 import gc
 import hashlib
 import os
+import re
 import runpy
 import subprocess
 import sys
@@ -148,6 +149,24 @@ class Window:
 
     def set_rows(self, *rows):
         self.window.model.set_rows(rows)
+
+    # Show the tab key and select its files of names, or all of them.
+    def select(self, key, *names):
+        from PySide6.QtCore import QItemSelection, QItemSelectionModel
+
+        self.window.show_tab(key)
+        model = self.window.model
+        selection = QItemSelection()
+        for (i, row) in enumerate(model.visible):
+            if not names or row.name in names:
+                selection.select(model.index(i, 0), model.index(i, 0))
+        self.window.table.selectionModel().select(
+            selection, QItemSelectionModel.Select | QItemSelectionModel.Rows)
+
+    # the messages, the file of --files-from is LIST
+    def commands(self):
+        return [re.sub('--files-from .*', '--files-from LIST', text)
+                for text in self.messages()]
 
     def result(self):
         return self.window.result.text()
@@ -479,8 +498,7 @@ def test_open(window, repo):
     assert w.info('checksums') == '2 SHA-256, 0 MD5'
     assert w.info('created') == '2026-01-01 00:00:00 by vrfdir test'
     assert w.info('full_check') == 'never'
-    assert w.enabled() == {'open', 'reload', 'check', 'add_all', 'add',
-                           'refresh', 'upgrade', 'quit'}
+    assert w.enabled() == {'open', 'reload', 'check', 'upgrade', 'quit'}
     # the files are there without a command
     assert w.result() == 'No differences'
     assert w.files() == [('', 'a'), ('', 'dir/b')]
@@ -1055,7 +1073,7 @@ def test_menus(window):
     assert menus(w) == {
         '&File': ['Open…', 'Init', 'Quit'],
         '&Edit': ['Copy &Name', 'Copy &Checksum', 'Select &All', '&Find'],
-        '&Repository': ['Check…', 'Add all', 'Add…', 'Refresh…', 'Upgrade'],
+        '&Repository': ['Check…', 'Upgrade'],
         '&View': ['Reload', '&All Files', '&Changed', '&New', '&Sort By'],
         '&Help': ['&About vrfdir-gui', 'About &Qt'],
     }
@@ -1132,7 +1150,7 @@ def test_toolbar(window, gui):
     toolbar = w.window.findChild(QToolBar)
 
     assert [a.text() for a in toolbar.actions() if not a.isSeparator()] == [
-        'Open…', 'Reload', 'Check…', 'Add all', 'Add…', 'Refresh…']
+        'Open…', 'Reload', 'Check…']
     assert not toolbar.actions()[-1].isSeparator()
 
 
@@ -1196,7 +1214,7 @@ def test_theme_icon_of_the_platform(gui, monkeypatch):
     monkeypatch.setattr(gui.QIcon, 'fromTheme', from_theme)
     monkeypatch.setattr(gui.QIcon, 'ThemeIcon', Themed, raising=False)
 
-    gui.theme_icon('add_all', gui.QApplication.style())
+    gui.theme_icon('add', gui.QApplication.style())
 
     assert asked == ['list-add-symbolic', 'list-add', 'of the platform']
 
@@ -1330,10 +1348,11 @@ def test_mark_is_gone_after_a_refresh(window, repo):
     assert w.cell(0, 0, Qt.ToolTipRole) == '%s\n%s' % (w.gui.CODES['M'],
                                                        w.gui.CODES['T'])
     w.answers['refresh'] = ['all']
+    w.select('changed')
 
     w.do('refresh')
 
-    assert w.files() == [('', 'a'), ('', 'dir/b')]
+    assert tab_files(w, 'all') == [('', 'a'), ('', 'dir/b')]
 
 
 # the entry of a marked file is gone
@@ -1401,54 +1420,189 @@ def test_check_with_a_time_limit(window, repo):
     assert w.info('partial_check') == '2026-01-01 00:00:00, took 0s'
 
 
-def test_add_all(window, repo):
+def test_add(window, repo):
+    write(repo / 'new', 'new\n')
+    write(repo / 'other', 'other\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.select('new', 'new')
+
+    w.do('add')
+
+    assert w.commands() == ['vrfdir add --files-from LIST']
+    assert w.result() == 'Files added'
+    assert w.info('files') == '3'
+    assert tab_files(w, 'all') == [('', 'a'), ('', 'dir/b'), ('', 'new'),
+                                   ('?', 'other')]
+    assert w.files() == [('?', 'other')]
+
+
+# Select All with a filter adds the files which the filter shows
+def test_add_with_a_filter(window, repo):
+    write(repo / 'new' / 'c', 'c\n')
+    write(repo / 'new' / 'd', 'd\n')
+    write(repo / 'e', 'e\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.filter.setText('new/')
+    w.select('new')
+    w.panels['new'].select_all.click()
+    assert w.panels['new'].count.text() == '2 of 2 selected'
+
+    w.do('add')
+
+    assert w.info('files') == '4'
+    w.filter.setText('')
+    assert w.files() == [('?', 'e')]
+
+
+# the names go in a file of their own, also names which the command
+# line would not take
+def test_add_names_of_any_kind(window, repo):
+    names = ['-new', 'with space', 'percent %s', 'ä']
+    if sys.platform != 'win32':
+        names.append('new\nline')
+    for name in names:
+        write(repo / name, 'x\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.select('new')
+
+    w.do('add')
+
+    assert w.result() == 'Files added'
+    assert w.info('files') == str(2 + len(names))
+    assert tab_titles(w) == ['All files (%d)' % (2 + len(names)),
+                             'Changed (0)', 'New (0)']
+
+
+def test_add_many_files(window, repo):
+    for i in range(3000):
+        write(repo / 'many' / ('file-with-a-long-name-%04d' % i), 'x\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.select('new')
+
+    w.do('add')
+
+    assert w.result() == 'Files added'
+    assert w.info('files') == '3002'
+
+
+def test_list_file(gui, tmp_path, monkeypatch):
+    monkeypatch.setattr(gui.tempfile, 'tempdir', str(tmp_path))
+    # A name which is not valid UTF-8 has its bytes. On Windows it is a
+    # lone surrogate of UTF-16, the only kind of such a name there.
+    if sys.platform == 'win32':
+        (odd, odd_bytes) = ('x\udced\udcb2\udc80', b'x\xed\xb2\x80')
+    else:
+        (odd, odd_bytes) = ('x\udcff', b'x\xff')
+
+    path = gui.write_list(['a', 'dir/b', 'new\nline', odd])
+
+    assert os.path.dirname(path) == str(tmp_path)
+    with open(path, 'rb') as f:
+        assert f.read() == b'a\0dir/b\0new\nline\0' + odd_bytes + b'\0'
+
+
+# the file of the names is removed after the command
+def test_list_file_is_removed(window, repo, gui, tmp_path, monkeypatch):
+    temp = tmp_path / 'temp'
+    temp.mkdir()
+    monkeypatch.setattr(gui.tempfile, 'tempdir', str(temp))
     write(repo / 'new', 'new\n')
     w = window()
     w.open_directory(str(repo))
     w.wait()
+    w.select('new')
 
-    w.do('add_all')
+    w.action_add()
+    assert w.list_file is not None
+    assert os.listdir(temp) == [os.path.basename(w.list_file)]
+    w.wait()
 
-    assert w.messages() == ['vrfdir add -- .']
-    assert w.result() == 'Files added'
-    assert w.info('files') == '3'
-    assert w.files() == [('', 'a'), ('', 'dir/b'), ('', 'new')]
+    assert w.list_file is None
+    assert os.listdir(temp) == []
+
+    # already gone, nothing to tell
+    w.list_file = str(temp / 'gone')
+    w.remove_list()
+    assert w.list_file is None
 
 
-def test_add_a_directory(window, repo):
-    write(repo / 'new' / 'c', 'c\n')
-    write(repo / 'd', 'd\n')
+def test_list_file_cannot_be_written(window, repo, gui, tmp_path,
+                                     monkeypatch):
+    monkeypatch.setattr(gui.tempfile, 'tempdir', str(tmp_path / 'missing'))
+    write(repo / 'new', 'new\n')
     w = window()
     w.open_directory(str(repo))
     w.wait()
-    w.answers['directory'] = [str(repo / 'new'), '']
+    w.select('new')
 
     w.do('add')
 
-    assert w.messages()[0] == 'vrfdir add -- new'
-    assert w.info('files') == '3'
+    assert w.messages()[0].startswith(
+        'Error: cannot write the list of the files: ')
+    assert w.result() == 'Error'
+    assert w.info('files') == '2'
+    assert not w.runner.running()
 
-    # cancelled
+
+def test_list_file_when_vrfdir_cannot_be_run(window, repo, gui, tmp_path,
+                                             monkeypatch):
+    temp = tmp_path / 'temp'
+    temp.mkdir()
+    monkeypatch.setattr(gui.tempfile, 'tempdir', str(temp))
+    write(repo / 'new', 'new\n')
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    w.select('new')
+    w.runner.command = [str(tmp_path / 'no-such-vrfdir')]
+
     w.do('add')
-    assert w.info('files') == '3'
+
+    assert w.result() == 'Error'
+    assert w.list_file is None
+    assert os.listdir(temp) == []
 
 
-def test_add_selected_files(window, repo, monkeypatch):
+def test_add_from_the_context_menu(window, repo):
     write(repo / '-new', 'new\n')
     write(repo / 'other', 'other\n')
     w = window()
     w.open_directory(str(repo))
     w.wait()
-    assert w.files()[0] == ('?', '-new')
+    w.select('new', '-new')
 
-    w.table.selectRow(0)
     menu = w.make_context_menu()
     assert [a.text() for a in menu.actions()] == ['Add 1 file(s)']
     menu.actions()[0].trigger()
     w.wait()
 
-    assert w.messages()[0] == 'vrfdir add -- -new'
+    assert w.commands()[0] == 'vrfdir add --files-from LIST'
     assert w.info('files') == '3'
+    assert w.files() == [('?', 'other')]
+
+
+# nothing is selected, nothing to do
+@pytest.mark.parametrize('action', ['add', 'refresh'])
+def test_nothing_selected(window, repo, action):
+    write(repo / 'new', 'new\n')
+    (repo / 'a').unlink()
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    w.do(action)
+
+    assert w.messages() == []
+    assert w.asked == []
+    assert w.info('files') == '2'
 
 
 def test_refresh(window, repo):
@@ -1457,13 +1611,14 @@ def test_refresh(window, repo):
     w.open_directory(str(repo))
     w.wait()
     w.answers['refresh'] = ['all']
+    w.select('changed')
 
     w.do('refresh')
 
     assert w.asked == [('refresh', '1 file(s) would be removed, 0 file(s) '
                         'would be updated')]
-    assert w.files() == [('', 'dir/b')]
-    assert w.messages() == ['vrfdir refresh -- .', 'D a',
+    assert tab_files(w, 'all') == [('', 'dir/b')]
+    assert w.commands() == ['vrfdir refresh --files-from LIST', 'D a',
                             '1 file(s) removed, 0 file(s) updated']
     assert w.result() == 'Repository refreshed'
     assert w.info('files') == '1'
@@ -1475,12 +1630,14 @@ def test_refresh_only_the_times(window, repo):
     w.open_directory(str(repo))
     w.wait()
     w.answers['refresh'] = ['times']
+    w.select('changed')
 
     w.do('refresh')
 
-    assert w.messages() == ['vrfdir refresh --times-only -- .', 'T a',
-                            '1 file(s) got a new modification time']
-    assert w.files() == [('', 'a'), ('', 'dir/b')]
+    assert w.commands() == [
+        'vrfdir refresh --times-only --files-from LIST', 'T a',
+        '1 file(s) got a new modification time']
+    assert tab_files(w, 'all') == [('', 'a'), ('', 'dir/b')]
 
 
 def test_refresh_cancelled(window, repo):
@@ -1489,6 +1646,7 @@ def test_refresh_cancelled(window, repo):
     w.open_directory(str(repo))
     w.wait()
     w.answers['refresh'] = [None]
+    w.select('changed')
 
     w.do('refresh')
 
@@ -1496,10 +1654,14 @@ def test_refresh_cancelled(window, repo):
     assert w.info('files') == '2'
 
 
+# the file was put back before the refresh
 def test_refresh_nothing_to_do(window, repo):
+    os.utime(repo / 'a', (1767312000, 1767312000))
     w = window()
     w.open_directory(str(repo))
     w.wait()
+    os.utime(repo / 'a', (1767225600, 1767225600))
+    w.select('changed')
 
     w.do('refresh')
 
@@ -1507,22 +1669,71 @@ def test_refresh_nothing_to_do(window, repo):
     assert w.result() == 'Repository refreshed'
 
 
-def test_refresh_selected_files(window, repo):
+def test_refresh_from_the_context_menu(window, repo):
     (repo / 'a').unlink()
     (repo / 'dir' / 'b').unlink()
     w = window()
     w.open_directory(str(repo))
     w.wait()
     w.answers['refresh'] = ['all']
+    w.select('changed', 'dir/b')
 
-    w.table.selectRow(1)
     menu = w.make_context_menu()
     assert [a.text() for a in menu.actions()] == ['Refresh 1 file(s)…']
     menu.actions()[0].trigger()
     w.wait()
 
-    assert w.messages()[0] == 'vrfdir refresh -- dir/b'
+    assert w.commands()[0] == 'vrfdir refresh --files-from LIST'
     assert w.info('files') == '1'
+    assert w.files() == [('D', 'a')]
+
+
+# the button of the tab is the action, enabled when files are selected
+def test_panels(window, repo):
+    write(repo / 'new', 'new\n')
+    (repo / 'a').unlink()
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+
+    for (key, action) in (('new', 'add'), ('changed', 'refresh')):
+        panel = w.panels[key]
+        assert panel.text.text() == w.gui.TAB_TEXTS[key][0]
+        assert panel.button.defaultAction() is w.actions[action]
+        assert panel.count.text() == '0 of 1 selected'
+        assert not w.actions[action].isEnabled()
+        assert not panel.button.isEnabled()
+        assert panel.select_all.isEnabled()
+
+        w.select(key)
+        assert panel.count.text() == '1 of 1 selected'
+        assert w.actions[action].isEnabled()
+        assert panel.button.isEnabled()
+
+        # not while a command runs
+        w.runner.process = object()
+        w.update_actions()
+        assert not w.actions[action].isEnabled()
+        w.runner.process = None
+
+        # the filter hides the file
+        w.filter.setText('x')
+        assert panel.count.text() == '0 of 0 selected'
+        assert not w.actions[action].isEnabled()
+        assert not panel.select_all.isEnabled()
+        w.filter.setText('')
+
+    # a tab without files says so, its buttons stay but are disabled
+    w.window.set_rows([w.gui.Row('a', code='D')])
+    w.update_actions()
+    panel = w.panels['new']
+    assert panel.text.text() == 'No new files.'
+    assert panel.count.text() == '0 of 0 selected'
+    for widget in (panel.count, panel.select_all, panel.button):
+        assert not widget.isHidden()
+    assert not panel.select_all.isEnabled()
+    assert not panel.button.isEnabled()
+    assert w.panels['changed'].select_all.isEnabled()
 
 
 class Menu:
@@ -1748,6 +1959,7 @@ def test_no_progress_over_the_refresh_question(window, repo, monkeypatch):
         shown.append((w.dialog.isVisible(), w.dialog.timer.isActive()))
 
     monkeypatch.setattr(w.window, 'ask_refresh', ask)
+    w.select('changed')
 
     w.do('refresh')
 
@@ -1761,6 +1973,8 @@ def test_no_refresh_question_after_a_cancel(window, gui, tmp_path):
                   event('end', exit=1) + 'sys.exit(1)\n')
     w = window(runner)
     w.root = str(tmp_path)
+    w.window.set_rows([gui.Row('a', code='D')])
+    w.select('changed')
 
     w.action_refresh()
     assert w.dialog.label.text() == 'Looking for changes…'

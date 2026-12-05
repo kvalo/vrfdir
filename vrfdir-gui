@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 from datetime import datetime, timezone
 
@@ -27,10 +28,10 @@ from PySide6.QtGui import (
     QKeySequence)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
-    QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-    QProgressBar, QRadioButton, QSpinBox, QSplitter, QStyle, QTableView,
-    QTabWidget, QToolBar, QVBoxLayout, QWidget)
+    QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+    QProgressBar, QPushButton, QRadioButton, QSpinBox, QSplitter, QStyle,
+    QTableView, QTabWidget, QToolBar, QToolButton, QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -92,16 +93,16 @@ COLORS = {
 # repository, in this order
 READ_STEPS = ('info', 'list', 'status')
 
-# The icons of the toolbar: the names in the icon themes of
-# freedesktop.org, the name in QIcon.ThemeIcon or None, and the icon of
-# the Qt style when the system has none of them, see theme_icon().
+# The icons of the toolbar and of the buttons of the tabs: the names in
+# the icon themes of freedesktop.org, the name in QIcon.ThemeIcon or
+# None, and the icon of the Qt style when the system has none of them,
+# see theme_icon().
 ICONS = {
     'open': (('document-open',), 'DocumentOpen', 'SP_DialogOpenButton'),
     'reload': (('view-refresh',), 'ViewRefresh', 'SP_BrowserReload'),
     'check': (('object-select', 'dialog-ok-apply'), None,
               'SP_DialogApplyButton'),
-    'add_all': (('list-add',), 'ListAdd', 'SP_FileIcon'),
-    'add': (('folder-new',), 'FolderNew', 'SP_FileDialogNewFolder'),
+    'add': (('list-add',), 'ListAdd', 'SP_FileIcon'),
     'refresh': (('document-save',), 'DocumentSave', 'SP_DialogSaveButton'),
 }
 
@@ -112,6 +113,19 @@ GROUPS = [
     ('changed', 'Changed', 'SDCT'),
     ('new', 'New', '?'),
 ]
+
+# The top of the tabs of the changed and the new files: what the files
+# are and what to do with them, and the text when the tab has none.
+TAB_TEXTS = {
+    'changed': ('These files have changed or are deleted since they were '
+                'added. If you changed them yourself, select them, or '
+                'Select All, and press Refresh to store their new state. If '
+                'you did not, they may be damaged: restore them from a '
+                'backup.', 'No changed files.'),
+    'new': ('These files are not in the repository yet. Select the files to '
+            'add, or Select All, and press Add. Check can then find out '
+            'later whether they are damaged.', 'No new files.'),
+}
 
 # the columns of the table
 COLUMNS = ['', 'Name', 'Size', 'Modified', 'Last checked', 'Checksum']
@@ -179,6 +193,19 @@ def display_name(name):
 # top directory: the same bytes, in the filesystem encoding.
 def name_to_path(name):
     return os.fsdecode(name.encode('utf-8', 'surrogateescape'))
+
+
+# Write the names to a new file for --files-from of vrfdir, each one
+# ending with a NUL byte, and return its path. It is in the directory
+# of the temporary files of the system, never in the data.
+def write_list(names):
+    (fd, path) = tempfile.mkstemp(prefix='vrfdir-gui-', suffix='.list')
+
+    with os.fdopen(fd, 'wb') as f:
+        for name in names:
+            f.write(os.fsencode(name_to_path(name)) + b'\0')
+
+    return path
 
 
 def format_size(value):
@@ -924,6 +951,44 @@ def theme_icon(key, style):
     return style.standardIcon(getattr(QStyle, fallback))
 
 
+class TabPanel(QFrame):
+    '''The top of the tab of the changed or the new files: what the files
+    are and what to do with them, how many of them are selected, Select
+    All and the button of action, which works on the selected files.'''
+
+    def __init__(self, key, table, action):
+        super().__init__()
+        self.setFrameShape(QFrame.StyledPanel)
+        (self.help, self.empty) = TAB_TEXTS[key]
+
+        self.text = QLabel()
+        self.text.setWordWrap(True)
+        self.count = QLabel()
+        self.select_all = QPushButton('Select All')
+        self.select_all.clicked.connect(table.selectAll)
+        self.button = QToolButton()
+        self.button.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.button.setDefaultAction(action)
+
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.count)
+        buttons.addStretch()
+        buttons.addWidget(self.select_all)
+        buttons.addWidget(self.button)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.text)
+        layout.addLayout(buttons)
+
+    # files is the number of all the files of the tab, shown is the one
+    # which the filter shows. The buttons are always there, a button
+    # which cannot be used is disabled, the action by its QAction.
+    def update_counts(self, selected, shown, files):
+        self.text.setText(self.help if files > 0 else self.empty)
+        self.count.setText('%d of %d selected' % (selected, shown))
+        self.select_all.setEnabled(shown > 0)
+
+
 class MainWindow(QMainWindow):
 
     def __init__(self, runner=None):
@@ -946,6 +1011,8 @@ class MainWindow(QMainWindow):
 
         # a Reading while the files are read, then command is the step
         self.reading = None
+        # the file of --files-from of the running command, or None
+        self.list_file = None
 
         # the summaries of the last command, for the refresh question
         self.summaries = []
@@ -997,13 +1064,14 @@ class MainWindow(QMainWindow):
         toolbar.addSeparator()
         action('check', 'Check…', self.action_check,
                'Read the files and verify their checksums')
-        toolbar.addSeparator()
-        action('add_all', 'Add all', self.action_add_all,
-               'Add all the new files of the repository')
-        action('add', 'Add…', self.action_add,
-               'Add the new files below a directory')
+        # only in their tabs, they work on the files selected there
+        action('add', 'Add', self.action_add,
+               'Add the selected files to the repository', in_toolbar=False)
         action('refresh', 'Refresh…', self.action_refresh,
-               'Accept the deleted and the changed files')
+               'Store the new state of the selected files, remove the '
+               'deleted ones from the repository', in_toolbar=False)
+        for key in ('add', 'refresh'):
+            self.actions[key].setIcon(theme_icon(key, self.style()))
         action('upgrade', 'Upgrade', self.action_upgrade,
                'Upgrade a repository of an older vrfdir', in_toolbar=False)
         # not QKeySequence.Quit, Windows has no key for it
@@ -1033,10 +1101,12 @@ class MainWindow(QMainWindow):
         self.filter.setClearButtonEnabled(True)
         self.filter.textChanged.connect(self.apply_filter)
 
-        # key of GROUPS -> its model, its table and its page
+        # key of GROUPS -> its model, its table, its page and the panel
+        # at its top (not of all files)
         self.models = {}
         self.tables = {}
         self.pages = {}
+        self.panels = {}
         self.tabs = QTabWidget()
         for (key, title, letters) in GROUPS:
             self.build_tab(key, title)
@@ -1093,7 +1163,12 @@ class MainWindow(QMainWindow):
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
+        if key in TAB_TEXTS:
+            action = self.actions['refresh' if key == 'changed' else 'add']
+            self.panels[key] = TabPanel(key, table, action)
+            layout.addWidget(self.panels[key])
         layout.addWidget(table)
+        table.selectionModel().selectionChanged.connect(self.update_actions)
 
         self.models[key] = model
         self.tables[key] = table
@@ -1169,7 +1244,7 @@ class MainWindow(QMainWindow):
         action(menu, 'find', '&Find', self.find, QKeySequence.Find)
 
         menu = add_menu('&Repository')
-        for key in ('check', 'add_all', 'add', 'refresh', 'upgrade'):
+        for key in ('check', 'upgrade'):
             menu.addAction(self.actions[key])
 
         menu = add_menu('&View')
@@ -1248,13 +1323,20 @@ class MainWindow(QMainWindow):
         running = self.runner.running()
         repo = self.root is not None and not running
 
-        for key in ('reload', 'check', 'add_all', 'add', 'refresh',
-                    'upgrade'):
+        for key in ('reload', 'check', 'upgrade'):
             self.actions[key].setEnabled(repo)
 
         self.actions['open'].setEnabled(not running)
         self.actions['init'].setEnabled(not running and self.root is None
                                         and self.directory is not None)
+
+        # what is selected in their tabs
+        for (key, action) in (('new', 'add'), ('changed', 'refresh')):
+            selected = len(self.selected_rows(key))
+            self.actions[action].setEnabled(repo and selected > 0)
+            model = self.models[key]
+            self.panels[key].update_counts(selected, len(model.visible),
+                                           len(model.rows))
 
     # The dialogs, apart so that the tests can answer them.
 
@@ -1298,11 +1380,24 @@ class MainWindow(QMainWindow):
         return None
 
     # Run a command of vrfdir. after is called with the exit code. The
-    # files are read again when it has ended.
-    def run(self, args, after=None, cwd=None):
+    # files are read again when it has ended. names are the files of
+    # the command (names of the JSON), given in a file with
+    # --files-from, as there can be more than a command line can have.
+    def run(self, args, after=None, cwd=None, names=None):
         cwd = cwd or self.root
         # never in the current directory of the GUI by accident
         assert cwd is not None, 'no directory for vrfdir %s' % args[0]
+
+        if names is not None:
+            try:
+                self.list_file = write_list(names)
+            except OSError as e:
+                self.messages.clear()
+                self.add_message('cannot write the list of the files: %s' %
+                                 (e.strerror or e), 'error')
+                self.show_result('Error', EXIT_ERROR)
+                return
+            args = args + ['--files-from', self.list_file]
 
         self.reading = None
         self.args = args
@@ -1327,6 +1422,7 @@ class MainWindow(QMainWindow):
             self.add_message('cannot run vrfdir: %s' % (e.strerror or e),
                              'error')
             self.show_result('Error', EXIT_ERROR)
+            self.remove_list()
             self.end_reading()
             return
 
@@ -1401,10 +1497,25 @@ class MainWindow(QMainWindow):
         else:
             self.end_step(code, problem)
 
+    # the file of --files-from is not needed after the command
+    def remove_list(self):
+        if self.list_file is None:
+            return
+
+        try:
+            os.remove(self.list_file)
+        except OSError:
+            # in the directory of the temporary files, the system
+            # removes it some day
+            pass
+
+        self.list_file = None
+
     def end_command(self, code, problem):
         command = self.command
         after = self.after
         self.after = None
+        self.remove_list()
 
         if command in ('check', 'upgrade'):
             # only a check which has read every file replaces the marks
@@ -1475,6 +1586,9 @@ class MainWindow(QMainWindow):
         for key in self.models:
             self.reset_table(
                 lambda: self.models[key].set_filter(self.filter.text()), key)
+
+        # the numbers of the panels
+        self.update_actions()
 
     # of the table of the tab key, or of the current one
     def selected_rows(self, key=None):
@@ -1558,10 +1672,9 @@ class MainWindow(QMainWindow):
             value.setText('')
         self.info['directory'].setText(text)
 
-    # the names of the selected rows, only of the ones with one of codes
-    def selected_names(self, codes):
-        return [row.name for row in self.selected_rows()
-                if row.code and row.code in codes]
+    # the names of the selected files of the tab key
+    def selected_names(self, key):
+        return [row.name for row in self.selected_rows(key)]
 
     def context_menu(self, position):
         menu = self.make_context_menu()
@@ -1573,15 +1686,14 @@ class MainWindow(QMainWindow):
         if self.root is None or self.runner.running():
             return menu
 
-        new = self.selected_names('?')
-        if new:
-            menu.addAction('Add %d file(s)' % len(new),
-                           lambda: self.add_paths(new))
-
-        changed = self.selected_names('SDCT')
-        if changed:
-            menu.addAction('Refresh %d file(s)…' % len(changed),
-                           lambda: self.refresh_paths(changed))
+        # Add and Refresh are only in their own tabs
+        key = self.current_key()
+        count = len(self.selected_rows(key))
+        if key == 'new' and count > 0:
+            menu.addAction('Add %d file(s)' % count, self.action_add)
+        elif key == 'changed' and count > 0:
+            menu.addAction('Refresh %d file(s)…' % count,
+                           self.action_refresh)
 
         return menu
 
@@ -1637,29 +1749,18 @@ class MainWindow(QMainWindow):
         if args is not None:
             self.run(args)
 
-    def action_add_all(self):
-        self.add_paths(['.'])
-
+    # the selected new files
     def action_add(self):
-        path = self.ask_directory('Add the files below a directory',
-                                  self.root)
-        if path:
-            self.add_paths([os.path.relpath(path, self.root)], paths=True)
+        names = self.selected_names('new')
+        if names:
+            self.run(['add'], names=names)
 
-    # names of the JSON, or with paths the paths of the system
-    def add_paths(self, names, paths=False):
-        if not paths:
-            names = [name_to_path(name) for name in names]
-
-        self.run(['add', '--'] + names)
-
+    # Show what refresh would do with the selected changed files, ask
+    # and refresh.
     def action_refresh(self):
-        self.refresh_paths(['.'], paths=True)
-
-    # Show what refresh would do, ask and refresh.
-    def refresh_paths(self, names, paths=False):
-        if not paths:
-            names = [name_to_path(name) for name in names]
+        names = self.selected_names('changed')
+        if not names:
+            return
 
         def preview(code):
             # no question after a cancel, also one which came too late
@@ -1671,11 +1772,11 @@ class MainWindow(QMainWindow):
 
             choice = self.ask_refresh('\n'.join(self.summaries))
             if choice == 'all':
-                self.run(['refresh', '--'] + names)
+                self.run(['refresh'], names=names)
             elif choice == 'times':
-                self.run(['refresh', '--times-only', '--'] + names)
+                self.run(['refresh', '--times-only'], names=names)
 
-        self.run(['refresh', '--dry-run', '--'] + names, after=preview)
+        self.run(['refresh', '--dry-run'], after=preview, names=names)
 
     def action_upgrade(self):
         self.run(['upgrade'])
@@ -1704,6 +1805,7 @@ class MainWindow(QMainWindow):
             self.runner.wait()
 
         self.closed = True
+        self.remove_list()
         event.accept()
 
 
