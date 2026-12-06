@@ -254,15 +254,16 @@ needs nothing extra, the test data is created with the
 
 ### Commands
 
-    tools/specs                  # run all tests
-    tools/specs -t status        # run one test, status.script of every directory
-    tools/specs -k               # keep the temporary data of a failed test
-    tools/specs --portable       # only tests/specs, for every system
-    tools/unit-tests                   # run the unit tests
-    tools/coverage               # run all tests, show the lines not run
-    tools/coverage --data-file F # same, and keep the data in F (adds to it)
-    tools/lint                   # flake8, shellcheck, mdl, yamllint and reuse
-    ./tests/benchmark        # simple_benchmark, see --help
+    ./check                       # lint, unit tests and all tests
+    tools/specs                   # run all tests
+    tools/specs -t status         # run one test, status.script of every directory
+    tools/specs -k                # keep the temporary data of a failed test
+    tools/specs --portable        # only tests/specs, for every system
+    tools/unit-tests              # run the unit tests
+    tools/coverage                # run all tests, show the lines not run
+    tools/coverage --data-file F  # same, and keep the data in F (adds to it)
+    tools/lint                    # flake8, shellcheck, mdl, yamllint and reuse
+    tests/benchmark               # simple_benchmark, see --help
 
 The tests are black-box: each `tests/specs/<name>.script` is run and
 its output and exit code are compared with the expected files next to

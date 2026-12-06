@@ -33,6 +33,8 @@ pip; CI may use pip.
 
 ## Commands
 
+- Run lint, the unit tests and all the tests, in this order, and stop
+  at the first failure: `./check`
 - Run all tests: `tools/specs` (it refuses to run as root, several tests
   need a file which cannot be read)
 - Run one test: `tools/specs -t <name>` (base name of a script in

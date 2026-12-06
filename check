@@ -1,0 +1,15 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Run everything before a commit: tools/lint, tools/unit-tests and
+# tools/specs, in this order, the quickest first. It stops at the first
+# one which fails and exits with its exit value.
+
+set -eu
+
+cd "$(dirname "$0")"
+
+tools/lint
+tools/unit-tests
+tools/specs
