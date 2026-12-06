@@ -209,7 +209,7 @@ PARTIAL = ['check', '--time-limit', '0']
 
 PROGRESS = dict(title='Checking', files=1, files_total=2, size=5,
                 size_total=10, unread=0, elapsed=0.5, left=None, limit=None,
-                percent=50, done=False)
+                speed=None, file='a/b.txt', percent=50, done=False)
 
 
 # the helpers
@@ -348,6 +348,8 @@ def test_progress_text(gui):
         'Checking: %p% (1 files, 5 B)'
     assert gui.progress_text(dict(PROGRESS, left=3.5)) == \
         'Checking: %p% (1/2 files, 5 B of 10 B, 3s left)'
+    assert gui.progress_text(dict(PROGRESS, speed=2048, left=3.5)) == \
+        'Checking: %p% (1/2 files, 5 B of 10 B, 2.0 KiB/s, 3s left)'
     assert gui.progress_text(dict(PROGRESS, limit=60, left=59)) == \
         'Checking: %p% (1 files, 5 B, 59s left)'
 
@@ -2003,6 +2005,7 @@ def test_progress_and_cancel(window, gui, tmp_path, stop):
              w.dialog.bar.maximum() == 100)
     assert w.dialog.bar.value() == 50
     assert w.dialog.bar.format() == 'Checking: %p% (1/2 files, 5 B of 10 B)'
+    assert w.dialog.label.text() == 'Checking… a/b.txt'
 
     stop(w.dialog)
     # it stays until vrfdir has ended
@@ -2015,6 +2018,41 @@ def test_progress_and_cancel(window, gui, tmp_path, stop):
     assert w.dialog.isHidden()
     assert w.result() == 'Cancelled'
     assert w.messages() == ['vrfdir check', 'Error: interrupted']
+
+
+def test_progress_dialog_shortens_the_name(gui):
+    d = gui.ProgressDialog()
+    d.begin('Checking…')
+    d.show()
+    name = 'directory/' * 30 + 'file.txt'
+
+    d.show_progress(dict(PROGRESS, file=name))
+    shown = d.label.text()
+    assert shown.startswith('Checking… directory/')
+    assert '…' in shown[len('Checking…'):]
+    assert shown.endswith('file.txt')
+    assert len(shown) < len('Checking… ' + name)
+
+    # a name with a byte which is not UTF-8 and one line
+    d.show_progress(dict(PROGRESS, file='a\udcffb'))
+    assert d.label.text() == 'Checking… a\\xffb'
+
+    # no name in the last event, and while busy
+    d.show_progress(dict(PROGRESS, file=None))
+    assert d.label.text() == 'Checking…'
+    d.show_progress(dict(PROGRESS, file='x'))
+    d.busy()
+    assert d.label.text() == 'Checking…'
+
+    # the name is shortened again when the dialog gets wider
+    d.show_progress(dict(PROGRESS, file=name))
+    before = d.label.text()
+    d.resize(d.width() + 300, d.height())
+    assert len(d.label.text()) > len(before)
+
+    # no name after the cancel
+    d.reject()
+    assert d.label.text() == 'Cancelling…'
 
 
 # also vrfdir saves after the last progress event

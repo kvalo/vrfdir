@@ -28,9 +28,9 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox,
     QFileDialog, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QHeaderView,
     QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu,
-    QMessageBox, QProgressBar, QPushButton, QRadioButton, QSpinBox, QSplitter,
-    QStyle, QTableView, QTabWidget, QToolBar, QToolButton, QVBoxLayout,
-    QWidget)
+    QMessageBox, QProgressBar, QPushButton, QRadioButton, QSizePolicy,
+    QSpinBox, QSplitter, QStyle, QTableView, QTabWidget, QToolBar,
+    QToolButton, QVBoxLayout, QWidget)
 
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
 
@@ -332,6 +332,9 @@ def progress_text(event):
     else:
         details = '%d files, %s' % (event['files'],
                                     format_size(event['size']))
+
+    if event['speed'] is not None:
+        details += ', %s/s' % format_size(event['speed'])
 
     if event['left'] is not None:
         details += ', %s left' % format_duration(event['left'])
@@ -909,7 +912,13 @@ class ProgressDialog(QDialog):
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.show)
 
+        # What it does and the file which is read, after it. A long
+        # name is shortened to the width of the dialog instead of
+        # making the dialog wider.
         self.label = QLabel()
+        self.label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.text = ''
+        self.file_name = ''
         self.bar = QProgressBar()
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
         self.cancel_button = buttons.button(QDialogButtonBox.Cancel)
@@ -920,9 +929,27 @@ class ProgressDialog(QDialog):
         layout.addWidget(self.bar)
         layout.addWidget(buttons)
 
+    # The label is the text, and the name after it when there is one.
+    # The middle of a long name is left out, the end of it is the part
+    # which tells the files apart.
+    def show_label(self, text, name=''):
+        self.text = text
+        self.file_name = name
+
+        if name:
+            metrics = self.label.fontMetrics()
+            room = self.label.width() - metrics.horizontalAdvance(text + ' ')
+            text += ' ' + metrics.elidedText(name, Qt.ElideMiddle, room)
+
+        self.label.setText(text)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.show_label(self.text, self.file_name)
+
     # something starts, the dialog appears when it takes long
     def begin(self, text):
-        self.label.setText(text)
+        self.show_label(text)
         self.cancel_button.setEnabled(True)
         self.busy()
 
@@ -933,6 +960,7 @@ class ProgressDialog(QDialog):
     # how far it is is not known
     def busy(self):
         self.bar.setRange(0, 0)
+        self.show_label(self.text)
 
     def show_progress(self, event):
         if event['done']:
@@ -943,6 +971,8 @@ class ProgressDialog(QDialog):
         self.bar.setRange(0, 100)
         self.bar.setValue(event['percent'])
         self.bar.setFormat(progress_text(event))
+        self.show_label(self.text, '' if event['file'] is None
+                        else display_name(event['file']))
 
     def finish(self):
         self.timer.stop()
@@ -950,7 +980,7 @@ class ProgressDialog(QDialog):
 
     # Cancel and Escape, also called for the close button
     def reject(self):
-        self.label.setText('Cancelling…')
+        self.show_label('Cancelling…')
         self.cancel_button.setEnabled(False)
         self.cancelled.emit()
 
