@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 import io
+import sys
 
 import pytest
 
@@ -315,3 +316,81 @@ def test_limit_shows_the_meter_for_empty_files(vrfdir, clock, terminal):
 
     assert terminal.readouterr() == \
         '\rChecking: 0% (0 files, 0 B, 10m00s left) '
+
+
+@pytest.fixture
+def columns(monkeypatch):
+    def set_columns(n):
+        monkeypatch.setenv('COLUMNS', str(n))
+
+    return set_columns
+
+
+def test_name_is_shown_after_the_numbers(vrfdir, clock, terminal, columns):
+    columns(80)
+
+    meter(vrfdir, terminal).update(1, 4, 5, 20, name='dir/file.txt')
+
+    assert terminal.readouterr() == \
+        '\rChecking: 25% (1/4 files, 5 B of 20 B) dir/file.txt '
+
+
+def test_long_name_is_shortened_in_the_middle(vrfdir, clock, terminal,
+                                              columns):
+    columns(60)
+    name = 'some/very/long/directory/path/with/a/file-name.txt'
+
+    meter(vrfdir, terminal).update(1, 4, 5, 20, name=name)
+
+    text = terminal.readouterr()
+    assert len(text.strip("\r")) < 60
+    assert text.startswith('\rChecking: 25% (1/4 files, 5 B of 20 B) some/')
+    assert '...' in text
+    assert text.endswith('e-name.txt ')
+
+
+def test_name_is_left_out_when_there_is_no_room(vrfdir, clock, terminal,
+                                                columns):
+    columns(50)
+
+    meter(vrfdir, terminal).update(1, 4, 5, 20, name='dir/file.txt')
+
+    assert terminal.readouterr() == \
+        '\rChecking: 25% (1/4 files, 5 B of 20 B) '
+
+
+def test_name_is_escaped(vrfdir, clock, terminal, columns):
+    columns(80)
+
+    meter(vrfdir, terminal).update(1, 4, 5, 20, name='a\nbc')
+
+    assert terminal.readouterr().endswith('B) a\\nbc ')
+
+
+# A byte which is not valid UTF-8 is a lone surrogate in the name. On
+# Windows it is a name like any other, and the filesystem encoding
+# writes it as the 3 bytes of the surrogate.
+@pytest.mark.skipif(sys.platform == 'win32', reason='names are UTF-16')
+def test_name_with_an_invalid_byte_is_escaped(vrfdir, clock, terminal,
+                                              columns):
+    columns(80)
+
+    meter(vrfdir, terminal).update(1, 4, 5, 20, name='a\nb\udcffc')
+
+    assert terminal.readouterr().endswith('B) a\\nb\\xffc ')
+
+
+def test_last_line_has_no_name(vrfdir, clock, terminal, columns):
+    columns(80)
+
+    meter(vrfdir, terminal).update(4, 4, 20, 20, done=True, name='a')
+
+    assert terminal.readouterr() == \
+        '\rChecking: 100% (4/4 files, 20 B of 20 B)\n'
+
+
+def test_shorten_name(vrfdir):
+    assert vrfdir.shorten_name('abc', 3) == 'abc'
+    short = vrfdir.shorten_name('abcdefghijklmnopqrstuvwxyz', 12)
+    assert len(short) == 12
+    assert short.startswith('abc') and short.endswith('xyz')

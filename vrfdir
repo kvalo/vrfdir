@@ -13,6 +13,7 @@ import locale
 import os
 import platform
 import re
+import shutil
 import signal
 import stat
 import sys
@@ -1162,6 +1163,24 @@ def time_limit(text):
     return ((days * 24 + hours) * 60 + minutes) * 60 + seconds
 
 
+# The least width which is worth showing a file name in the meter
+MIN_NAME_WIDTH = 12
+
+
+# Shorten a name to at most width characters, so that the meter fits
+# the terminal. The end of the name is what tells the files apart, so
+# the middle is replaced with '...' and the start of the name is kept
+# a little.
+def shorten_name(name, width):
+    if len(name) <= width:
+        return name
+
+    end = (width - 3) * 2 // 3
+    start = width - 3 - end
+
+    return name[:start] + '...' + name[len(name) - end:]
+
+
 class ProgressMeter:
 
     # Print the progress, at most once in PROGRESS_INTERVAL seconds.
@@ -1174,8 +1193,12 @@ class ProgressMeter:
     # is done so far, the speed and the time left of the limit. The
     # percent is the larger of the part of the time and the part of
     # the data which is used.
+    #
+    # name is the file which is read next. The text meter shows it at
+    # the end of the line, shortened to the width of the terminal, and
+    # the event of --json has it as it is.
     def update(self, files, files_total, size, size_total, done=False,
-               unread=0):
+               unread=0, name=None):
         if self.quiet:
             return
 
@@ -1203,6 +1226,7 @@ class ProgressMeter:
 
         # nothing is known about the speed before some data is read
         left = None
+        speed = None
         read = size - unread
         if read > 0 and elapsed > 0:
             speed = read / elapsed
@@ -1231,11 +1255,17 @@ class ProgressMeter:
 
         if self.json:
             self.event(files, files_total, size, size_total, unread,
-                       elapsed, left, fraction, done)
+                       elapsed, left, fraction, done, speed, name)
             return
 
         line = '%s: %d%% (%s)' % (self.title, min(fraction, 1) * 100,
                                   details)
+
+        # what is left of the line is for the name, it never wraps
+        if name is not None and not done:
+            room = shutil.get_terminal_size().columns - len(line) - 3
+            if room >= MIN_NAME_WIDTH:
+                line += ' ' + shorten_name(name_for_message(name), room)
 
         # overwrite what is left from a longer previous line
         padding = ' ' * (self.width - len(line))
@@ -1259,7 +1289,7 @@ class ProgressMeter:
     # The progress event of --json, the numbers of the meter. Like the
     # meter it is turned off when it cannot be written.
     def event(self, files, files_total, size, size_total, unread, elapsed,
-              left, fraction, done):
+              left, fraction, done, speed, name):
         try:
             output.progress(title=self.title, files=files,
                             files_total=files_total, size=size,
@@ -1267,6 +1297,8 @@ class ProgressMeter:
                             elapsed=round(elapsed, 3),
                             left=None if left is None else round(left, 3),
                             limit=self.limit,
+                            speed=None if speed is None else round(speed),
+                            file=None if name is None else name_to_json(name),
                             percent=int(min(fraction, 1) * 100), done=done)
         except OSError:
             self.quiet = True
@@ -1800,7 +1832,7 @@ class VrfdirRepo:
         bytes_total = sum(add_list.values())
         for name in add_list:
             progress.update(files_added, files_total, bytes_added,
-                            bytes_total)
+                            bytes_total, name=name)
 
             # a file which cannot be added must not prevent adding the
             # rest of them
@@ -2002,7 +2034,7 @@ class VrfdirRepo:
                 break
 
             progress.update(files_checked, files_total, bytes_checked,
-                            size_total, unread=bytes_unread)
+                            size_total, unread=bytes_unread, name=name)
             (algorithm, expected) = split_checksum(
                 self.files[name]['checksum'])
 
@@ -2072,7 +2104,7 @@ class VrfdirRepo:
         bytes_unread = 0
         for name in names:
             progress.update(files_checked, len(names), bytes_checked,
-                            size_total, unread=bytes_unread)
+                            size_total, unread=bytes_unread, name=name)
             entry = self.files[name]
 
             # only the read, see check()
@@ -2170,7 +2202,8 @@ class VrfdirRepo:
         try:
             for name in names:
                 progress.update(files_done, len(names), bytes_done,
-                                size_total, unread=bytes_unread)
+                                size_total, unread=bytes_unread,
+                                name=name)
 
                 try:
                     self.add_file(name)

@@ -227,11 +227,11 @@ def clock(vrfdir, monkeypatch):
 def test_progress(vrfdir, json_mode, clock, capsys):
     m = vrfdir.ProgressMeter('Checking', False, io.StringIO())
 
-    m.update(1, 4, 5, 20)
+    m.update(1, 4, 5, 20, name='a')
     clock.now += vrfdir.PROGRESS_INTERVAL - 0.5
-    m.update(2, 4, 10, 20)
+    m.update(2, 4, 10, 20, name='b')
     clock.now += 0.5
-    m.update(3, 4, 15, 20, unread=5)
+    m.update(3, 4, 15, 20, unread=5, name='dir/c')
     clock.now += 0.25
     m.interrupt()
     m.update(4, 4, 20, 20, done=True, unread=5)
@@ -240,12 +240,25 @@ def test_progress(vrfdir, json_mode, clock, capsys):
               'size_total': 20, 'limit': None}
     assert events(capsys.readouterr().out) == [
         dict(common, files=1, size=5, unread=0, elapsed=0.0, left=None,
-             percent=25, done=False),
+             speed=None, file='a', percent=25, done=False),
         dict(common, files=3, size=15, unread=5, elapsed=1.0, left=0.5,
-             percent=75, done=False),
+             speed=10, file='dir/c', percent=75, done=False),
         dict(common, files=4, size=20, unread=5, elapsed=1.25, left=None,
-             percent=100, done=True),
+             speed=12, file=None, percent=100, done=True),
     ]
+
+
+# A name which is not valid UTF-8 is written as its bytes with the
+# surrogates of surrogateescape, as in manifest.json. Windows has no
+# such names.
+@pytest.mark.skipif(sys.platform == 'win32', reason='names are UTF-16')
+def test_progress_name_with_an_invalid_byte(vrfdir, json_mode, clock,
+                                            capsys):
+    m = vrfdir.ProgressMeter('Checking', False, io.StringIO())
+
+    m.update(1, 4, 5, 20, name='dir/c\udcff')
+
+    assert events(capsys.readouterr().out)[0]['file'] == 'dir/c\udcff'
 
 
 # with --time-limit the percent is the part of the time or of the data

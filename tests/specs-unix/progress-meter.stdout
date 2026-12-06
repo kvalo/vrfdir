@@ -23,11 +23,11 @@ empty
 empty
 an interrupt ends the line of the meter
 exit value: 130
-^MAdding files: 0% (0/1 files, 0 B of 5 B) 
+^MAdding files: 0% (0/1 files, 0 B of 5 B) g 
 Error: interrupted, the files added so far were saved
 a modified file ends the line of the meter
 exit value: 2
-^MChecking: 0% (0/1 files, 0 B of 5 B) 
+^MChecking: 0% (0/1 files, 0 B of 5 B) g 
 M g
 ^MChecking: 100% (1/1 files, 5 B of 5 B)
 1 file(s) modified

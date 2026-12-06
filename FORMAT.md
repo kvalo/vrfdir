@@ -295,6 +295,11 @@ bytes to read (except with `--time-limit`):
                                limit the time until it. null before
                                some data is read and in the last one
     limit       null           --time-limit in seconds or null
+    speed       5              bytes per second so far, of the bytes
+                               which could be read, int. null before
+                               some data is read
+    file        "a/b.txt"      the file which is read next, a name as
+                               in manifest.json, null in the last one
     percent     25             int 0..100, with a limit the larger of
                                the part of the time and of the data
     done        false          true in the last one

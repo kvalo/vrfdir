@@ -17,7 +17,7 @@ from conftest import SRCDIR
 # another program. Every module vrfdir imports is listed.
 ALLOWED_IMPORTS = {'argparse', 'bisect', 'errno', 'fcntl', 'hashlib',
                    'itertools', 'locale', 'logging', 'json', 'msvcrt', 'os',
-                   'platform', 're', 'signal', 'stat', 'sys', 'time',
+                   'platform', 're', 'shutil', 'signal', 'stat', 'sys', 'time',
                    'unicodedata', '_thread'}
 
 # functions of os which change a file, a directory or what is run

@@ -14,6 +14,9 @@ project adheres to [Semantic Versioning][semver].
 
 ### Added
 
+- The progress meter shows the file which is read, shortened to fit
+  the width of the terminal. The `progress` event of `--json` has the
+  new keys `file` and `speed`.
 - `vrfdir check` records when the last full check (without
   `--time-limit`) and the last partial one (with it) ended and how
   long they took, in `.vrfdir/state.json`. `vrfdir info` shows them
