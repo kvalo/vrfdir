@@ -19,7 +19,7 @@ checksums), the tests use them to check that.
 
 `vrfdir-gui` is the graphical user interface, a single file too, with
 PySide6 (Qt 6) as its only dependency besides the standard library.
-It runs the `vrfdir` next to it with `--json` (FORMAT.md) in a
+It runs the `vrfdir` next to it with `--json` (docs/FORMAT.md) in a
 `QProcess` and reads every result from that output, never the
 repository or the data itself. It reads the output when Qt tells that
 there is some, nothing polls and there is no thread. The arguments of
@@ -211,7 +211,7 @@ of this repository. It is available from
   `vrfdir --json` is made with `$SRCDIR/tests/cancel-at N SCRIPT
   [ARGS...]`, which writes it when the Nth file is hashed, like
   `sigint-at`.
-- The output of `--json` (FORMAT.md) is tested in
+- The output of `--json` (docs/FORMAT.md) is tested in
   `tests/specs/json-*.script` and `tests/unit/test_json_output.py`.
   The progress events have the time and are left out with
   `grep -v '^{"event":"progress",'`.
@@ -293,11 +293,11 @@ commands, signals, fault injection and unreadable files.
   written, then the old file is removed.
   `tests/data/hashes-v0.json` and `tests/data/manifest-v*.json` are
   the real files of those versions, never regenerate them.
-- FORMAT.md is the specification of `manifest.json` and of its
+- docs/FORMAT.md is the specification of `manifest.json` and of its
   checksum for other programs. The checksum is defined field by field
   and byte by byte, never by how a library serializes the data, so
   that it can be calculated in any language. A format change updates
-  FORMAT.md in the same commit, `test_example_of_format_md` checks
+  docs/FORMAT.md in the same commit, `test_example_of_format_md` checks
   its example against the code.
 - Exit codes are tested behaviour and mean the same in every
   command: 0 success, 1 differences (`status`, and `add`, `check`
@@ -385,10 +385,10 @@ disagree, one of them has a bug.
 
 ## Documentation
 
-Documentation files (this file, `README.md`, `TODO.md` and the like)
-should strive for lines of at most 72 columns. Reasonable exceptions
-are accepted, for example a long command, URL or table row that would
-be worse if broken.
+Documentation files (this file, `README.md`, `docs/TODO.md` and the
+like) should strive for lines of at most 72 columns. Reasonable
+exceptions are accepted, for example a long command, URL or table row
+that would be worse if broken.
 
 ## License
 
@@ -426,8 +426,8 @@ is from a commit which is not in this repository (fetch first).
 ## Release process
 
 The version is in `VERSION` in `vrfdir`, `vrfdir-gui` has the same one
-in its `VERSION`, and CHANGELOG.md has a heading for it. Between
-releases the version is `<release>+git` and CHANGELOG.md has an
+in its `VERSION`, and docs/CHANGELOG.md has a heading for it. Between
+releases the version is `<release>+git` and docs/CHANGELOG.md has an
 `## [Unreleased]` heading above the last release.
 `test_changelog_matches_version` checks that they match. The version
 has nothing to do with `MANIFEST_VERSION`.
@@ -440,7 +440,8 @@ like `v0.1.0`.
 1. Make the release commit, subject `vrfdir: release vX.Y.Z`:
    - Replace the `+git` version with `X.Y.Z` in `VERSION` in `vrfdir`
      and in `vrfdir-gui`.
-   - In CHANGELOG.md, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`.
+   - In docs/CHANGELOG.md, rename `[Unreleased]` to
+     `[X.Y.Z] - YYYY-MM-DD`.
      Do not leave an empty `[Unreleased]` heading in the release
      commit.
    - Fix the link references at the bottom: remove `[Unreleased]` and
@@ -478,9 +479,9 @@ like `v0.1.0`.
    commit and the tag to `main`. Never push to `main` or create the
    tag; remind the user instead.
 4. Once the tag is on origin, ask, then create the GitHub release:
-   save the `[X.Y.Z]` section of CHANGELOG.md, without its heading,
-   to a scratchpad file, and save the `vrfdir` and `vrfdir-gui`
-   scripts of the tag (`git show vX.Y.Z:vrfdir` and
+   save the `[X.Y.Z]` section of docs/CHANGELOG.md, without its
+   heading, to a scratchpad file, and save the `vrfdir` and
+   `vrfdir-gui` scripts of the tag (`git show vX.Y.Z:vrfdir` and
    `git show vX.Y.Z:vrfdir-gui`, executable) to scratchpad files of
    the same names, so that the assets are the same as the tagged
    commit. Run
@@ -493,7 +494,7 @@ like `v0.1.0`.
 5. Once `origin/main` and the tag are on the release commit, make the
    post-release commit, subject `vrfdir: mark version as X.Y.Z+git`:
    set both `VERSION`s to `X.Y.Z+git`, add `## [Unreleased]` back above
-   `[X.Y.Z]` in CHANGELOG.md and its
+   `[X.Y.Z]` in docs/CHANGELOG.md and its
    `[Unreleased]: .../compare/vX.Y.Z...HEAD` link reference. Run
    `./check`, `./unit` and `./lint`.
 

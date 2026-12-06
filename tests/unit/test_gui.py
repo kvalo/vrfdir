@@ -2414,7 +2414,7 @@ def test_help(gui, capsys):
 
 def test_events_are_the_ones_of_format_md(gui):
     # every event which the window handles is in FORMAT.md
-    with open(os.path.join(SRCDIR, 'FORMAT.md')) as f:
+    with open(os.path.join(SRCDIR, 'docs', 'FORMAT.md')) as f:
         text = f.read()
 
     for kind in ('file', 'entry', 'summary', 'message', 'progress',

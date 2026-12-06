@@ -95,7 +95,7 @@ def test_version_is_semver(vrfdir):
 
 
 def test_changelog_matches_version(vrfdir):
-    with open('%s/CHANGELOG.md' % SRCDIR) as f:
+    with open('%s/docs/CHANGELOG.md' % SRCDIR) as f:
         headings = re.findall(r'^## \[([^\]]+)\]', f.read(), re.MULTILINE)
 
     # a git build has Unreleased at the top, a released version has its

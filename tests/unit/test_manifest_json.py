@@ -988,7 +988,8 @@ def test_mtime_for_list(vrfdir, entry, text):
 # programs: the manifest.json in it is what vrfdir writes, and its
 # checksum is the SHA-256 of the bytes which it lists.
 def test_example_of_format_md(vrfdir):
-    with open(os.path.join(SRCDIR, 'FORMAT.md'), encoding='utf-8') as f:
+    path = os.path.join(SRCDIR, 'docs', 'FORMAT.md')
+    with open(path, encoding='utf-8') as f:
         text = f.read()
 
     example = text.split('\n## Example\n', 1)[1].split('\n## ', 1)[0]

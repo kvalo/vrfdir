@@ -74,7 +74,7 @@ a damaged `manifest.json` is reported as such and not as corrupted
 files. Do not edit it by hand, vrfdir refuses the changed file.
 Every save keeps the previous version as
 `.vrfdir/manifest.json.bak`, rename it to `manifest.json` to go
-back one save. [FORMAT.md](FORMAT.md) describes the format of
+back one save. [FORMAT.md](docs/FORMAT.md) describes the format of
 `manifest.json`, which also has the times of the repository and the
 files.
 
@@ -212,7 +212,7 @@ With `--json` before the command, `vrfdir --json status`, the output
 is JSON Lines for a program which runs vrfdir: the files, the
 summary lines with their numbers, the errors, the warnings, the
 progress and, as the last line, the exit code.
-[FORMAT.md](FORMAT.md) describes it.
+[FORMAT.md](docs/FORMAT.md) describes it.
 
 ### Reporting a bug
 
@@ -274,7 +274,7 @@ The unit tests in `tests/unit/` call the functions of `vrfdir` with
 pytest. See `./tests/benchmark --help` for the options of the
 benchmark.
 
-Known problems and plans are in [TODO.md](TODO.md).
+Known problems and plans are in [TODO.md](docs/TODO.md).
 
 ## License
 
