@@ -2183,6 +2183,8 @@ def test_check_dialog(gui):
     assert dialog.last.text() == 'No full check has been done yet.'
     assert not dialog.hours.isEnabled()
     assert dialog.check_button.isEnabled()
+    assert not dialog.check_button.icon().isNull()
+    assert dialog.check_button.isDefault()
     assert dialog.arguments() == ['check']
 
     dialog.partial.setChecked(True)
@@ -2292,6 +2294,7 @@ def test_refresh_dialog(gui):
     # only for the files with T
     assert dialog.times.isHidden()
     assert dialog.refresh_button.isDefault()
+    assert not dialog.refresh_button.icon().isNull()
     assert dialog.choice() == 'all'
 
 

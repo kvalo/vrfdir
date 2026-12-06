@@ -705,6 +705,16 @@ class FilesView(QTableView):
         self.fit()
 
 
+def add_action_button(buttons, text):
+    '''The default button of a dialog, with an icon so that it does not
+    look like Cancel. The order of the buttons is left to the platform.'''
+    fallback = buttons.style().standardIcon(QStyle.SP_DialogApplyButton)
+    button = buttons.addButton(text, QDialogButtonBox.AcceptRole)
+    button.setIcon(QIcon.fromTheme('dialog-ok-apply', fallback))
+    button.setDefault(True)
+    return button
+
+
 # the time which the dialog of check offers for a partial one
 PARTIAL_MINUTES = 10
 
@@ -748,9 +758,7 @@ class CheckDialog(QDialog):
         times.addStretch()
 
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
-        self.check_button = buttons.addButton('Check',
-                                              QDialogButtonBox.AcceptRole)
-        self.check_button.setDefault(True)
+        self.check_button = add_action_button(buttons, 'Check')
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
@@ -829,9 +837,7 @@ class RefreshDialog(QDialog):
         self.times.setVisible(self.touched > 0)
 
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
-        self.refresh_button = buttons.addButton('Refresh',
-                                                QDialogButtonBox.AcceptRole)
-        self.refresh_button.setDefault(True)
+        self.refresh_button = add_action_button(buttons, 'Refresh')
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
