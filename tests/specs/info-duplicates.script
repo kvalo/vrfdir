@@ -1,0 +1,30 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test the number of duplicate files in info: the copies beyond the
+# first one of every checksum, the empty files left out
+
+set -e
+
+cd "$DATADIR"
+
+"$SRCDIR/src/vrfdir" init
+mkdir dir
+echo aaaa > a
+echo aaaa > b
+echo aaaa > dir/c
+echo bbbb > d
+echo cccc > e
+echo cccc > dir/f
+: > empty1
+: > dir/empty2
+
+echo "three copies of a, two of e, two empty files"
+"$SRCDIR/src/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" info | grep '^Duplicates:'
+"$SRCDIR/src/vrfdir" info --machine-readable | grep '^duplicates'
+"$SRCDIR/src/vrfdir" --json info | grep -o '"duplicates[a-z_]*":[0-9]*'
+
+# cleanup
+rm -fr .vrfdir a b d e empty1 dir

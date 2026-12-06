@@ -4,6 +4,7 @@ Manifest:     no checksum (run 'vrfdir upgrade')
 Files:        7
 Total size:   30 B
 Checksums:    7 sha256, 0 md5
+Duplicates:   0 (0 B)
 Last full:    never
 Last partial: never
 Oldest check: unknown

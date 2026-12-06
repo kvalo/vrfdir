@@ -265,7 +265,8 @@ objects. `--machine-readable` changes nothing with `--json`:
 
     format         4                     int
     manifest       "sha256:<hex>" or null
-    files, size, sha256, md5, foreign    int
+    files, size, sha256, md5, foreign, duplicates, duplicates_size
+                   int, duplicates_size in bytes
     created        {"time", "writer", "version"} or null
     modified       {"time", "writer"} or null
     full_check     {"time", "duration"} or null

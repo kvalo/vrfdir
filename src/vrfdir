@@ -666,7 +666,8 @@ class TextOutput:
 
         print('version=%d' % info['format'])
         print('manifest=%s' % (info['manifest'] or ''))
-        for key in ('files', 'size', 'sha256', 'md5', 'foreign'):
+        for key in ('files', 'size', 'sha256', 'md5', 'foreign',
+                    'duplicates', 'duplicates_size'):
             print('%s=%d' % (key, info[key]))
         print('created=%s' % created.get('time', ''))
         print('created.writer=%s' % created.get('writer', ''))
@@ -717,6 +718,9 @@ class TextOutput:
 
         if info['foreign'] > 0:
             print('Foreign:      %d entries' % info['foreign'])
+
+        print('Duplicates:   %d (%s)' % (info['duplicates'],
+                                         bytes2human(info['duplicates_size'])))
 
         for kind in CHECK_KINDS:
             label = 'Last %s:' % kind
@@ -789,6 +793,8 @@ class JsonOutput(TextOutput):
                    manifest=info['manifest'], files=info['files'],
                    size=info['size'], sha256=info['sha256'],
                    md5=info['md5'], foreign=info['foreign'],
+                   duplicates=info['duplicates'],
+                   duplicates_size=info['duplicates_size'],
                    created=info['created'], modified=info['modified'],
                    full_check=info['checks']['full'],
                    partial_check=info['checks']['partial'],
@@ -2253,11 +2259,27 @@ class VrfdirRepo:
     # the stats as it goes through all the entries, which only info
     # needs.
     def get_details(self):
-        entries = itertools.chain(self.files.values(),
-                                  self.foreign.values())
+        entries = list(itertools.chain(self.files.values(),
+                                       self.foreign.values()))
         md5 = sum(1 for entry in entries if is_md5_entry(entry))
 
-        return {'Md5': md5}
+        # the copies beyond the first of every checksum and their size,
+        # all the empty files have the same checksum and are no
+        # duplicates
+        seen = set()
+        duplicates = 0
+        duplicates_size = 0
+        for entry in entries:
+            if entry['size'] == 0:
+                continue
+            if entry['checksum'] in seen:
+                duplicates += 1
+                duplicates_size += entry['size']
+            else:
+                seen.add(entry['checksum'])
+
+        return {'Md5': md5, 'Duplicates': duplicates,
+                'DuplicatesSize': duplicates_size}
 
     # All entries of the manifest as (name, entry), also the ones whose
     # file cannot exist on this system.
@@ -3581,6 +3603,8 @@ def cmd_info(args):
         'sha256': stats['Files'] - stats['Md5'],
         'md5': stats['Md5'],
         'foreign': stats['Foreign'],
+        'duplicates': stats['Duplicates'],
+        'duplicates_size': stats['DuplicatesSize'],
         'created': repo.created,
         'modified': repo.modified,
         'checks': {kind: checks.get(kind) for kind in CHECK_KINDS},
@@ -4115,6 +4139,12 @@ Show information about the repository:
                checksum, the latter are replaced by 'vrfdir upgrade'
   Foreign      the number of entries whose name cannot be a file name
                on this system, only shown when there are any
+  Duplicates   how many files are copies of another added file with
+               the same checksum: the files beyond the first one of
+               every checksum, and in parentheses the space which
+               those copies take. Empty files are left out. An MD5
+               and a SHA-256 checksum are never the same, so a copy is
+               found only after 'vrfdir upgrade'
   Last full, Last partial
                when the last 'vrfdir check' without and with
                --time-limit ended (UTC) and how long it took (3s, 1m03s
@@ -4132,12 +4162,13 @@ Show information about the repository:
 
 Info shows no file names. Sizes are shown in KiB, MiB and so on. With
 --machine-readable the exact values are printed as key=value lines
-instead, in the order version,
-manifest (empty when there is no checksum), files, size, sha256, md5,
-foreign, created (the time as in manifest.json, 2026-01-31T12:00:00Z),
-created.writer, created.version, modified, modified.writer (empty
-when not known), full_check (the time as in manifest.json, empty
-when never), full_check.duration (seconds), partial_check and
+instead, in the order version, manifest (empty when there is no
+checksum), files, size, sha256, md5, foreign, duplicates,
+duplicates_size (bytes), created (the time as in manifest.json,
+2026-01-31T12:00:00Z), created.writer, created.version, modified,
+modified.writer (empty when not known),
+full_check (the time as in manifest.json, empty when never),
+full_check.duration (seconds), partial_check and
 partial_check.duration, oldest_check (the time as in manifest.json,
 empty when not known), without the hints.
 

@@ -6,6 +6,7 @@ Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        0
 Total size:   0 B
 Checksums:    0 sha256, 0 md5
+Duplicates:   0 (0 B)
 Last full:    never
 Last partial: never
 Oldest check: no files
@@ -21,6 +22,7 @@ Manifest:     no checksum (run 'vrfdir upgrade')
 Files:        3
 Total size:   113.5 TiB
 Checksums:    3 sha256, 0 md5
+Duplicates:   0 (0 B)
 Last full:    never
 Last partial: never
 Oldest check: unknown
@@ -43,6 +45,8 @@ size=124814813691480
 sha256=3
 md5=0
 foreign=0
+duplicates=0
+duplicates_size=0
 created=
 created.writer=
 created.version=

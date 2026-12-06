@@ -4,6 +4,7 @@ Manifest:     no checksum (run 'vrfdir upgrade')
 Files:        7
 Total size:   30 B
 Checksums:    0 sha256, 7 md5 (run 'vrfdir upgrade')
+Duplicates:   0 (0 B)
 Last full:    never
 Last partial: never
 Oldest check: unknown
@@ -46,6 +47,7 @@ Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        8
 Total size:   35 B
 Checksums:    1 sha256, 7 md5 (run 'vrfdir upgrade')
+Duplicates:   0 (0 B)
 Last full:    2026-01-01 00:00:00 UTC, took 0s
 Last partial: never
 Oldest check: 2026-01-01 00:00:00 UTC

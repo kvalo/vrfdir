@@ -191,7 +191,8 @@ def test_empty_repo(vrfdir):
     assert repo.foreign == {}
     assert repo.get_stats() == {'Files': 0, 'Size': 0, 'FileVersion': 4,
                                 'Foreign': 0}
-    assert repo.get_details() == {'Md5': 0}
+    assert repo.get_details() == {'Md5': 0, 'Duplicates': 0,
+                                  'DuplicatesSize': 0}
     assert repo.checksum is None
     assert repo.created is None
     assert repo.modified is None
@@ -227,7 +228,8 @@ def test_golden_file_loads(vrfdir):
     assert repo.modified == GOLDEN_MODIFIED
     assert repo.get_stats() == {'Files': 3, 'Size': 2, 'FileVersion': 4,
                                 'Foreign': 0}
-    assert repo.get_details() == {'Md5': 1}
+    assert repo.get_details() == {'Md5': 1, 'Duplicates': 1,
+                                  'DuplicatesSize': 1}
 
 
 def test_golden_file_is_written_as_it_was(vrfdir):
@@ -787,7 +789,25 @@ def test_stats(vrfdir):
 
     assert repo.get_stats() == {'Files': 3, 'Size': 15, 'FileVersion': 4,
                                 'Foreign': 0}
-    assert repo.get_details() == {'Md5': 1}
+    assert repo.get_details() == {'Md5': 1, 'Duplicates': 1,
+                                  'DuplicatesSize': 5}
+
+
+# the copies beyond the first of every checksum, not the empty files,
+# and an MD5 checksum is never the same as a SHA-256 one
+def test_details_count_the_duplicates(vrfdir):
+    repo = load(vrfdir, make_json({'a': entry(), 'b': entry(),
+                                   'c': entry(),
+                                   'd': entry('sha256:' + SHA256_EMPTY,
+                                              size=2),
+                                   'e': entry('md5:' + MD5_EMPTY, 2),
+                                   'f': entry('sha256:' + SHA256_EMPTY,
+                                              size=0),
+                                   'g': entry('sha256:' + SHA256_EMPTY,
+                                              size=0)}))
+
+    assert repo.get_details() == {'Md5': 1, 'Duplicates': 2,
+                                  'DuplicatesSize': 2}
 
 
 # the key of a foreign entry, with which its times in state.json are
@@ -810,7 +830,8 @@ def test_stats_count_the_foreign_entries(vrfdir):
 
     assert repo.get_stats() == {'Files': 2, 'Size': 15, 'FileVersion': 4,
                                 'Foreign': 1}
-    assert repo.get_details() == {'Md5': 0}
+    assert repo.get_details() == {'Md5': 0, 'Duplicates': 1,
+                                  'DuplicatesSize': 5}
 
 
 def test_entries_list_the_foreign_ones_too(vrfdir):

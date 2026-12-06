@@ -52,6 +52,7 @@ Files:        2
 Total size:   10 B
 Checksums:    0 sha256, 2 md5 (run 'vrfdir upgrade')
 Foreign:      1 entries
+Duplicates:   1 (5 B)
 Last full:    never
 Last partial: never
 Oldest check: unknown

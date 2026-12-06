@@ -23,10 +23,10 @@ vrfdir -j export
 {"event":"export","name":"dir/c","checksum":"02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd"}
 {"event":"end","exit":0}
 vrfdir -j info
-{"event":"info","format":4,"manifest":"sha256:ef5e4673c40c9d7aebd5e27e53783a5ca872a778d8f05e95e94b60f42e6c3add","files":3,"size":15,"sha256":3,"md5":0,"foreign":0,"created":{"time":"2026-01-01T00:00:00Z","writer":"test","version":4},"modified":{"time":"2026-01-01T00:00:00Z","writer":"test"},"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":"2026-01-01T00:00:00Z","env":null}
+{"event":"info","format":4,"manifest":"sha256:ef5e4673c40c9d7aebd5e27e53783a5ca872a778d8f05e95e94b60f42e6c3add","files":3,"size":15,"sha256":3,"md5":0,"foreign":0,"duplicates":0,"duplicates_size":0,"created":{"time":"2026-01-01T00:00:00Z","writer":"test","version":4},"modified":{"time":"2026-01-01T00:00:00Z","writer":"test"},"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":"2026-01-01T00:00:00Z","env":null}
 {"event":"end","exit":0}
 vrfdir -j info --machine-readable
-{"event":"info","format":4,"manifest":"sha256:ef5e4673c40c9d7aebd5e27e53783a5ca872a778d8f05e95e94b60f42e6c3add","files":3,"size":15,"sha256":3,"md5":0,"foreign":0,"created":{"time":"2026-01-01T00:00:00Z","writer":"test","version":4},"modified":{"time":"2026-01-01T00:00:00Z","writer":"test"},"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":"2026-01-01T00:00:00Z","env":null}
+{"event":"info","format":4,"manifest":"sha256:ef5e4673c40c9d7aebd5e27e53783a5ca872a778d8f05e95e94b60f42e6c3add","files":3,"size":15,"sha256":3,"md5":0,"foreign":0,"duplicates":0,"duplicates_size":0,"created":{"time":"2026-01-01T00:00:00Z","writer":"test","version":4},"modified":{"time":"2026-01-01T00:00:00Z","writer":"test"},"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":"2026-01-01T00:00:00Z","env":null}
 {"event":"end","exit":0}
 vrfdir -j scan
 {"event":"summary","kind":"scanned","counts":{"files":3},"text":"3 files"}
@@ -44,7 +44,7 @@ vrfdir -j check
 {"event":"summary","kind":"edited","counts":{"edited":1},"text":"1 of them have a new modification time and were most likely edited. Run 'vrfdir refresh' if they were"}
 {"event":"end","exit":2}
 vrfdir -j info
-{"event":"info","format":4,"manifest":"sha256:ef5e4673c40c9d7aebd5e27e53783a5ca872a778d8f05e95e94b60f42e6c3add","files":3,"size":15,"sha256":3,"md5":0,"foreign":0,"created":{"time":"2026-01-01T00:00:00Z","writer":"test","version":4},"modified":{"time":"2026-01-01T00:00:00Z","writer":"test"},"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":"2026-01-01T00:00:00Z","env":null}
+{"event":"info","format":4,"manifest":"sha256:ef5e4673c40c9d7aebd5e27e53783a5ca872a778d8f05e95e94b60f42e6c3add","files":3,"size":15,"sha256":3,"md5":0,"foreign":0,"duplicates":0,"duplicates_size":0,"created":{"time":"2026-01-01T00:00:00Z","writer":"test","version":4},"modified":{"time":"2026-01-01T00:00:00Z","writer":"test"},"full_check":{"time":"2026-01-01T00:00:00Z","duration":0},"partial_check":null,"oldest_check":"2026-01-01T00:00:00Z","env":null}
 {"event":"end","exit":0}
 a new file, a deleted one and one with a new size
 vrfdir -j status

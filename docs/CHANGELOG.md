@@ -30,6 +30,11 @@ project adheres to [Semantic Versioning][semver].
   longest ago was checked (the add counts), so that it tells how far
   partial checks with `--time-limit` have got. `info
   --machine-readable` has it as `oldest_check`.
+- `vrfdir info` shows `Duplicates`, how many added files have the
+  same checksum as another one (the copies beyond the first, empty
+  files left out) and the space which they take. `info
+  --machine-readable` and the `info` event of `--json` have them as
+  `duplicates` and `duplicates_size`.
 - `-j`/`--json` writes the output of every command as JSON Lines for
   another program: the files (`list` also with the time of the last
   check of each file), the summary lines with their numbers, the

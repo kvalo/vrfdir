@@ -5,6 +5,7 @@ Modified:     2026-01-01 00:00:00 UTC by vrfdir test
 Files:        3
 Total size:   15 B
 Checksums:    3 sha256, 0 md5
+Duplicates:   0 (0 B)
 Last full:    never
 Last partial: never
 Oldest check: 2026-01-01 00:00:00 UTC
@@ -15,6 +16,8 @@ size=15
 sha256=3
 md5=0
 foreign=0
+duplicates=0
+duplicates_size=0
 created=2026-01-01T00:00:00Z
 created.writer=test
 created.version=4
