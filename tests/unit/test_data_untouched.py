@@ -63,7 +63,7 @@ SAVE_FILE_CALLERS = {'VrfdirRepo.write_files', 'write_state'}
 
 
 def parse():
-    with open(os.path.join(SRCDIR, 'vrfdir'), encoding='utf-8') as f:
+    with open(os.path.join(SRCDIR, 'src', 'vrfdir'), encoding='utf-8') as f:
         return ast.parse(f.read())
 
 

@@ -19,10 +19,10 @@ import subprocess
 import sys
 
 print("returncode: %d" % subprocess.run(sys.argv[1:]).returncode)
-' "$SRCDIR/tests/sigint-at" "$n" "$SRCDIR/vrfdir" "$@"
+' "$SRCDIR/tests/sigint-at" "$n" "$SRCDIR/src/vrfdir" "$@"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
@@ -32,8 +32,8 @@ TZ=UTC0 touch -t 202601010000 c
 
 echo add, the files added so far are saved and the lock is released
 interrupted 2 add --quiet a b c
-"$SRCDIR/vrfdir" add --quiet b c
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" add --quiet b c
+"$SRCDIR/src/vrfdir" list
 
 echo check
 interrupted 1 check
@@ -43,7 +43,7 @@ echo bigger > b
 TZ=UTC0 touch -t 202601010000 b
 rm c
 interrupted 1 refresh --quiet .
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo upgrade, the files upgraded so far are saved
 # format version 1 with the MD5 checksums of a and b
@@ -51,7 +51,7 @@ printf '[{"version": 1, "files": {"a": {"md5sum": "%s", "size": 5}, "b": {"md5su
     "$(md5sum a | cut -d' ' -f1)" "$(md5sum b | cut -d' ' -f1)" \
     > .vrfdir/manifest.json
 interrupted 2 upgrade --quiet
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b

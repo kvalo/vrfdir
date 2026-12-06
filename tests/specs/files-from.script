@@ -12,18 +12,18 @@ cd "$DATADIR" || exit 1
 run() {
     echo "vrfdir $*"
     # the usage line depends on the version of Python
-    "$SRCDIR/vrfdir" "$@" 2>&1 | grep -v '^usage:'
+    "$SRCDIR/src/vrfdir" "$@" 2>&1 | grep -v '^usage:'
 }
 
 # exited ARGS...: the exit value of vrfdir
 exited() {
-    "$SRCDIR/vrfdir" "$@" > /dev/null 2>&1
+    "$SRCDIR/src/vrfdir" "$@" > /dev/null 2>&1
     echo "exit value $?"
 }
 
 mkdir -p data/dir/sub
 cd data || exit 1
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > 'with space'
 echo cccc > -dash
@@ -80,7 +80,7 @@ run refresh -n
 exited refresh -n
 
 echo refresh a deleted file, a changed file and a deleted directory
-"$SRCDIR/vrfdir" add --quiet dir/d
+"$SRCDIR/src/vrfdir" add --quiet dir/d
 rm a
 rm -r dir/sub
 echo changed > f

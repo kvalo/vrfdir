@@ -16,7 +16,7 @@ import timeit
 # benchmark can be run from any directory.
 TESTSDIR = os.path.dirname(os.path.abspath(__file__))
 GENBACKUPDATA = os.path.join(TESTSDIR, 'genbackupdata')
-VRFDIR = os.path.join(os.path.dirname(TESTSDIR), 'vrfdir')
+VRFDIR = os.path.join(os.path.dirname(TESTSDIR), 'src', 'vrfdir')
 
 # The same values as vrfdir has. An error is not 1, that is what a
 # Python stacktrace gives.

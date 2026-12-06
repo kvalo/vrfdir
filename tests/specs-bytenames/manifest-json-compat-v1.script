@@ -31,29 +31,29 @@ mkdir .vrfdir
 cp "$SRCDIR/tests/data/manifest-v1.json" .vrfdir/manifest.json
 
 echo vrfdir info
-"$SRCDIR/vrfdir" info | cat -v
+"$SRCDIR/src/vrfdir" info | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 echo vrfdir status
-"$SRCDIR/vrfdir" status | cat -v
+"$SRCDIR/src/vrfdir" status | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 echo vrfdir check, the MD5 checksums are checked
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo
 echo vrfdir list
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" list | cat -v
 echo
 echo export cannot print the MD5 checksums for sha256sum
-"$SRCDIR/vrfdir" export 2>&1 | cat -v
+"$SRCDIR/src/vrfdir" export 2>&1 | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 
 echo a file is corrupted
 printf 'xxxx\n' > a
 TZ=UTC0 touch -t 202601010000 a
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo
 echo reading does not touch the file
@@ -62,11 +62,11 @@ echo
 echo adding converts the file, the old files keep the MD5 checksum
 printf 'gggg\n' > g
 TZ=UTC0 touch -t 202601010000 g
-"$SRCDIR/vrfdir" add --quiet g
+"$SRCDIR/src/vrfdir" add --quiet g
 grep -o '"version": [0-9]*' .vrfdir/manifest.json
 grep -c md5sum .vrfdir/manifest.json
-"$SRCDIR/vrfdir" list | cat -v
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 # cleanup

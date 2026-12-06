@@ -11,7 +11,7 @@
 cd "$DATADIR" || exit 1
 
 try_add() {
-    "$SRCDIR/vrfdir" add --quiet "$@"
+    "$SRCDIR/src/vrfdir" add --quiet "$@"
     retval=$?
 
     if [ $retval != 3 ]; then
@@ -19,7 +19,7 @@ try_add() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 mkfifo fifo
 python3 -c 'import socket; socket.socket(socket.AF_UNIX).bind("socket")'
@@ -45,7 +45,7 @@ try_add locked/b
 chmod 755 locked
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a fifo socket locked

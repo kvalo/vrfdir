@@ -9,17 +9,17 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo aaaa > a
 echo bbbb > b
 
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 
 echo foobar > not-yet-added
 
 echo check with a file which is not added
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 if [ $retval != 0 ]; then
@@ -30,7 +30,7 @@ fi
 printf 'cccc\n' | "$SRCDIR/tests/corrupt" a
 
 echo check with a corrupted file
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 if [ $retval != 2 ]; then

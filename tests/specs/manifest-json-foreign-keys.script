@@ -30,46 +30,46 @@ cat > .vrfdir/manifest.json << 'JSON'
 JSON
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 # The files are not read. inject-at makes the first file which is
 # hashed fail, and exits with 70 if no file is hashed at all.
 echo no file is hashed
-"$SRCDIR/tests/inject-at" eio-hash 1 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/tests/inject-at" eio-hash 1 "$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # A path cannot name these entries: it is refused, or it is normalised
 # to another name. Only '.' selects them.
 echo vrfdir refresh with the names as paths
-"$SRCDIR/vrfdir" refresh --quiet ../outside
+"$SRCDIR/src/vrfdir" refresh --quiet ../outside
 echo "exit value: $?"
-"$SRCDIR/vrfdir" refresh --quiet .vrfdir/manifest.json
+"$SRCDIR/src/vrfdir" refresh --quiet .vrfdir/manifest.json
 echo "exit value: $?"
-"$SRCDIR/vrfdir" refresh --quiet ./a
+"$SRCDIR/src/vrfdir" refresh --quiet ./a
 echo "exit value: $?"
 
 echo vrfdir refresh --dry-run .
-"$SRCDIR/vrfdir" refresh --dry-run .
+"$SRCDIR/src/vrfdir" refresh --dry-run .
 echo "exit value: $?"
 
 echo vrfdir refresh .
-"$SRCDIR/vrfdir" refresh --quiet .
+"$SRCDIR/src/vrfdir" refresh --quiet .
 echo "exit value: $?"
 
 echo vrfdir status after refresh
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo vrfdir list after refresh
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
 
 # refresh only removed the entries, the files are untouched

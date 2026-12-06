@@ -10,13 +10,13 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo init again
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 retval=$?
 
 if [ $retval != 3 ]; then
@@ -24,12 +24,12 @@ if [ $retval != 3 ]; then
 fi
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo .vrfdir is a file
 rm -fr .vrfdir
 echo foobar > .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 retval=$?
 
 if [ $retval != 3 ]; then

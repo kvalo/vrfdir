@@ -14,7 +14,7 @@ cd "$DATADIR" || exit 1
 
 # run vrfdir and print its exit value
 run() {
-    "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/src/vrfdir" "$@"
     echo "exit value: $?"
 }
 
@@ -25,13 +25,13 @@ settime() {
     TZ=UTC0 touch -t "$t" "$@"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
 echo dddd > d
 settime 202601010000 a b c d
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 
 echo nothing has changed
 run status

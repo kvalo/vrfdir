@@ -15,7 +15,7 @@ check_exit() {
     expected=$1
     shift
 
-    "$SRCDIR/vrfdir" "$@" 2> stderr.txt
+    "$SRCDIR/src/vrfdir" "$@" 2> stderr.txt
     retval=$?
 
     if [ $retval != "$expected" ]; then
@@ -26,9 +26,9 @@ check_exit() {
     grep -e Traceback -e 'Exception ignored' stderr.txt >&2
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 # Python has no stdout at all then, nothing can fail
 echo stdout closed >&2
@@ -36,7 +36,7 @@ check_exit 0 list >&-
 check_exit 0 --help >&-
 
 echo stderr closed >&2
-"$SRCDIR/vrfdir" no-such-command 2>&-
+"$SRCDIR/src/vrfdir" no-such-command 2>&-
 echo "exit value: $?" >&2
 
 # cleanup

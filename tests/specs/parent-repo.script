@@ -13,12 +13,12 @@ cd "$DATADIR" || exit 1
 
 echo no repository in this directory or in the parent directories
 mkdir -p dir/sub
-"$SRCDIR/vrfdir" status 2>&1
+"$SRCDIR/src/vrfdir" status 2>&1
 echo "exit value: $?"
-(cd dir/sub && "$SRCDIR/vrfdir" status 2>&1)
+(cd dir/sub && "$SRCDIR/src/vrfdir" status 2>&1)
 echo "exit value: $?"
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > dir/b
 echo cccc > dir/sub/c
@@ -28,48 +28,48 @@ cd dir/sub || exit 1
 
 echo
 echo add in dir/sub
-"$SRCDIR/vrfdir" add --quiet c ../b
+"$SRCDIR/src/vrfdir" add --quiet c ../b
 echo "exit value: $?"
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 echo add ../..
-"$SRCDIR/vrfdir" add --quiet ../..
+"$SRCDIR/src/vrfdir" add --quiet ../..
 echo "exit value: $?"
 echo vrfdir export
-"$SRCDIR/vrfdir" export
+"$SRCDIR/src/vrfdir" export
 
 echo
 echo the paths outside of the repository are refused
-"$SRCDIR/vrfdir" add --quiet ../../.. 2>&1
+"$SRCDIR/src/vrfdir" add --quiet ../../.. 2>&1
 echo "exit value: $?"
-"$SRCDIR/vrfdir" refresh --quiet ../../../x 2>&1
+"$SRCDIR/src/vrfdir" refresh --quiet ../../../x 2>&1
 echo "exit value: $?"
-"$SRCDIR/vrfdir" add --quiet ../../.vrfdir 2>&1
+"$SRCDIR/src/vrfdir" add --quiet ../../.vrfdir 2>&1
 echo "exit value: $?"
 
 echo
 echo check, refresh and upgrade in dir/sub
 printf 'CCCC\n' | "$SRCDIR/tests/corrupt" c
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo ccccc > c
 rm ../b
-"$SRCDIR/vrfdir" refresh --quiet --dry-run ..
+"$SRCDIR/src/vrfdir" refresh --quiet --dry-run ..
 echo "exit value: $?"
-"$SRCDIR/vrfdir" refresh --quiet .
+"$SRCDIR/src/vrfdir" refresh --quiet .
 echo "exit value: $?"
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" info | grep '^Files'
+"$SRCDIR/src/vrfdir" info | grep '^Files'
 
 echo
 echo init refuses a repository inside the repository
-message=$("$SRCDIR/vrfdir" init 2>&1)
+message=$("$SRCDIR/src/vrfdir" init 2>&1)
 retval=$?
 # the name of the temporary directory is not the same every time, and
 # on Windows vrfdir prints it as 'C:\...'
@@ -79,7 +79,7 @@ ls -A
 
 echo
 echo scan works in the current directory
-"$SRCDIR/vrfdir" scan
+"$SRCDIR/src/vrfdir" scan
 
 # cleanup
 cd "$DATADIR" || exit 1

@@ -11,14 +11,14 @@ set -e
 cd "$DATADIR"
 
 # create simple repo
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo "test space"
 file_space='space foo'
 echo 1234567890 > "$file_space"
 # the modification time is in the checksum of manifest.json
 TZ=UTC0 touch -t 202601010000 "$file_space"
-"$SRCDIR/vrfdir" add --quiet "$file_space"
+"$SRCDIR/src/vrfdir" add --quiet "$file_space"
 echo
 
 # the md5sum command would take the name as an option
@@ -26,7 +26,7 @@ echo "test leading dash"
 file_dash='-dash'
 echo 3333333333 > "./$file_dash"
 TZ=UTC0 touch -t 202601010000 "./$file_dash"
-"$SRCDIR/vrfdir" add --quiet "./$file_dash"
+"$SRCDIR/src/vrfdir" add --quiet "./$file_dash"
 echo
 
 echo "test utf-8 character in subdir"
@@ -35,23 +35,23 @@ mkdir -p "$utf8_subdir"
 file_utf8_subdir=$utf8_subdir$(printf 'KEV\303\204TJUHLA')
 echo 2222222222 > "$file_utf8_subdir"
 TZ=UTC0 touch -t 202601010000 "$file_utf8_subdir"
-"$SRCDIR/vrfdir" add --quiet utf-8
+"$SRCDIR/src/vrfdir" add --quiet utf-8
 echo
 
 echo vrfdir info
-"$SRCDIR/vrfdir" info
+"$SRCDIR/src/vrfdir" info
 echo
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo
 
 # cleanup

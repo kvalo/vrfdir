@@ -11,25 +11,25 @@ with code in this repository.
 ## Overview
 
 vrfdir is a directory checksum verifier: a single-file Python 3 CLI
-(`vrfdir`, no `.py` extension). It uses only the standard library and
-hashes the files with `hashlib.file_digest()`, which needs Python 3.11
-or later. Do not add third-party dependencies. The checksums are the
-same as the `sha256sum` binary prints (`md5sum` for the old MD5
-checksums), the tests use them to check that.
+(`src/vrfdir`, no `.py` extension). It uses only the standard
+library and hashes the files with `hashlib.file_digest()`, which
+needs Python 3.11 or later. Do not add third-party dependencies. The
+checksums are the same as the `sha256sum` binary prints (`md5sum`
+for the old MD5 checksums), the tests use them to check that.
 
-`vrfdir-gui` is the graphical user interface, a single file too, with
-PySide6 (Qt 6) as its only dependency besides the standard library.
+`src/vrfdir-gui` is the graphical user interface, a single file too,
+with PySide6 (Qt 6) as its only dependency besides the standard library.
 It runs the `vrfdir` next to it with `--json` (docs/FORMAT.md) in a
-`QProcess` and reads every result from that output, never the
-repository or the data itself. It reads the output when Qt tells that
-there is some, nothing polls and there is no thread. The arguments of
-a `QProcess` are QStrings, which destroy the bytes of a name which is
-not valid UTF-8. So no file name goes on the command line: `add` and
+`QProcess` and reads every result from that output, never the repository
+or the data itself. It reads the output when Qt tells that there is
+some, nothing polls and there is no thread. The arguments of a
+`QProcess` are QStrings, which destroy the bytes of a name which is not
+valid UTF-8. So no file name goes on the command line: `add` and
 `refresh` get the names with `--files-from`, and the top directory of
-the repository is entered with `os.chdir()` around
-`QProcess.start()`, which the process inherits, never with
-`setWorkingDirectory()`. Locally PySide6 comes from the Debian
-package `python3-pyside6.qtwidgets`, never pip; CI may use pip.
+the repository is entered with `os.chdir()` around `QProcess.start()`,
+which the process inherits, never with `setWorkingDirectory()`. Locally
+PySide6 comes from the Debian package `python3-pyside6.qtwidgets`, never
+pip; CI may use pip.
 
 ## Commands
 
@@ -152,7 +152,7 @@ of this repository. It is available from
   system. Take it from the CI log and check that every line is the
   right behaviour, not only that it is what vrfdir printed.
 - Scripts work in `$DATADIR` (temporary directory), call
-  `$SRCDIR/vrfdir` and `$SRCDIR/tests/genbackupdata`, and remove
+  `$SRCDIR/src/vrfdir` and `$SRCDIR/tests/genbackupdata`, and remove
   `.vrfdir` and their data at the end.
 - manifest.json has the time of the save and of the add and the
   version of vrfdir. `./check` exports `VRFDIR_TEST_NOW` (seconds
@@ -184,7 +184,7 @@ of this repository. It is available from
   `tests/specs-unix/readonly.script` uses chmod and gets EACCES.
 - A repository which another vrfdir is changing is made with
   `$SRCDIR/tests/locked SCRIPT [ARGS...]`, which holds the lock of
-  `.vrfdir/lock` while it runs the Python script (`$SRCDIR/vrfdir`
+  `.vrfdir/lock` while it runs the Python script (`$SRCDIR/src/vrfdir`
   or `tests/inject-at`) in a process of its own. It works on every
   system, so the test goes to `tests/specs/`.
 - A failure of the system is made with
@@ -246,7 +246,7 @@ of this repository. It is available from
 above, which stay the place for the output and the exit codes of whole
 commands, signals, fault injection and unreadable files.
 
-- `vrfdir` has no `.py` extension, `tests/unit/conftest.py` loads it
+- `src/vrfdir` has no `.py` extension, `tests/unit/conftest.py` loads it
   and gives it to the tests as the `vrfdir` fixture.
 - Do not fake a platform (no patching of `sys.platform` or
   `CASE_INSENSITIVE`). Test the code of another system with
@@ -413,15 +413,18 @@ digits of the SHA-256 of the `vrfdir` script, so `git show` cannot
 resolve it. Hash the script at every commit instead:
 
     for c in $(git rev-list --all); do
-        h=$(git show $c:vrfdir | sha256sum | cut -c1-8)
+        h=$({ git show $c:src/vrfdir || git show $c:vrfdir; } 2>/dev/null |
+            sha256sum | cut -c1-8)
         [ "$h" = 1667ecd1 ] && git log --oneline -1 $c
     done
 
 Several commits can match, as a commit which does not touch `vrfdir`
 has the same hash as its parent. The oldest match is the commit which
-made that script. A commit which has no `vrfdir` at all prints an
-error, ignore it. If nothing matches, the build had local changes or
-is from a commit which is not in this repository (fetch first).
+made that script. Before the move to `src/` the script was `vrfdir`
+at the top level, hence the second `git show`. A commit which has no
+`vrfdir` at all hashes nothing, ignore it. If nothing matches, the
+build had local changes or is from a commit which is not in this
+repository (fetch first).
 
 ## Release process
 
@@ -481,8 +484,8 @@ like `v0.1.0`.
 4. Once the tag is on origin, ask, then create the GitHub release:
    save the `[X.Y.Z]` section of docs/CHANGELOG.md, without its
    heading, to a scratchpad file, and save the `vrfdir` and
-   `vrfdir-gui` scripts of the tag (`git show vX.Y.Z:vrfdir` and
-   `git show vX.Y.Z:vrfdir-gui`, executable) to scratchpad files of
+   `vrfdir-gui` scripts of the tag (`git show vX.Y.Z:src/vrfdir` and
+   `git show vX.Y.Z:src/vrfdir-gui`, executable) to scratchpad files of
    the same names, so that the assets are the same as the tagged
    commit. Run
    `gh release create vX.Y.Z --verify-tag --title "vrfdir vX.Y.Z"

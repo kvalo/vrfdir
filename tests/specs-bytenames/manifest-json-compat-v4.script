@@ -35,36 +35,36 @@ mkdir .vrfdir
 cp "$SRCDIR/tests/data/manifest-v4.json" .vrfdir/manifest.json
 
 echo vrfdir info
-"$SRCDIR/vrfdir" info | cat -v
+"$SRCDIR/src/vrfdir" info | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
-"$SRCDIR/vrfdir" info --machine-readable | grep -E '^(created|modified)'
+"$SRCDIR/src/vrfdir" info --machine-readable | grep -E '^(created|modified)'
 echo
 echo vrfdir status
-"$SRCDIR/vrfdir" status | cat -v
+"$SRCDIR/src/vrfdir" status | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo
 echo vrfdir list
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" list | cat -v
 echo
 echo sha256sum can verify the files with the export
-"$SRCDIR/vrfdir" export | sha256sum -c --quiet
+"$SRCDIR/src/vrfdir" export | sha256sum -c --quiet
 echo "exit value: ${PIPESTATUS[1]}"
 echo
 echo upgrade has nothing to upgrade
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 echo
 echo add has nothing to add
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 echo "exit value: $?"
 echo
 echo a file is corrupted
 printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo
 echo reading does not change the file, and a save which adds nothing

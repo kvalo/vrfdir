@@ -10,7 +10,7 @@
 cd "$DATADIR" || exit 1
 
 try_add() {
-    "$SRCDIR/vrfdir" add --quiet "$@"
+    "$SRCDIR/src/vrfdir" add --quiet "$@"
     retval=$?
 
     if [ $retval != 3 ]; then
@@ -18,7 +18,7 @@ try_add() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 
 echo missing file
@@ -36,7 +36,7 @@ try_add ''
 
 # nothing was added, not even the valid file given with the missing one
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a

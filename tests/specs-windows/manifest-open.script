@@ -22,14 +22,14 @@ held_open() {
 # the copies are outside of the repository
 mkdir repo
 cd repo || exit 1
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 a b
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 c
-"$SRCDIR/vrfdir" add --quiet c
+"$SRCDIR/src/vrfdir" add --quiet c
 
 # copy the files of .vrfdir, to compare with them later
 save() {
@@ -54,22 +54,22 @@ compare() {
 }
 
 echo status reads a manifest.json which is open
-held_open .vrfdir/manifest.json "$SRCDIR/vrfdir" status
+held_open .vrfdir/manifest.json "$SRCDIR/src/vrfdir" status
 
 echo add cannot replace a manifest.json which is open
 save
-held_open .vrfdir/manifest.json "$SRCDIR/vrfdir" add --quiet b
+held_open .vrfdir/manifest.json "$SRCDIR/src/vrfdir" add --quiet b
 compare
 
 echo add cannot replace a backup which is open
 save
-held_open .vrfdir/manifest.json.bak "$SRCDIR/vrfdir" add --quiet b
+held_open .vrfdir/manifest.json.bak "$SRCDIR/src/vrfdir" add --quiet b
 compare
 
 echo add works once the files are closed
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 cd .. || exit 1

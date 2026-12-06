@@ -13,7 +13,7 @@ echo aaaa > a
 
 for cmd in status check list export info 'add a'; do
     # shellcheck disable=SC2086
-    "$SRCDIR/vrfdir" $cmd 2> /dev/null
+    "$SRCDIR/src/vrfdir" $cmd 2> /dev/null
     retval=$?
 
     if [ $retval != 3 ]; then
@@ -22,7 +22,7 @@ for cmd in status check list export info 'add a'; do
 done
 
 # the error message
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 
 # cleanup
 rm -fr .vrfdir a

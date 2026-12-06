@@ -8,27 +8,27 @@ set -e
 
 cd "$DATADIR"
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo aaaa > a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 a b
 
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 
 # try to add the same file twice
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # make sure that we use exactly same format as sha256sum, the one of
 # Git for Windows marks the files with '*' as it reads them in binary
 # mode
-"$SRCDIR/vrfdir" export > 1.list
+"$SRCDIR/src/vrfdir" export > 1.list
 sha256sum a b | sed 's/ \*/  /' > 2.list
 
 if ! cmp 1.list 2.list; then

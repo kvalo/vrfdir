@@ -8,10 +8,10 @@ set -e
 
 cd "$DATADIR"
 
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" status
-"$SRCDIR/vrfdir" list
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" status
+"$SRCDIR/src/vrfdir" list
+"$SRCDIR/src/vrfdir" check --quiet
 
 # cleanup
 rm -fr .vrfdir

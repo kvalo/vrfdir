@@ -20,34 +20,34 @@ TZ=UTC0 touch -t 202601010000 b
 echo init refuses the old name
 mkdir .vrfdir
 echo '[{"version": 0, "files": {}}]' > .vrfdir/hashes.json
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo "exit value: $?"
 ls .vrfdir
 
 echo
 echo manifest.json is used when both exist
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 echo '[{"version": 0, "files": {}}]' > .vrfdir/hashes.json
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo the next write removes the old file
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 ls .vrfdir
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo
 echo the old file is damaged
 rm -fr .vrfdir
 mkdir .vrfdir
 echo '[{"version": 0, "files": ' > .vrfdir/hashes.json
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
 
 echo
 echo the old file is of a newer version
 echo '[{"version": 1, "files": {}}]' > .vrfdir/hashes.json
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
 
 # cleanup

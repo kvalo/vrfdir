@@ -12,7 +12,7 @@
 set -u
 
 SRCDIR=$(cd "$(dirname "$0")/.." && pwd)
-VRFDIR="$SRCDIR/vrfdir"
+VRFDIR="$SRCDIR/src/vrfdir"
 
 # so that the output does not depend on the real time or the version
 export VRFDIR_TEST_NOW=1767225600

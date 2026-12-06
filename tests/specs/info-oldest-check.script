@@ -15,34 +15,34 @@ DAY=86400
 # partial DAYS: a check which stops after one file
 partial() {
     VRFDIR_TEST_NOW=$((DAY0 + $1 * DAY)) \
-        "$SRCDIR/vrfdir" check --quiet --time-limit 0 || echo "exit $?"
-    "$SRCDIR/vrfdir" info | grep '^Oldest check'
+        "$SRCDIR/src/vrfdir" check --quiet --time-limit 0 || echo "exit $?"
+    "$SRCDIR/src/vrfdir" info | grep '^Oldest check'
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 for f in a b c; do
     echo "$f$f$f$f" > $f
 done
 TZ=UTC0 touch -t 202601010000 a b c
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 
 echo "--- after the add"
-"$SRCDIR/vrfdir" info | grep '^Oldest check'
+"$SRCDIR/src/vrfdir" info | grep '^Oldest check'
 
 echo "--- partial checks, one file each"
 partial 1
 partial 2
 echo "--- the last file is checked, the first one is the oldest"
 partial 3
-"$SRCDIR/vrfdir" info --machine-readable | grep '^oldest_check'
-"$SRCDIR/vrfdir" --json info | grep -o '"oldest_check":[^,]*'
+"$SRCDIR/src/vrfdir" info --machine-readable | grep '^oldest_check'
+"$SRCDIR/src/vrfdir" --json info | grep -o '"oldest_check":[^,]*'
 
 echo "--- a full check"
-VRFDIR_TEST_NOW=$((DAY0 + 5 * DAY)) "$SRCDIR/vrfdir" check --quiet
-"$SRCDIR/vrfdir" info | grep '^Oldest check'
+VRFDIR_TEST_NOW=$((DAY0 + 5 * DAY)) "$SRCDIR/src/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" info | grep '^Oldest check'
 
 echo "--- a damaged state.json: the add counts again"
 echo '{' > .vrfdir/state.json
-"$SRCDIR/vrfdir" info | grep '^Oldest check'
+"$SRCDIR/src/vrfdir" info | grep '^Oldest check'
 
 rm -fr .vrfdir a b c

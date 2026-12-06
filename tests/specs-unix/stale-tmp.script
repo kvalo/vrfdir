@@ -10,18 +10,18 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 
 echo write fails
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 c
 mkdir .vrfdir/manifest.json.tmp
-"$SRCDIR/vrfdir" add --quiet c
+"$SRCDIR/src/vrfdir" add --quiet c
 retval=$?
 
 if [ $retval != 3 ]; then
@@ -30,7 +30,7 @@ fi
 
 echo manifest.json is not changed
 rmdir .vrfdir/manifest.json.tmp
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b c

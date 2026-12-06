@@ -15,7 +15,7 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 nl=$'a\nb'
 cr=$'c\rd'
@@ -27,31 +27,31 @@ echo dddd > 'back\slash'
 echo eeee > 'back\nslash'
 # the modification time is in the checksum of manifest.json
 TZ=UTC0 touch -t 202601010000 "$nl" "$cr" "$fake" 'back\slash' 'back\nslash'
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 echo "exit value: $?"
 echo
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" list | cat -v
 echo
 
 echo vrfdir export
-"$SRCDIR/vrfdir" export | cat -v
+"$SRCDIR/src/vrfdir" export | cat -v
 echo
 
 # Only the exit value, how sha256sum -c prints such a name depends on
 # the version of coreutils.
 echo sha256sum -c accepts the exported names
-"$SRCDIR/vrfdir" export | sha256sum -c --quiet
+"$SRCDIR/src/vrfdir" export | sha256sum -c --quiet
 echo "exit value: ${PIPESTATUS[1]}"
 echo
 
 echo vrfdir info
-"$SRCDIR/vrfdir" info | cat -v
+"$SRCDIR/src/vrfdir" info | cat -v
 echo
 
 echo vrfdir status, nothing changed
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 echo
 
@@ -59,7 +59,7 @@ echo vrfdir status, a size changed and a file is deleted
 echo more >> "$nl"
 rm "$cr"
 echo ffff > $'new\nfile'
-"$SRCDIR/vrfdir" status | cat -v
+"$SRCDIR/src/vrfdir" status | cat -v
 echo
 
 echo vrfdir check, one file is changed and the sizes are the same
@@ -71,13 +71,13 @@ echo bbbb > "$cr"
 TZ=UTC0 touch -t 202601010000 "$nl" "$cr" "$fake" 'back\slash'
 rm $'new\nfile'
 printf 'AAAA\n' | "$SRCDIR/tests/corrupt" "$nl"
-"$SRCDIR/vrfdir" check --quiet | cat -v
+"$SRCDIR/src/vrfdir" check --quiet | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 
 echo the error messages have the name on one line
 chmod 000 "$fake"
-"$SRCDIR/vrfdir" check --quiet 2>&1 | cat -v
+"$SRCDIR/src/vrfdir" check --quiet 2>&1 | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 chmod 644 "$fake"
 

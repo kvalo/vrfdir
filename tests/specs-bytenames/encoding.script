@@ -19,7 +19,7 @@ set -o pipefail
 cd "$DATADIR"
 
 vrfdir_ascii() {
-    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/vrfdir" "$@"
+    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/src/vrfdir" "$@"
 }
 
 file_8859=$(printf 'iso8859-1: \xc4')
@@ -27,10 +27,10 @@ echo 1111111111 > "$file_8859"
 TZ=UTC0 touch -t 202601010000 "$file_8859"
 
 echo "add in utf-8"
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet "$file_8859"
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet "$file_8859"
 json_utf8=$(cat .vrfdir/manifest.json)
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" list | cat -v
 echo
 
 echo "verify in ascii"
@@ -50,13 +50,13 @@ fi
 echo
 
 echo "verify in utf-8"
-"$SRCDIR/vrfdir" status
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" status
+"$SRCDIR/src/vrfdir" check --quiet
 echo
 
 # the encoding of stdout must not change the bytes of the names
 echo "list with PYTHONIOENCODING"
-PYTHONIOENCODING=utf-16 "$SRCDIR/vrfdir" list | cat -v
+PYTHONIOENCODING=utf-16 "$SRCDIR/src/vrfdir" list | cat -v
 
 # cleanup
 rm -fr .vrfdir "$file_8859"

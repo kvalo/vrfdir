@@ -11,24 +11,24 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 a b
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo stale file, list warns but works
 echo garbage > .vrfdir/manifest.json.tmp
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo next write replaces the stale file
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 ls .vrfdir
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo stale temporary file of the backup, list warns but works
 echo garbage > .vrfdir/manifest.json.bak.tmp
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 rm .vrfdir/manifest.json.bak.tmp
 
 # cleanup

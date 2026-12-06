@@ -14,7 +14,7 @@ run() {
     expected=$1
     shift
     echo "vrfdir $*"
-    "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/src/vrfdir" "$@"
     retval=$?
 
     if [ $retval != "$expected" ]; then
@@ -22,12 +22,12 @@ run() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 for f in a b c d; do
     echo "$f$f$f$f" > $f
 done
 TZ=UTC0 touch -t 202601010000 a b c d
-"$SRCDIR/vrfdir" add --quiet a b c d
+"$SRCDIR/src/vrfdir" add --quiet a b c d
 
 echo
 echo the time limit

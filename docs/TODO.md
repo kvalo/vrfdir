@@ -99,7 +99,7 @@ Open questions, the tools have not been chosen yet:
   library project.
 - The script has no `.py` extension and is not a module. It needs
   to become a module (or be installed as a script file) for an
-  entry point to work, and the tests call `$SRCDIR/vrfdir`
+  entry point to work, and the tests call `$SRCDIR/src/vrfdir`
   directly, so they must keep working.
 - Where the version comes from. The release version is `VERSION` in
   the script, it must stay the only place (`MANIFEST_VERSION` is the

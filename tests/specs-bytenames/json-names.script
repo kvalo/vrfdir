@@ -17,7 +17,7 @@ set -o pipefail
 cd "$DATADIR"
 
 vrfdir_ascii() {
-    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/vrfdir" "$@"
+    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/src/vrfdir" "$@"
 }
 
 progress() {
@@ -32,18 +32,18 @@ for f in "$file_8859" "$file_utf8" "$file_newline"; do
     TZ=UTC0 touch -t 202601010000 "$f"
 done
 
-"$SRCDIR/vrfdir" -j init
+"$SRCDIR/src/vrfdir" -j init
 echo "status in utf-8"
-"$SRCDIR/vrfdir" -j status || true
+"$SRCDIR/src/vrfdir" -j status || true
 echo "status in ascii"
 vrfdir_ascii -j status || true
 echo "add in ascii"
 vrfdir_ascii -j add . | progress
 echo "list in utf-8"
-"$SRCDIR/vrfdir" -j list
+"$SRCDIR/src/vrfdir" -j list
 echo "scan in utf-8"
-"$SRCDIR/vrfdir" -j scan
+"$SRCDIR/src/vrfdir" -j scan
 echo "a path which has no added files"
-"$SRCDIR/vrfdir" -j refresh "$(printf 'no\xff')" || true
+"$SRCDIR/src/vrfdir" -j refresh "$(printf 'no\xff')" || true
 
 rm -rf .vrfdir -- "$file_8859" "$file_utf8" "$file_newline"

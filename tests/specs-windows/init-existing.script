@@ -19,7 +19,7 @@ cd "$DATADIR" || exit 1
 echo no permission to the directory
 mkdir locked
 MSYS2_ARG_CONV_EXCL='*' icacls locked /deny "$USERNAME:(AD)" > /dev/null
-(cd locked && "$SRCDIR/tests/unprivileged" "$SRCDIR/vrfdir" init)
+(cd locked && "$SRCDIR/tests/unprivileged" "$SRCDIR/src/vrfdir" init)
 retval=$?
 
 if [ $retval != 3 ]; then

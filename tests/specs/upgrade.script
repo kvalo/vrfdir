@@ -38,28 +38,28 @@ TZ=UTC0 touch -t 202601010000 dir/c
 TZ=UTC0 touch -t 202601010000 empty
 
 echo nothing to upgrade in a new repository
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a b dir empty
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a b dir empty
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo
 echo all the files are upgraded
 mkdir -p .vrfdir
 make_v1 a b dir/c empty
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" list
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" export | sha256sum -c --quiet
+"$SRCDIR/src/vrfdir" export | sha256sum -c --quiet
 echo "exit value: ${PIPESTATUS[1]}"
 
 echo
 echo a second upgrade has nothing to upgrade and does not write
 cp .vrfdir/manifest.json manifest.before
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 cmp manifest.before .vrfdir/manifest.json
 rm manifest.before
@@ -71,11 +71,11 @@ echo xxxx > a
 TZ=UTC0 touch -t 202601010000 a
 echo yyyyyy > b
 TZ=UTC0 touch -t 202601010000 b
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo the changed files are still found by check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo
@@ -86,9 +86,9 @@ echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 make_v1 a b dir/c empty
 rm b
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 
@@ -96,9 +96,9 @@ echo
 echo a file which cannot be read is an error and the others are upgraded
 make_v1 a b dir/c empty
 "$SRCDIR/tests/unreadable" b
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 "$SRCDIR/tests/unreadable" --undo b
 
 echo
@@ -107,7 +107,7 @@ make_v1 a b dir/c empty
 echo xxxx > a
 TZ=UTC0 touch -t 202601010000 a
 "$SRCDIR/tests/unreadable" b
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/tests/unreadable" --undo b
 echo aaaa > a
@@ -118,41 +118,41 @@ echo a name outside of the directory is not read, also if the file exists
 echo cccc > ../outside
 make_v1 a b
 sed -i 's|{"a"|{"../outside": {"md5sum": "b26795c69684a7c9cc4a94ff70a95b71", "size": 5}, "a"|' .vrfdir/manifest.json
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 rm ../outside
 echo export does not work while it has the MD5 checksum
-"$SRCDIR/vrfdir" export 2>&1
+"$SRCDIR/src/vrfdir" export 2>&1
 echo "exit value: $?"
 
 echo
 echo progress is shown without --quiet and ends with a line
 make_v1 a b
-"$SRCDIR/vrfdir" upgrade | tr '\r' '\n' | tail -n 2 | grep -c 'upgraded to SHA-256'
+"$SRCDIR/src/vrfdir" upgrade | tr '\r' '\n' | tail -n 2 | grep -c 'upgraded to SHA-256'
 
 echo
 echo interrupted, the files upgraded so far are saved
 make_v1 a b dir/c empty
-"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo the next upgrade continues
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo
 # the modification times are stored before the first file is read
 echo interrupted before the first file is done, the times are saved
 make_v1 a b dir/c empty
-"$SRCDIR/tests/sigint-at" 1 "$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/tests/sigint-at" 1 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "files with a modification time: $(grep -c '"mtime"' .vrfdir/manifest.json)"
 echo again, now nothing is saved
 cp .vrfdir/manifest.json manifest.before
-"$SRCDIR/tests/sigint-at" 1 "$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/tests/sigint-at" 1 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 cmp manifest.before .vrfdir/manifest.json
 rm manifest.before
@@ -162,18 +162,18 @@ echo a repository without MD5 checksums is converted to the latest format
 rm -fr .vrfdir
 mkdir .vrfdir
 echo '[{"version": 1, "files": {}}]' > .vrfdir/manifest.json
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 cat .vrfdir/manifest.json
 echo the old name is removed
 rm -f .vrfdir/manifest.json
 echo '[{"version": 0, "files": {}}]' > .vrfdir/hashes.json
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 ls .vrfdir
 cat .vrfdir/manifest.json
 echo and the next upgrade does not write
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 
 echo
@@ -181,24 +181,24 @@ echo a file without a modification time which is deleted is not upgraded
 printf '[{"version": 2, "files": {"a": {"checksum": "sha256:%s", "size": 5}, "gone": {"checksum": "sha256:%s", "size": 5}}}]\n' \
     "$(sha256sum a | cut -d' ' -f1)" "$(sha256sum a | cut -d' ' -f1)" \
     > .vrfdir/manifest.json
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 echo "files with a modification time: $(grep -c '"mtime"' .vrfdir/manifest.json)"
 echo the next upgrade has only the deleted file left
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 
 echo
 echo no repository
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 
 echo
 echo wrong command line
-"$SRCDIR/vrfdir" upgrade --no-such-option 2> /dev/null
+"$SRCDIR/src/vrfdir" upgrade --no-such-option 2> /dev/null
 echo "exit value: $?"
-"$SRCDIR/vrfdir" upgrade a 2> /dev/null
+"$SRCDIR/src/vrfdir" upgrade a 2> /dev/null
 echo "exit value: $?"
 
 # cleanup

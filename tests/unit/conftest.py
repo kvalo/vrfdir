@@ -32,7 +32,7 @@ def load_script(name, path):
 
 
 def load_vrfdir():
-    module = load_script('vrfdir', os.path.join(SRCDIR, 'vrfdir'))
+    module = load_script('vrfdir', os.path.join(SRCDIR, 'src', 'vrfdir'))
 
     # main() sets this, the functions which log need it
     module.logger = logging.getLogger('vrfdir')
@@ -71,4 +71,4 @@ def vrfdir_gui():
     pytest.importorskip('PySide6.QtWidgets')
     os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
-    return load_script('vrfdir_gui', os.path.join(SRCDIR, 'vrfdir-gui'))
+    return load_script('vrfdir_gui', os.path.join(SRCDIR, 'src', 'vrfdir-gui'))

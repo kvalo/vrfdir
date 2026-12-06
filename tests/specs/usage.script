@@ -11,7 +11,7 @@ cd "$DATADIR" || exit 1
 # usage ARGS...
 usage() {
     echo "vrfdir $*"
-    "$SRCDIR/vrfdir" "$@" > stdout.txt 2> stderr.txt
+    "$SRCDIR/src/vrfdir" "$@" > stdout.txt 2> stderr.txt
     retval=$?
     if [ $retval != 64 ]; then
         echo Wrong exit value: $retval
@@ -22,10 +22,10 @@ usage() {
     grep -v '^usage:' stderr.txt >&2
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 usage init foo
 usage status foo
@@ -42,7 +42,7 @@ usage --no-such-option list
 
 # the repository is not changed
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a stdout.txt stderr.txt

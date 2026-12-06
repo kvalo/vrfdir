@@ -15,11 +15,11 @@ cd "$DATADIR" || exit 1
 
 # run vrfdir and print its exit value
 run() {
-    "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/src/vrfdir" "$@"
     echo "exit value: $?"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
@@ -33,7 +33,7 @@ echo ffff > dir/f
 TZ=UTC0 touch -t 202601010000 dir/f
 echo gggg > dir/sub/g
 TZ=UTC0 touch -t 202601010000 dir/sub/g
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 
 echo nothing to refresh
 run refresh --quiet .
@@ -67,7 +67,7 @@ run refresh --quiet .
 run status
 
 echo the checksum of a refreshed file is the one sha256sum prints
-"$SRCDIR/vrfdir" export | grep ' b$'
+"$SRCDIR/src/vrfdir" export | grep ' b$'
 # sha256sum of Windows prints the marker of the binary mode
 sha256sum b | sed 's/ \*/  /'
 
@@ -79,7 +79,7 @@ rm dir/sub/g
 rmdir dir/sub
 rm e
 run refresh --quiet dir/sub e
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo a path which cannot be refreshed changes nothing
 rm b
@@ -97,19 +97,19 @@ echo hhhh > h
 TZ=UTC0 touch -t 202601010000 h
 echo iiii > i
 TZ=UTC0 touch -t 202601010000 i
-"$SRCDIR/vrfdir" add --quiet h i
+"$SRCDIR/src/vrfdir" add --quiet h i
 echo bigger > h
 TZ=UTC0 touch -t 202601010000 h
 rm i
 "$SRCDIR/tests/unreadable" h
 run refresh .
 "$SRCDIR/tests/unreadable" --undo h
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo a failure while a file is hashed
-"$SRCDIR/tests/inject-at" eio-hash 1 "$SRCDIR/vrfdir" refresh --quiet h
+"$SRCDIR/tests/inject-at" eio-hash 1 "$SRCDIR/src/vrfdir" refresh --quiet h
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo an MD5 checksum of a refreshed file becomes SHA-256
 rm -r .vrfdir
@@ -119,8 +119,8 @@ echo '[{"version": 2, "files": {"a": {"checksum": "md5:e5828c564f71fea3a12dde8bd
 echo bigger > a
 TZ=UTC0 touch -t 202601010000 a
 run refresh --quiet a
-"$SRCDIR/vrfdir" list
-"$SRCDIR/vrfdir" info --machine-readable | grep '^version='
+"$SRCDIR/src/vrfdir" list
+"$SRCDIR/src/vrfdir" info --machine-readable | grep '^version='
 
 echo a repository without the files
 rm -r .vrfdir

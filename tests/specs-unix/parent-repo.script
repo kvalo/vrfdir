@@ -11,10 +11,10 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 mkdir gone
 echo a removed current directory
-(cd gone && rmdir ../gone && "$SRCDIR/vrfdir" status)
+(cd gone && rmdir ../gone && "$SRCDIR/src/vrfdir" status)
 echo "exit value: $?"
 
 # cleanup

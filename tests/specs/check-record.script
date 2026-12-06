@@ -26,42 +26,42 @@ run() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 for f in a b c; do
     echo "$f$f$f$f" > $f
 done
 TZ=UTC0 touch -t 202601010000 a b c
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 
 echo
 echo before any check
-"$SRCDIR/vrfdir" info | tail -n 2
+"$SRCDIR/src/vrfdir" info | tail -n 2
 
 echo
 echo a partial check
-run 0 1 "$SRCDIR/vrfdir" check --quiet --time-limit 0
-"$SRCDIR/vrfdir" info | tail -n 2
+run 0 1 "$SRCDIR/src/vrfdir" check --quiet --time-limit 0
+"$SRCDIR/src/vrfdir" info | tail -n 2
 
 echo
 echo a full check, the partial one stays
-run 0 2 "$SRCDIR/vrfdir" check --quiet
-"$SRCDIR/vrfdir" info | tail -n 2
-"$SRCDIR/vrfdir" info --machine-readable | tail -n 4
+run 0 2 "$SRCDIR/src/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" info | tail -n 2
+"$SRCDIR/src/vrfdir" info --machine-readable | tail -n 4
 
 echo
 echo an interrupted check records nothing
-run 130 3 "$SRCDIR/tests/sigint-at" 2 "$SRCDIR/vrfdir" check --quiet
-"$SRCDIR/vrfdir" info | tail -n 2
+run 130 3 "$SRCDIR/tests/sigint-at" 2 "$SRCDIR/src/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" info | tail -n 2
 
 echo
 echo a check which finds corruption is recorded
 printf 'xxxx\n' | "$SRCDIR/tests/corrupt" b
-run 2 4 "$SRCDIR/vrfdir" check --quiet
-"$SRCDIR/vrfdir" info | tail -n 2
+run 2 4 "$SRCDIR/src/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" info | tail -n 2
 
 echo
 echo a damaged state.json is not an error, there is only no record
 echo '{' > .vrfdir/state.json
-"$SRCDIR/vrfdir" info 2>&1 | tail -n 2
+"$SRCDIR/src/vrfdir" info 2>&1 | tail -n 2
 
 rm -fr .vrfdir a b c

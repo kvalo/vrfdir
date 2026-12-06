@@ -16,7 +16,7 @@
 
 cd "$DATADIR" || exit 1
 
-vrfdir_win=$(cygpath -w "$SRCDIR/vrfdir")
+vrfdir_win=$(cygpath -w "$SRCDIR/src/vrfdir")
 
 # cmd cannot be given the arguments safely on its command line from
 # sh, a batch file passes them on as they are

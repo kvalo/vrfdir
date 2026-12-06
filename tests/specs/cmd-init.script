@@ -10,11 +10,11 @@ cd "$DATADIR"
 
 echo .vrfdir without manifest.json
 mkdir .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo
 
 # cleanup

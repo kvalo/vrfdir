@@ -14,7 +14,7 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 # the same character as one code point and as two
 nfc=$(printf '\xc3\xa4')
@@ -23,18 +23,18 @@ echo nfc > "$nfc"
 TZ=UTC0 touch -t 202601010000 "$nfc"
 
 echo add with the other form
-"$SRCDIR/vrfdir" add --quiet "$nfd"
+"$SRCDIR/src/vrfdir" add --quiet "$nfd"
 echo "exit value: $?"
 
 echo add with the form of the disk
-"$SRCDIR/vrfdir" add --quiet "$nfc"
+"$SRCDIR/src/vrfdir" add --quiet "$nfc"
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" list | cat -v
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 # cleanup

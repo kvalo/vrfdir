@@ -10,16 +10,16 @@ cd "$DATADIR"
 
 # The help text depends on the Python version so it is not compared,
 # only that printing it does not fail.
-"$SRCDIR/vrfdir" --help > /dev/null
+"$SRCDIR/src/vrfdir" --help > /dev/null
 
 for cmd in init add refresh status check list export info scan; do
-    "$SRCDIR/vrfdir" "$cmd" --help > /dev/null
+    "$SRCDIR/src/vrfdir" "$cmd" --help > /dev/null
 done
 
 # every command has to be in the list of the commands with a
 # description
 for cmd in init add refresh status check list export info scan; do
-    "$SRCDIR/vrfdir" --help | grep -q "^    $cmd  *[a-z]" ||
+    "$SRCDIR/src/vrfdir" --help | grep -q "^    $cmd  *[a-z]" ||
         echo "no help for $cmd"
 done
 

@@ -19,7 +19,7 @@ inject() {
     n=$2
     expected=$3
     shift 3
-    "$SRCDIR/tests/inject-at" "$kind" "$n" "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/tests/inject-at" "$kind" "$n" "$SRCDIR/src/vrfdir" "$@"
     retval=$?
     if [ $retval != "$expected" ]; then
         echo Wrong exit value: $retval
@@ -31,18 +31,18 @@ list_backup() {
     echo vrfdir list of the backup
     mkdir -p backup/.vrfdir
     cp .vrfdir/manifest.json.bak backup/.vrfdir/manifest.json
-    (cd backup && "$SRCDIR/vrfdir" list)
+    (cd backup && "$SRCDIR/src/vrfdir" list)
     rm -r backup
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 c
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 
 echo check: disk error on the second file, the others are still checked
 inject eio-hash 2 3 check --quiet
@@ -54,43 +54,43 @@ printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
 
 echo add: disk error on the second file, the others are saved
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 inject eio-hash 2 3 add --quiet a b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo add: the second file is deleted after it was found
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 inject enoent-stat 2 3 add --quiet a b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo add: the first file is deleted just before it is hashed
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 inject enoent-open 1 3 add --quiet a b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # The size and the checksum have to be of the same content, a file
 # which another program writes while it is read is not added.
 echo add: the second file is written while it is read, the others are saved
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 inject append-hash 2 3 add --quiet a b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 
 echo refresh: the file is written while it is read, the old entry is kept
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo bbbbbb > b
 TZ=UTC0 touch -t 202601010000 b
 inject append-hash 1 3 refresh --quiet b
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 
@@ -101,11 +101,11 @@ TZ=UTC0 touch -t 202601010000 b
 # the version before it and not a copy of manifest.json.
 echo add: full disk when saving the backup, nothing is saved
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 inject enospc-fsync 1 3 add --quiet b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
 list_backup
@@ -113,7 +113,7 @@ list_backup
 echo add: full disk when saving, nothing is saved, the backup is kept
 inject enospc-fsync 2 3 add --quiet b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
 list_backup
@@ -121,7 +121,7 @@ list_backup
 echo add: the backup does not read back as written, nothing is saved
 inject corrupt-fsync 1 3 add --quiet b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
 list_backup
@@ -129,7 +129,7 @@ list_backup
 echo add: manifest.json does not read back as written, nothing is saved
 inject corrupt-fsync 2 3 add --quiet b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
 list_backup
@@ -146,19 +146,19 @@ mkdir init
 ls -A init/.vrfdir
 rm -r init
 
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 
 # add reads the directory twice, first to compare the added files
 echo add: Ctrl-C when the added files are compared, the repository is intact
 inject sigint-scandir 1 130 add --quiet .
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo add: Ctrl-C when the directory is read, the repository is intact
 inject sigint-scandir 2 130 add --quiet .
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # Ctrl-C is held while the repository is saved, so that it is never
 # half saved: manifest.json and its backup are both replaced, there
@@ -166,28 +166,28 @@ echo vrfdir list
 echo add: Ctrl-C when saving manifest.json, the save is finished first
 inject sigint-replace 1 130 add --quiet b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
 list_backup
 
 # only a is added again, b and c are added below
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo add: Ctrl-C when saving the backup, the save is finished first
 inject sigint-replace 2 130 add --quiet b c
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo ls .vrfdir
 ls .vrfdir
 list_backup
 
 # only a is added again, for the tests below
 rm -fr .vrfdir
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo status: Ctrl-C when the directory is read
 inject sigint-scandir 1 130 status
@@ -205,8 +205,8 @@ head -n 1 stderr.txt >&2
 # Only one file is left, so that the Nth question is for it whatever
 # the order in the directory is.
 rm -fr .vrfdir b c stderr.txt
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo status: the added file is deleted after it was found
 inject enoent-stat 1 1 status
@@ -238,7 +238,7 @@ echo dddd > d
 TZ=UTC0 touch -t 202601010000 d
 inject enolck-lock 1 0 add --quiet d
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # A command which only reads takes the lock for a moment to see if a
 # writer is active. A lock which fails is not a writer, so status

@@ -109,7 +109,7 @@ def test_changelog_matches_version(vrfdir):
 # vrfdir-gui is released with vrfdir, read here so that it is tested
 # also without PySide6
 def test_version_of_the_gui(vrfdir):
-    with open('%s/vrfdir-gui' % SRCDIR) as f:
+    with open('%s/src/vrfdir-gui' % SRCDIR) as f:
         versions = re.findall(r"^VERSION = '([^']*)'$", f.read(),
                               re.MULTILINE)
 
@@ -117,7 +117,7 @@ def test_version_of_the_gui(vrfdir):
 
 
 def exit_calls():
-    with open('%s/vrfdir' % SRCDIR) as f:
+    with open('%s/src/vrfdir' % SRCDIR) as f:
         tree = ast.parse(f.read())
 
     for node in ast.walk(tree):

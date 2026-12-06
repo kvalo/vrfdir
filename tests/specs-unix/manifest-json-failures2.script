@@ -11,7 +11,7 @@ cd "$DATADIR" || exit 1
 every_command() {
     for cmd in status check list export info 'add a'; do
         # shellcheck disable=SC2086
-        "$SRCDIR/vrfdir" $cmd
+        "$SRCDIR/src/vrfdir" $cmd
         retval=$?
         if [ $retval != 3 ]; then
             echo "$cmd: Wrong exit value: $retval"

@@ -54,7 +54,7 @@ make_v1() {
 mkdir data
 cd data || exit 1
 
-V="$SRCDIR/vrfdir"
+V="$SRCDIR/src/vrfdir"
 
 echo aaaa > a
 echo bbbb > b

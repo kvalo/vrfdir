@@ -11,7 +11,7 @@
 cd "$DATADIR" || exit 1
 
 check_status() {
-    "$SRCDIR/vrfdir" status
+    "$SRCDIR/src/vrfdir" status
     retval=$?
 
     if [ $retval != 3 ]; then
@@ -32,9 +32,9 @@ echo aaaa > 'back\slash'
 cat > .vrfdir/manifest.json << 'EOF'
 [{"version": 1, "files": {"back\\slash": {"md5sum": "\\e5828c564f71fea3a12dde8bd5d27063", "size": 5}}}]
 EOF
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 rm 'back\slash'
 
 # cleanup

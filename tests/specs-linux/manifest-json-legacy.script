@@ -15,13 +15,13 @@ echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 
 echo the old file cannot be removed
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" add --quiet a
 mkdir .vrfdir/hashes.json
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
 ls .vrfdir
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b

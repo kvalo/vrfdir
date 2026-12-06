@@ -15,7 +15,7 @@ cd "$DATADIR" || exit 1
 
 # usage ARGS...
 usage() {
-    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/vrfdir" "$@" \
+    LC_ALL=C PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 "$SRCDIR/src/vrfdir" "$@" \
         > stdout.txt 2> stderr.txt
     retval=$?
     if [ $retval != 64 ]; then

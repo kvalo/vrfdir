@@ -12,7 +12,7 @@ cd "$DATADIR" || exit 1
 interrupted() {
     n=$1
     shift
-    "$SRCDIR/tests/sigint-at" "$n" "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/tests/sigint-at" "$n" "$SRCDIR/src/vrfdir" "$@"
     retval=$?
 
     if [ $retval != 130 ]; then
@@ -20,7 +20,7 @@ interrupted() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
@@ -32,15 +32,15 @@ TZ=UTC0 touch -t 202601010000 d
 
 echo add interrupted on the third file, the first two are saved
 interrupted 3 add --quiet a b c
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo add can continue from there
-"$SRCDIR/vrfdir" add --quiet c
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" add --quiet c
+"$SRCDIR/src/vrfdir" list
 
 echo add interrupted on the first file
 interrupted 1 add d
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo check interrupted
 interrupted 2 check --quiet
@@ -49,7 +49,7 @@ echo check interrupted on the first file
 interrupted 1 check
 
 echo the hook must be reached
-"$SRCDIR/tests/sigint-at" 9 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/tests/sigint-at" 9 "$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 if [ $retval != 70 ]; then
@@ -69,17 +69,17 @@ echo bigger > b
 TZ=UTC0 touch -t 202601010000 b
 rm c
 interrupted 2 refresh --quiet .
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo refresh can continue from there
-"$SRCDIR/vrfdir" refresh --quiet .
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" refresh --quiet .
+"$SRCDIR/src/vrfdir" list
 
 echo refresh interrupted on the first file, nothing to save
 echo much bigger > b
 TZ=UTC0 touch -t 202601010000 b
 interrupted 1 refresh --quiet .
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b c d

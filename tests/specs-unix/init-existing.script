@@ -13,7 +13,7 @@ cd "$DATADIR" || exit 1
 
 echo .vrfdir is a dangling symbolic link
 ln -s no-such-directory .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 retval=$?
 
 if [ $retval != 3 ]; then
@@ -25,7 +25,7 @@ echo no permission to the directory
 rm -f .vrfdir
 mkdir locked
 chmod 555 locked
-(cd locked && "$SRCDIR/vrfdir" init)
+(cd locked && "$SRCDIR/src/vrfdir" init)
 retval=$?
 
 if [ $retval != 3 ]; then

@@ -32,23 +32,23 @@ cat > .vrfdir/manifest.json << 'EOF'
 EOF
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo add another file
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo check stops at a deleted file and still warns of them
 mv a a.saved
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 mv a.saved a
 
@@ -57,12 +57,12 @@ grep -o '"[^"]*": {"checksum"' .vrfdir/manifest.json | LC_ALL=C sort
 
 echo refresh does not remove them
 rm a
-"$SRCDIR/vrfdir" refresh --quiet .
+"$SRCDIR/src/vrfdir" refresh --quiet .
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo a directory with only them has no added files for refresh
-"$SRCDIR/vrfdir" refresh --quiet dir
+"$SRCDIR/src/vrfdir" refresh --quiet dir
 echo "exit value: $?"
 
 # A foreign file cannot be read here, so upgrade cannot replace its
@@ -80,15 +80,15 @@ cat > .vrfdir/manifest.json << 'EOF'
 EOF
 
 echo vrfdir info
-"$SRCDIR/vrfdir" info
+"$SRCDIR/src/vrfdir" info
 echo "exit value: $?"
 
 echo vrfdir upgrade
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b

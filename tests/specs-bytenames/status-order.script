@@ -15,7 +15,7 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 for name in a "$(printf '\xff')" "$(printf '\xef\xbc\xa1')"; do
     echo "$name" > "$name"
@@ -23,7 +23,7 @@ done
 
 echo vrfdir status
 # cat -v shows the byte which is not valid UTF-8
-"$SRCDIR/vrfdir" status | cat -v
+"$SRCDIR/src/vrfdir" status | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 
 # cleanup

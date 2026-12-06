@@ -10,31 +10,31 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 mkdir dir
 echo aaaa > dir/a
 TZ=UTC0 touch -t 202601010000 dir/a
 python3 -c 'import _winapi, os; _winapi.CreateJunction(os.path.abspath("dir"), "junction")'
 
 echo add everything
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 echo "exit value: $?"
 
 echo the junction given on the command line is refused
-"$SRCDIR/vrfdir" add --quiet junction
+"$SRCDIR/src/vrfdir" add --quiet junction
 echo "exit value: $?"
-"$SRCDIR/vrfdir" add --quiet junction/a
+"$SRCDIR/src/vrfdir" add --quiet junction/a
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 # Remove the junction itself first, so that nothing goes through it to

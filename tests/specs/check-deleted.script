@@ -9,13 +9,13 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
 
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 
 rm a
 echo bbbbbbbb > b
@@ -23,7 +23,7 @@ echo bbbbbbbb > b
 # same size, different content, but this is not checked
 echo dddd > c
 
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 if [ $retval != 1 ]; then

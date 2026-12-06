@@ -27,13 +27,13 @@ echo
 
 # only the number of the files is printed
 echo vrfdir scan
-"$SRCDIR/vrfdir" scan
+"$SRCDIR/src/vrfdir" scan
 echo
 
 # the files in .vrfdir are not counted
 echo vrfdir scan with a repository
-"$SRCDIR/vrfdir" init
-"$SRCDIR/vrfdir" scan
+"$SRCDIR/src/vrfdir" init
+"$SRCDIR/src/vrfdir" scan
 echo
 
 # cleanup

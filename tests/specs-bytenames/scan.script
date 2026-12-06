@@ -45,7 +45,7 @@ echo
 
 # cat -v shows the bytes which are not valid UTF-8
 echo vrfdir scan
-"$SRCDIR/vrfdir" scan | cat -v
+"$SRCDIR/src/vrfdir" scan | cat -v
 echo
 
 # cleanup

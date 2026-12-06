@@ -9,12 +9,12 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 # a known modification time for the damage below
 TZ=UTC0 touch -t 202601010000 a b
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 cp .vrfdir/manifest.json good.json
 
 # damage 'sed expression': change good.json and run status
@@ -23,7 +23,7 @@ damage() {
     if cmp -s .vrfdir/manifest.json good.json; then
         echo The manifest did not change
     fi
-    "$SRCDIR/vrfdir" status
+    "$SRCDIR/src/vrfdir" status
     echo "exit value: $?"
 }
 
@@ -55,18 +55,18 @@ damage 's/"version": 4/"version": 3/'
 
 echo every command stops, check does not blame the file
 damage 's/sha256:11a77c3d/sha256:11a77c3e/'
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
-"$SRCDIR/vrfdir" export
+"$SRCDIR/src/vrfdir" export
 echo "exit value: $?"
-"$SRCDIR/vrfdir" info
+"$SRCDIR/src/vrfdir" info
 echo "exit value: $?"
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 echo cccc > c
-"$SRCDIR/vrfdir" add --quiet c
+"$SRCDIR/src/vrfdir" add --quiet c
 echo "exit value: $?"
 
 echo add does not overwrite the damaged manifest
@@ -75,7 +75,7 @@ echo "exit value: $?"
 
 echo the formatting of the JSON does not matter
 tr ' ' '\n' < good.json > .vrfdir/manifest.json
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 # cleanup

@@ -33,17 +33,17 @@ invalid=$(printf 'x\377y')
 utf8=$(printf 'x\303\244y')
 
 echo "invalid bytes"
-usage "$SRCDIR/vrfdir" "$invalid"
-usage "$SRCDIR/vrfdir" init "$invalid"
-usage "$SRCDIR/vrfdir" list "--$invalid"
-usage "$SRCDIR/vrfdir" check --time-limit "$invalid"
+usage "$SRCDIR/src/vrfdir" "$invalid"
+usage "$SRCDIR/src/vrfdir" init "$invalid"
+usage "$SRCDIR/src/vrfdir" list "--$invalid"
+usage "$SRCDIR/src/vrfdir" check --time-limit "$invalid"
 
 echo "utf-8 in utf-8"
-usage "$SRCDIR/vrfdir" "$utf8"
-usage "$SRCDIR/vrfdir" check --time-limit "$utf8"
+usage "$SRCDIR/src/vrfdir" "$utf8"
+usage "$SRCDIR/src/vrfdir" check --time-limit "$utf8"
 
 echo "a backslash is not an escape"
-usage "$SRCDIR/vrfdir" 'x\udcffy'
+usage "$SRCDIR/src/vrfdir" 'x\udcffy'
 
 # cleanup
 rm -f stdout.txt stderr.txt

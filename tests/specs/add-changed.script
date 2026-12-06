@@ -14,18 +14,18 @@ cd "$DATADIR" || exit 1
 
 # run vrfdir and print its exit value
 run() {
-    "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/src/vrfdir" "$@"
     echo "exit value: $?"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
 echo eeee > e
 mkdir dir
 TZ=UTC0 touch -t 202601010000 a b c e dir
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 
 echo a new file is added while nothing has changed
 echo nnnn > dir/n
@@ -50,16 +50,16 @@ TZ=UTC0 touch -t 202601010000 dir/p
 echo the changes outside of the path stop add
 run add --quiet dir
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo the same with a file
 run add --quiet dir/p
 
 echo after refresh the file is added
-"$SRCDIR/vrfdir" refresh --quiet . > /dev/null
+"$SRCDIR/src/vrfdir" refresh --quiet . > /dev/null
 run add --quiet dir/p
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b c e dir

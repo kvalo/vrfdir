@@ -32,15 +32,15 @@ PySide6` elsewhere. vrfdir itself never needs it.
 
 ## Installation
 
-Copy the `vrfdir` file to a directory in your `PATH`, or run it
-straight from a clone of this repository.
+Copy the `vrfdir` file from `src/` to a directory in your `PATH`, or
+run it straight from a clone of this repository.
 
 ### Windows
 
 Windows does not run a file without an extension, start vrfdir with
 the Python launcher:
 
-    C:\data\photos> py C:\path\to\vrfdir status
+    C:\data\photos> py C:\path\to\src\vrfdir status
 
 The rest of this document applies as it is, with these differences:
 

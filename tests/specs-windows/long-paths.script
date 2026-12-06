@@ -53,7 +53,7 @@ run() {
     fi
     shift 5
 
-    "$SRCDIR/vrfdir" "$@" > ../out 2> ../err
+    "$SRCDIR/src/vrfdir" "$@" > ../out 2> ../err
     retval=$?
     lines=$(wc -l < ../out)
 
@@ -77,7 +77,7 @@ run() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 run "add" 0 0 3 0 add --quiet short long
 run "list" 0 2 0 1 list
@@ -90,7 +90,7 @@ cp "$SRCDIR/tests/data/long-paths.json" .vrfdir/manifest.json
 
 if [ $long_paths = on ]; then
     # the manifest has no modification times, the added files have
-    "$SRCDIR/vrfdir" list > ../listed
+    "$SRCDIR/src/vrfdir" list > ../listed
     if ! sed 's/ [0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}T[0-9:]\{8\}Z / -                    /' \
             ../added | cmp -s - ../listed; then
         echo "the files of tests/data/long-paths.json differ from the added"

@@ -32,22 +32,22 @@ mkdir .vrfdir
 cp "$SRCDIR/tests/data/manifest-v2.json" .vrfdir/manifest.json
 
 echo vrfdir info
-"$SRCDIR/vrfdir" info | cat -v
+"$SRCDIR/src/vrfdir" info | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 echo vrfdir status
-"$SRCDIR/vrfdir" status | cat -v
+"$SRCDIR/src/vrfdir" status | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo
 echo vrfdir list
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" list | cat -v
 echo
 echo sha256sum can verify the files with the export
-"$SRCDIR/vrfdir" export | sha256sum -c --quiet
+"$SRCDIR/src/vrfdir" export | sha256sum -c --quiet
 echo "exit value: ${PIPESTATUS[1]}"
 echo
 echo reading does not change the file
@@ -58,15 +58,15 @@ echo upgrade converts the file and stores the modification times
 # the modification time is in the checksum of manifest.json
 TZ=UTC0 touch -t 202601010000 a dir/b 'space name' empty \
     "$(printf 'KEV\xc3\x84T')" "$(printf 'iso8859-1: \xc4')" 'back\slash'
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 grep -o '"version": [0-9]*' .vrfdir/manifest.json
-"$SRCDIR/vrfdir" info | grep Manifest
-"$SRCDIR/vrfdir" list | cat -v
+"$SRCDIR/src/vrfdir" info | grep Manifest
+"$SRCDIR/src/vrfdir" list | cat -v
 echo
 echo a file is corrupted
 printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 # cleanup

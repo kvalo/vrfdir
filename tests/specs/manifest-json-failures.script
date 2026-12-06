@@ -14,7 +14,7 @@ cd "$DATADIR" || exit 1
 # the message: Python 3.14 and later report it also for the deep
 # nesting, earlier ones give up with a RecursionError and report none.
 check_status() {
-    "$SRCDIR/vrfdir" status 2> status.err
+    "$SRCDIR/src/vrfdir" status 2> status.err
     retval=$?
 
     if [ "$1" = nopos ]; then
@@ -180,7 +180,7 @@ rm .vrfdir/hashes.json
 
 # a wrong command line must not look like corruption, which is 2
 check_usage() {
-    "$SRCDIR/vrfdir" "$@" 2> /dev/null
+    "$SRCDIR/src/vrfdir" "$@" 2> /dev/null
     retval=$?
 
     if [ $retval != 64 ]; then

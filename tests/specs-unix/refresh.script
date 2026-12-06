@@ -14,11 +14,11 @@ cd "$DATADIR" || exit 1
 
 # run vrfdir and print its exit value
 run() {
-    "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/src/vrfdir" "$@"
     echo "exit value: $?"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 mkdir locked other
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
@@ -32,7 +32,7 @@ TZ=UTC0 touch -t 202601010000 locked/d
 mkdir links
 echo eeee > links/e
 TZ=UTC0 touch -t 202601010000 links/e
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 
 echo the added files in a directory which cannot be read keep their entries
 rm a locked/d
@@ -41,7 +41,7 @@ run refresh --quiet --dry-run .
 run refresh --quiet .
 run refresh --quiet --times-only .
 chmod 755 locked
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo the directory can be read again, its deleted file is refreshed
 echo a symbolic link is not a file, also a link to a file
@@ -51,7 +51,7 @@ echo ffffff > other/f
 TZ=UTC0 touch -t 202601010000 other/f
 ln -s ../other/f links/e
 run refresh --quiet .
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir b links locked other

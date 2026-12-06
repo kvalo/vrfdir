@@ -9,10 +9,10 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" --version > version.txt
+"$SRCDIR/src/vrfdir" --version > version.txt
 echo "exit value: $?"
 
-"$SRCDIR/vrfdir" -V > short.txt
+"$SRCDIR/src/vrfdir" -V > short.txt
 echo "exit value of -V: $?"
 
 if cmp -s version.txt short.txt; then

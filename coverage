@@ -96,8 +96,8 @@ cat > "$tmp/rc" << RC
 parallel = True
 data_file = $(native "$tmp/.coverage")
 include =
-    $(native "$srcdir/vrfdir")
-    $(native "$srcdir/vrfdir-gui")
+    $(native "$srcdir/src/vrfdir")
+    $(native "$srcdir/src/vrfdir-gui")
 # Where coverage has no compiled tracer, as on FreeBSD, every process
 # would warn about it on stderr, which the tests compare.
 disable_warnings = no-ctracer

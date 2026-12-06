@@ -20,7 +20,7 @@ run() {
     days=$2
     shift 2
     echo "vrfdir $* (day $days)"
-    VRFDIR_TEST_NOW=$((DAY0 + days * DAY)) "$SRCDIR/vrfdir" "$@"
+    VRFDIR_TEST_NOW=$((DAY0 + days * DAY)) "$SRCDIR/src/vrfdir" "$@"
     retval=$?
 
     if [ $retval != "$expected" ]; then
@@ -28,12 +28,12 @@ run() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 for f in a b c d; do
     echo "$f$f$f$f" > $f
 done
 TZ=UTC0 touch -t 202601010000 a b c d
-"$SRCDIR/vrfdir" add --quiet a b c d
+"$SRCDIR/src/vrfdir" add --quiet a b c d
 
 echo
 echo a check without the limit is still all the files and records them
@@ -70,7 +70,7 @@ echo a file which was added after the last check of the others is the last
 printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
 echo eeee > e
 TZ=UTC0 touch -t 202601010000 e
-VRFDIR_TEST_NOW=$((DAY0 + 10 * DAY)) "$SRCDIR/vrfdir" add --quiet e
+VRFDIR_TEST_NOW=$((DAY0 + 10 * DAY)) "$SRCDIR/src/vrfdir" add --quiet e
 run 0 11 check --quiet --time-limit 0s
 run 0 12 check --quiet --time-limit 0s
 run 0 13 check --quiet --time-limit 0s
@@ -84,7 +84,7 @@ echo
 echo a file which is not added anymore is dropped from the state
 rm e
 run 1 16 check --quiet --time-limit 0s
-VRFDIR_TEST_NOW=$((DAY0 + 16 * DAY)) "$SRCDIR/vrfdir" refresh --quiet e
+VRFDIR_TEST_NOW=$((DAY0 + 16 * DAY)) "$SRCDIR/src/vrfdir" refresh --quiet e
 run 0 17 check --quiet --time-limit 0s
 cat .vrfdir/state.json
 
@@ -118,21 +118,21 @@ rm before.json before.json.bak
 echo
 echo a state which cannot be saved is a warning, the exit value is the same
 rm .vrfdir/state.json
-"$SRCDIR/tests/inject-at" enospc-fsync 1 "$SRCDIR/vrfdir" check --quiet \
+"$SRCDIR/tests/inject-at" enospc-fsync 1 "$SRCDIR/src/vrfdir" check --quiet \
     --time-limit 0s
 echo "exit value: $?"
 ls .vrfdir
 
 echo
 echo Ctrl-C saves what was checked
-"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 cat .vrfdir/state.json
 
 echo
 echo Ctrl-C while the state is saved does not stop the save
 rm .vrfdir/state.json
-"$SRCDIR/tests/inject-at" sigint-replace 1 "$SRCDIR/vrfdir" check --quiet \
+"$SRCDIR/tests/inject-at" sigint-replace 1 "$SRCDIR/src/vrfdir" check --quiet \
     --time-limit 0s
 echo "exit value: $?"
 cat .vrfdir/state.json
@@ -142,7 +142,7 @@ echo the wrong values
 # usage ARGS...
 usage() {
     echo "vrfdir $*"
-    "$SRCDIR/vrfdir" "$@" > stdout.txt 2> stderr.txt
+    "$SRCDIR/src/vrfdir" "$@" > stdout.txt 2> stderr.txt
     retval=$?
     if [ $retval != 64 ]; then
         echo Wrong exit value: $retval

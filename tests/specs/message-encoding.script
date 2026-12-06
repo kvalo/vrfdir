@@ -14,11 +14,11 @@ cd "$DATADIR" || exit 1
 
 name=$(printf 'k\303\244\303\244\346\227\245.txt')
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > "$name"
 "$SRCDIR/tests/unreadable" "$name"
 
-"$SRCDIR/vrfdir" add --quiet "$name"
+"$SRCDIR/src/vrfdir" add --quiet "$name"
 retval=$?
 
 if [ $retval != 3 ]; then
@@ -26,7 +26,7 @@ if [ $retval != 3 ]; then
 fi
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 
 # cleanup
 "$SRCDIR/tests/unreadable" --undo "$name"

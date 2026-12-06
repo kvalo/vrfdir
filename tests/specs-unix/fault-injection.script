@@ -8,23 +8,23 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 # The backup is saved first (the first fsync), then manifest.json (the
 # second one) and then the directory is flushed (the third one).
 echo add: full disk when flushing the directory, manifest.json is saved
-"$SRCDIR/tests/inject-at" enospc-fsync 3 "$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/tests/inject-at" enospc-fsync 3 "$SRCDIR/src/vrfdir" add --quiet b
 retval=$?
 if [ $retval != 3 ]; then
     echo Wrong exit value: $retval
 fi
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b

@@ -9,26 +9,26 @@ set -e
 
 cd "$DATADIR"
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo "--- without --full"
-"$SRCDIR/vrfdir" info | grep -c Environment || true
+"$SRCDIR/src/vrfdir" info | grep -c Environment || true
 
 echo "--- --full"
-"$SRCDIR/vrfdir" info --full > full.txt
+"$SRCDIR/src/vrfdir" info --full > full.txt
 sed -n '/^Environment:/,$p' full.txt | sed 's/:.*//'
 # the part before Environment is the same as without --full
 sed '/^Environment:/q' full.txt | sed '$d' | sed '$d' > head.txt
-"$SRCDIR/vrfdir" info > plain.txt
+"$SRCDIR/src/vrfdir" info > plain.txt
 cmp -s plain.txt head.txt && echo "same as info"
 
 echo "--- -f -m"
-"$SRCDIR/vrfdir" info -f -m | grep '^env\.' | sed 's/=.*//'
+"$SRCDIR/src/vrfdir" info -f -m | grep '^env\.' | sed 's/=.*//'
 
 echo "--- -m only"
-"$SRCDIR/vrfdir" info -m | grep -c '^env\.' || true
+"$SRCDIR/src/vrfdir" info -m | grep -c '^env\.' || true
 
 # cleanup
 rm -fr .vrfdir a full.txt head.txt plain.txt

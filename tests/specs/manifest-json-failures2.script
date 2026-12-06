@@ -13,7 +13,7 @@ cd "$DATADIR" || exit 1
 # check_json 'content'
 check_json() {
     printf '%s\n' "$1" > .vrfdir/manifest.json
-    "$SRCDIR/vrfdir" status
+    "$SRCDIR/src/vrfdir" status
     retval=$?
     if [ $retval != 3 ]; then
         echo Wrong exit value: $retval
@@ -34,7 +34,7 @@ echo trailing text
 check_json '[{"version": 2, "files": {}}] x'
 echo a byte order mark
 printf '\357\273\277[{"version": 2, "files": {}}]\n' > .vrfdir/manifest.json
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo the version is a float
@@ -74,7 +74,7 @@ echo every command stops with the same message
 printf '%s\n' '[{"version": 2, "files": {}' > .vrfdir/manifest.json
 for cmd in status check list export info 'add a'; do
     # shellcheck disable=SC2086
-    "$SRCDIR/vrfdir" $cmd
+    "$SRCDIR/src/vrfdir" $cmd
     retval=$?
     if [ $retval != 3 ]; then
         echo "$cmd: Wrong exit value: $retval"

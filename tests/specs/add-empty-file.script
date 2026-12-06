@@ -8,28 +8,28 @@ set -e
 
 cd "$DATADIR"
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo add empty file
 touch empty
 TZ=UTC0 touch -t 202601010000 empty
-"$SRCDIR/vrfdir" add empty
+"$SRCDIR/src/vrfdir" add empty
 echo
 
 echo status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo
 
 echo check
-"$SRCDIR/vrfdir" check
+"$SRCDIR/src/vrfdir" check
 echo
 
 echo list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo
 
 echo export
-"$SRCDIR/vrfdir" export
+"$SRCDIR/src/vrfdir" export
 echo
 
 # cleanup

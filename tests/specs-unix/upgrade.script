@@ -36,10 +36,10 @@ TZ=UTC0 touch -t 202601010000 dir/c
 echo a directory which cannot be read is an error, its files are not upgraded
 make_v1 a dir/c
 chmod 000 dir
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 chmod 755 dir
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a dir

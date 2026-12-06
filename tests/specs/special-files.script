@@ -9,7 +9,7 @@ set -e
 
 cd "$DATADIR"
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 mkdir dir
 echo aaaa > dir/a
@@ -19,16 +19,16 @@ echo cccc > .vrfdirs/c
 TZ=UTC0 touch -t 202601010000 dir/a .vrfdir-notes .vrfdirs/c
 
 # a file given twice is added once
-"$SRCDIR/vrfdir" add --quiet . dir dir/a
+"$SRCDIR/src/vrfdir" add --quiet . dir dir/a
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list | sort
+"$SRCDIR/src/vrfdir" list | sort
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 
 # cleanup
 rm -fr .vrfdir dir .vrfdir-notes .vrfdirs

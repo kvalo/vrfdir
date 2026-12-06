@@ -14,20 +14,20 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo check, a grows after the sizes were compared
-"$SRCDIR/tests/inject-at" append-open 1 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/tests/inject-at" append-open 1 "$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 
 echo check, a grows while it is read
-"$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
@@ -39,23 +39,23 @@ printf '[{"version": 2, "files": {"a": {"checksum": "md5:%s", "size": 5}}}]\n' \
     e5828c564f71fea3a12dde8bd5d27063 > .vrfdir/manifest.json
 
 echo upgrade, a grows after the sizes were compared
-"$SRCDIR/tests/inject-at" append-open 1 "$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/tests/inject-at" append-open 1 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 
 echo upgrade, a grows while it is read
-"$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/tests/inject-at" append-hash 1 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 
 echo upgrade, nothing changes
-"$SRCDIR/vrfdir" upgrade --quiet
+"$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a

@@ -15,7 +15,7 @@ cd "$DATADIR" || exit 1
 
 run() {
     echo "vrfdir $*"
-    "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/src/vrfdir" "$@"
     retval=$?
 
     if [ $retval != 3 ]; then
@@ -23,7 +23,7 @@ run() {
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 mkdir -p dir/sub locked
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
@@ -32,7 +32,7 @@ TZ=UTC0 touch -t 202601010000 dir/sub/b
 echo cccc > locked/c
 TZ=UTC0 touch -t 202601010000 locked/c
 TZ=UTC0 touch -t 202601010000 a
-"$SRCDIR/vrfdir" add --quiet a locked
+"$SRCDIR/src/vrfdir" add --quiet a locked
 
 # a is a difference, the error still wins
 echo aaaaaaaa > a
@@ -53,7 +53,7 @@ TZ=UTC0 touch -t 202601010000 a
 TZ=UTC0 touch -t 202601010000 a
 run add --quiet .
 echo vrfdir list
-"$SRCDIR/vrfdir" list | sort
+"$SRCDIR/src/vrfdir" list | sort
 
 # the directory given to add itself
 run add --quiet locked

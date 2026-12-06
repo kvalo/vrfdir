@@ -15,37 +15,37 @@ cd "$DATADIR" || exit 1
 mkdir sub
 echo bbbb > sub/b
 TZ=UTC0 touch -t 202601010000 sub/b
-(cd sub && "$SRCDIR/vrfdir" init && "$SRCDIR/vrfdir" add --quiet b)
+(cd sub && "$SRCDIR/src/vrfdir" init && "$SRCDIR/src/vrfdir" add --quiet b)
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 echo vrfdir add
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 echo "exit value: $?"
 echo vrfdir add sub/.vrfdir/manifest.json
-"$SRCDIR/vrfdir" add --quiet sub/.vrfdir/manifest.json 2>&1
+"$SRCDIR/src/vrfdir" add --quiet sub/.vrfdir/manifest.json 2>&1
 echo "exit value: $?"
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # the inner repository changes, the outer one does not see it
 echo cccc > sub/c
 TZ=UTC0 touch -t 202601010000 sub/c
-(cd sub && "$SRCDIR/vrfdir" add --quiet c)
+(cd sub && "$SRCDIR/src/vrfdir" add --quiet c)
 echo vrfdir status after the inner add
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 echo vrfdir scan
-"$SRCDIR/vrfdir" scan
+"$SRCDIR/src/vrfdir" scan
 
 # cleanup
 rm -fr .vrfdir a sub

@@ -16,7 +16,7 @@ make_socket() {
 socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$1"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 mkdir dir
 echo aaaa > dir/a
@@ -27,22 +27,22 @@ mkfifo dir/fifo
 make_socket dir/socket
 
 echo special files in a directory are ignored
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo vrfdir scan
-"$SRCDIR/vrfdir" scan
+"$SRCDIR/src/vrfdir" scan
 echo "exit value: $?"
 
 echo added files are replaced with a named pipe and a socket
@@ -50,30 +50,30 @@ echo bbbb > dir/b
 TZ=UTC0 touch -t 202601010000 dir/b
 echo cccc > dir/c
 TZ=UTC0 touch -t 202601010000 dir/c
-"$SRCDIR/vrfdir" add --quiet dir
+"$SRCDIR/src/vrfdir" add --quiet dir
 rm dir/b dir/c
 mkfifo dir/b
 make_socket dir/c
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo vrfdir add refuses, they are not files anymore
-"$SRCDIR/vrfdir" add --quiet .
+"$SRCDIR/src/vrfdir" add --quiet .
 echo "exit value: $?"
 
 echo vrfdir refresh removes them
-"$SRCDIR/vrfdir" refresh --quiet .
+"$SRCDIR/src/vrfdir" refresh --quiet .
 echo "exit value: $?"
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" list
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 # cleanup

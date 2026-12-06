@@ -9,7 +9,7 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 mkdir dir
@@ -25,18 +25,18 @@ ln -s no-such-file dangling
 echo links given on the command line are refused
 for name in link-to-file link-to-dir dangling link-to-dir/b \
         link-to-dir/sub link-to-dir/sub/d; do
-    "$SRCDIR/vrfdir" add --quiet "$name"
+    "$SRCDIR/src/vrfdir" add --quiet "$name"
     echo "exit value: $?"
 done
 
 echo nothing is added with the other files
-"$SRCDIR/vrfdir" add --quiet a link-to-file dir
+"$SRCDIR/src/vrfdir" add --quiet a link-to-file dir
 echo "exit value: $?"
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo the same from a subdirectory
-(cd dir && "$SRCDIR/vrfdir" add --quiet ../link-to-dir/b)
+(cd dir && "$SRCDIR/src/vrfdir" add --quiet ../link-to-dir/b)
 echo "exit value: $?"
 
 echo links in a directory are ignored
@@ -47,13 +47,13 @@ ln -s ../a top/link-to-file
 ln -s ../dir top/link-to-dir
 ln -s no-such-file top/dangling
 ln -s . top/loop
-"$SRCDIR/vrfdir" add --quiet top
+"$SRCDIR/src/vrfdir" add --quiet top
 echo "exit value: $?"
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo the links and their targets are untouched
@@ -63,21 +63,21 @@ readlink top/dangling
 echo an added file is replaced with a link to a file of the same size
 rm top/c
 ln -s ../dir/b top/c
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo an added file is replaced with a dangling link
 rm top/c
 ln -s no-such-file top/c
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo refresh removes it
-"$SRCDIR/vrfdir" refresh --quiet top/c
+"$SRCDIR/src/vrfdir" refresh --quiet top/c
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
 
 # cleanup

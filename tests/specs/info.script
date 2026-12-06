@@ -9,16 +9,16 @@ set -e
 cd "$DATADIR"
 
 # create simple repo
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
 # the modification time is in the checksum of manifest.json
 TZ=UTC0 touch -t 202601010000 a b c
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 
-"$SRCDIR/vrfdir" info
-"$SRCDIR/vrfdir" info --machine-readable
+"$SRCDIR/src/vrfdir" info
+"$SRCDIR/src/vrfdir" info --machine-readable
 
 # cleanup
 rm -fr .vrfdir a b c

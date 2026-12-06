@@ -10,31 +10,31 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 # the modification time is in the checksum of manifest.json
 TZ=UTC0 touch -t 202601010000 a b
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 
 echo same size and time, different content
 printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 echo "exit value: $?"
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo vrfdir check
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
 
 echo different size
 echo yyyyyyyy > b
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 echo the same file with other spellings
@@ -43,11 +43,11 @@ echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 c
-"$SRCDIR/vrfdir" add --quiet c ./c c//
-"$SRCDIR/vrfdir" add --quiet ./a ./b ./c .//c
+"$SRCDIR/src/vrfdir" add --quiet c ./c c//
+"$SRCDIR/src/vrfdir" add --quiet ./a ./b ./c .//c
 echo "exit value: $?"
 echo vrfdir info
-"$SRCDIR/vrfdir" info
+"$SRCDIR/src/vrfdir" info
 
 # cleanup
 rm -fr .vrfdir a b c

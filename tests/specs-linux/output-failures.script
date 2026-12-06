@@ -15,7 +15,7 @@ check_exit() {
     expected=$1
     shift
 
-    "$SRCDIR/vrfdir" "$@" 2> stderr.txt
+    "$SRCDIR/src/vrfdir" "$@" 2> stderr.txt
     retval=$?
 
     if [ $retval != "$expected" ]; then
@@ -26,9 +26,9 @@ check_exit() {
     grep -e Traceback -e 'Exception ignored' stderr.txt >&2
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 
 echo disk full >&2
 check_exit 3 list > /dev/full
@@ -45,7 +45,7 @@ long=$(printf '%0200d' 0)
 for i in $(seq 1 3000); do
     echo aaaa > "many/$i-$long"
 done
-"$SRCDIR/vrfdir" add --quiet many
+"$SRCDIR/src/vrfdir" add --quiet many
 for i in $(seq 1 3000); do
     echo bbbb > "many/$i-$long"
 done
@@ -73,7 +73,7 @@ mkdir .vrfdir
 } > .vrfdir/manifest.json
 check_exit 3 upgrade --quiet > /dev/full
 cat stderr.txt >&2
-sha256=$("$SRCDIR/vrfdir" info --machine-readable | sed -n 's/^sha256=//p')
+sha256=$("$SRCDIR/src/vrfdir" info --machine-readable | sed -n 's/^sha256=//p')
 if [ "$sha256" -gt 0 ] && [ "$sha256" -lt 1500 ]; then
     echo some files were upgraded and saved >&2
 else

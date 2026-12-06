@@ -13,12 +13,12 @@ list_backup() {
     echo vrfdir list of the backup
     mkdir -p backup/.vrfdir
     cp .vrfdir/manifest.json.bak backup/.vrfdir/manifest.json
-    (cd backup && "$SRCDIR/vrfdir" list)
+    (cd backup && "$SRCDIR/src/vrfdir" list)
     rm -r backup
 }
 
 echo a new repository has no backup
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 ls .vrfdir
 
 echo aaaa > a
@@ -26,17 +26,17 @@ echo bbbb > b
 TZ=UTC0 touch -t 202601010000 a b
 
 echo the first add keeps the empty repository
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 ls .vrfdir
 list_backup
 
 echo the next add keeps the version with a
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 list_backup
 
 echo nothing new to add, the backup is not changed
 cp .vrfdir/manifest.json.bak before.bak
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 if ! cmp -s .vrfdir/manifest.json.bak before.bak; then
     echo The backup changed
 fi
@@ -45,14 +45,14 @@ rm before.bak
 echo manifest.json is damaged
 sed 's/"size": 5/"size": 7/' .vrfdir/manifest.json > damaged.json
 mv damaged.json .vrfdir/manifest.json
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
 
 echo the backup restores the repository, one save old
 mv .vrfdir/manifest.json.bak .vrfdir/manifest.json
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 echo "exit value: $?"
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 # cleanup

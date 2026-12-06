@@ -60,7 +60,7 @@ untouched() {
 
 # run the command, print its exit value and check the data
 run() {
-    "$SRCDIR/vrfdir" "$@" > ../out 2>&1
+    "$SRCDIR/src/vrfdir" "$@" > ../out 2>&1
     echo "vrfdir $1: exit value $?"
     untouched "vrfdir $1"
 }
@@ -130,7 +130,7 @@ run refresh --quiet --dry-run .
 run refresh --quiet .
 # back to the time of the other files for the rest
 touch -t 200001010000 a
-"$SRCDIR/vrfdir" refresh --quiet --times-only . > ../out 2>&1
+"$SRCDIR/src/vrfdir" refresh --quiet --times-only . > ../out 2>&1
 
 echo
 echo a deleted and a new file
@@ -154,7 +154,7 @@ cd dir || exit 1
 for cmd in init "add --quiet f" status "check --quiet" "upgrade --quiet" \
            "refresh --quiet --dry-run ." "refresh --quiet ."; do
     # shellcheck disable=SC2086
-    "$SRCDIR/vrfdir" $cmd > ../../out 2>&1
+    "$SRCDIR/src/vrfdir" $cmd > ../../out 2>&1
     echo "vrfdir $cmd: exit value $?"
 done
 cd .. || exit 1
@@ -167,7 +167,7 @@ prepare
 "$SRCDIR/tests/unreadable" e
 for cmd in "add --quiet e" status "check --quiet"; do
     # shellcheck disable=SC2086
-    "$SRCDIR/vrfdir" $cmd > ../out 2>&1
+    "$SRCDIR/src/vrfdir" $cmd > ../out 2>&1
     echo "vrfdir $cmd: exit value $?"
 done
 "$SRCDIR/tests/unreadable" --undo e
@@ -207,7 +207,7 @@ prepare
 for kind in enospc-fsync corrupt-fsync; do
     echo dddd > f
     touch -t 200001010000 f
-    "$SRCDIR/tests/inject-at" $kind 1 "$SRCDIR/vrfdir" add --quiet f \
+    "$SRCDIR/tests/inject-at" $kind 1 "$SRCDIR/src/vrfdir" add --quiet f \
         > ../out 2>&1
     echo "add with $kind: exit value $?"
     rm f
@@ -217,7 +217,7 @@ cp dir/d ../d.orig
 echo bigger > dir/d
 prepare
 for kind in enospc-fsync corrupt-fsync; do
-    "$SRCDIR/tests/inject-at" $kind 1 "$SRCDIR/vrfdir" refresh --quiet . \
+    "$SRCDIR/tests/inject-at" $kind 1 "$SRCDIR/src/vrfdir" refresh --quiet . \
         > ../out 2>&1
     echo "refresh with $kind: exit value $?"
     untouched "refresh with $kind"
@@ -227,7 +227,7 @@ cp ../d.orig dir/d
 echo
 echo a failure while a file is hashed
 prepare
-"$SRCDIR/tests/inject-at" eio-hash 2 "$SRCDIR/vrfdir" check --quiet \
+"$SRCDIR/tests/inject-at" eio-hash 2 "$SRCDIR/src/vrfdir" check --quiet \
     > ../out 2>&1
 echo "check with eio-hash: exit value $?"
 untouched "check with eio-hash"
@@ -237,7 +237,7 @@ echo another vrfdir is changing the repository
 prepare
 for cmd in init "add --quiet ." "refresh --quiet ." "upgrade --quiet"; do
     # shellcheck disable=SC2086
-    "$SRCDIR/tests/locked" "$SRCDIR/vrfdir" $cmd > ../out 2>&1
+    "$SRCDIR/tests/locked" "$SRCDIR/src/vrfdir" $cmd > ../out 2>&1
     echo "locked $cmd: exit value $?"
     untouched "locked $cmd"
 done
@@ -245,7 +245,7 @@ done
 echo
 echo the filesystem cannot lock
 prepare
-"$SRCDIR/tests/inject-at" enolck-lock 1 "$SRCDIR/vrfdir" add --quiet . \
+"$SRCDIR/tests/inject-at" enolck-lock 1 "$SRCDIR/src/vrfdir" add --quiet . \
     > ../out 2>&1
 echo "add with enolck-lock: exit value $?"
 untouched "add with enolck-lock"

@@ -36,7 +36,7 @@ is_empty() {
 }
 
 on_tty() {
-    "$SRCDIR/tests/on-tty" "$SRCDIR/vrfdir" "$@"
+    "$SRCDIR/tests/on-tty" "$SRCDIR/src/vrfdir" "$@"
 }
 
 # the same, but stderr is not shown: only stdout is on the terminal.
@@ -44,10 +44,10 @@ on_tty() {
 stdout_on_tty() {
     # shellcheck disable=SC2016
     "$SRCDIR/tests/on-tty" sh -c '"$0" "$@" 2> /dev/null' \
-        "$SRCDIR/vrfdir" "$@"
+        "$SRCDIR/src/vrfdir" "$@"
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo three small files
 echo aaaa > a
@@ -82,8 +82,8 @@ on_tty check --quiet | is_empty
 
 echo not on a terminal, there is no meter
 echo eeee > e
-"$SRCDIR/vrfdir" add e 2>&1 | is_empty
-"$SRCDIR/vrfdir" check 2>&1 | is_empty
+"$SRCDIR/src/vrfdir" add e 2>&1 | is_empty
+"$SRCDIR/src/vrfdir" check 2>&1 | is_empty
 
 echo the meter is on stderr, not on stdout
 echo ffff > f
@@ -93,7 +93,7 @@ stdout_on_tty check | is_empty
 # the rest with one file, so that the meter is written only at the
 # start and at the end
 rm -r .vrfdir
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 # the whole output, with the speed and the time used cut off
 whole() {
@@ -102,13 +102,13 @@ whole() {
 
 echo an interrupt ends the line of the meter
 echo gggg > g
-"$SRCDIR/tests/on-tty" "$SRCDIR/tests/sigint-at" 1 "$SRCDIR/vrfdir" add g \
+"$SRCDIR/tests/on-tty" "$SRCDIR/tests/sigint-at" 1 "$SRCDIR/src/vrfdir" add g \
     > output.txt
 echo "exit value: $?"
 whole
 
 echo a modified file ends the line of the meter
-"$SRCDIR/vrfdir" add --quiet g
+"$SRCDIR/src/vrfdir" add --quiet g
 printf 'xxxx\n' | "$SRCDIR/tests/corrupt" g
 on_tty check > output.txt
 echo "exit value: $?"

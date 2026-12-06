@@ -13,49 +13,49 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 TZ=UTC0 touch -t 202601010000 a
 
 echo a link in place of the temporary file of manifest.json
 ln -s ../outside .vrfdir/manifest.json.tmp
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 echo "exit value: $?"
 LC_ALL=C ls -A
 LC_ALL=C ls -A .vrfdir
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo the save removed the link, the next one works
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 echo "exit value: $?"
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo a link in place of the temporary file of the backup
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 ln -s ../outside .vrfdir/manifest.json.bak.tmp
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
 LC_ALL=C ls -A
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo a link in place of the lock, the failed save removed the other link
 rm .vrfdir/lock
 ln -s ../outside .vrfdir/lock
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
 LC_ALL=C ls -A
 rm .vrfdir/lock
 
 echo a file which is replaced with a link after it was found is an
 echo error, the link is not read through
-"$SRCDIR/vrfdir" add --quiet b
+"$SRCDIR/src/vrfdir" add --quiet b
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 c
-"$SRCDIR/tests/inject-at" link-open 1 "$SRCDIR/vrfdir" add --quiet c
+"$SRCDIR/tests/inject-at" link-open 1 "$SRCDIR/src/vrfdir" add --quiet c
 echo "exit value: $?"
 LC_ALL=C ls -A
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a b c c~

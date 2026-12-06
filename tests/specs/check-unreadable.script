@@ -13,15 +13,15 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 "$SRCDIR/tests/unreadable" b
 printf 'dddd\n' | "$SRCDIR/tests/corrupt" c
 
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 # corruption wins over the error
@@ -31,7 +31,7 @@ fi
 
 echo check with only the unreadable file
 printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 if [ $retval != 3 ]; then

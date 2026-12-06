@@ -12,14 +12,14 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
 echo bbbb > b
 echo cccc > c
 TZ=UTC0 touch -t 202601010000 a b c
 "$SRCDIR/tests/unreadable" b
 
-"$SRCDIR/vrfdir" add --quiet a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
 retval=$?
 
 if [ $retval != 3 ]; then
@@ -27,10 +27,10 @@ if [ $retval != 3 ]; then
 fi
 
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 
 # cleanup
 "$SRCDIR/tests/unreadable" --undo b

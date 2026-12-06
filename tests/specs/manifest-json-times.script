@@ -17,7 +17,7 @@ unset VRFDIR_TEST_NOW VRFDIR_TEST_WRITER
 
 # value KEY: the value of KEY in 'vrfdir info --machine-readable'
 value() {
-    "$SRCDIR/vrfdir" info --machine-readable | sed -n "s/^$1=//p"
+    "$SRCDIR/src/vrfdir" info --machine-readable | sed -n "s/^$1=//p"
 }
 
 # in_order A B C: A <= B <= C, a time compares as text
@@ -31,16 +31,16 @@ in_order() {
 
 echo the real time and version
 before=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 after=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 in_order "$before" "$(value created)" "$after"
 in_order "$before" "$(value modified)" "$after"
 grep -o '"added": "[^"]*"' .vrfdir/manifest.json | \
     sed 's/"added": "\(.*\)"/\1/' > added.txt
 in_order "$before" "$(cat added.txt)" "$after"
-version=$("$SRCDIR/vrfdir" --version | sed -n '1s/^vrfdir //p')
+version=$("$SRCDIR/src/vrfdir" --version | sed -n '1s/^vrfdir //p')
 if [ "$(value created.writer)" = "$version" ] &&
        [ "$(value modified.writer)" = "$version" ]; then
     echo "the version of --version"
@@ -59,13 +59,13 @@ export VRFDIR_TEST_NOW VRFDIR_TEST_WRITER
 
 echo
 echo a save which changes nothing keeps the time of the last change
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 echo aaaa > a
-"$SRCDIR/vrfdir" add --quiet a
+"$SRCDIR/src/vrfdir" add --quiet a
 cp .vrfdir/manifest.json manifest.json
 cp .vrfdir/manifest.json.bak manifest.json.bak
 VRFDIR_TEST_NOW=1767229200 VRFDIR_TEST_WRITER=other \
-    "$SRCDIR/vrfdir" add --quiet a
+    "$SRCDIR/src/vrfdir" add --quiet a
 echo "exit value: $?"
 cmp .vrfdir/manifest.json manifest.json && echo "manifest.json is the same"
 cmp .vrfdir/manifest.json.bak manifest.json.bak && echo "the backup is the same"
@@ -74,9 +74,9 @@ echo
 echo a save which changes something sets it
 echo bbbb > b
 VRFDIR_TEST_NOW=1767229200 VRFDIR_TEST_WRITER=other \
-    "$SRCDIR/vrfdir" add --quiet b
+    "$SRCDIR/src/vrfdir" add --quiet b
 echo "exit value: $?"
-"$SRCDIR/vrfdir" info | sed -n '/^Created/p; /^Modified/p'
+"$SRCDIR/src/vrfdir" info | sed -n '/^Created/p; /^Modified/p'
 grep -o '"[ab]": {[^}]*"added": "[^"]*"' .vrfdir/manifest.json | \
     sed 's/"checksum": "[^"]*", "size": [0-9]*, "mtime": [0-9]*, //'
 cmp .vrfdir/manifest.json.bak manifest.json && \
@@ -85,9 +85,9 @@ rm -fr .vrfdir a b manifest.json manifest.json.bak
 
 echo
 echo a wrong value of the variables of the tests
-VRFDIR_TEST_NOW=yesterday "$SRCDIR/vrfdir" init
+VRFDIR_TEST_NOW=yesterday "$SRCDIR/src/vrfdir" init
 echo "exit value: $?"
-VRFDIR_TEST_WRITER='a b' "$SRCDIR/vrfdir" init
+VRFDIR_TEST_WRITER='a b' "$SRCDIR/src/vrfdir" init
 echo "exit value: $?"
 if [ -e .vrfdir ]; then
     echo ".vrfdir was created"

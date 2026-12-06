@@ -20,7 +20,7 @@ import pytest
 
 from conftest import SRCDIR
 
-VRFDIR = os.path.join(SRCDIR, 'vrfdir')
+VRFDIR = os.path.join(SRCDIR, 'src', 'vrfdir')
 
 # how long a command may take before the test fails
 TIMEOUT = 60
@@ -215,7 +215,7 @@ PROGRESS = dict(title='Checking', files=1, files_total=2, size=5,
 # the helpers
 
 def test_version_string(gui, monkeypatch):
-    with open(os.path.join(SRCDIR, 'vrfdir-gui'), 'rb') as f:
+    with open(os.path.join(SRCDIR, 'src', 'vrfdir-gui'), 'rb') as f:
         digest = hashlib.sha256(f.read()).hexdigest()[:8]
     monkeypatch.setattr(gui, 'VERSION', '1.2.3+git')
     assert gui.version_string() == '1.2.3+git.' + digest
@@ -2442,7 +2442,7 @@ def test_script(gui, monkeypatch, capsys):
     monkeypatch.setattr('sys.dont_write_bytecode', True)
 
     with pytest.raises(SystemExit) as e:
-        runpy.run_path(os.path.join(SRCDIR, 'vrfdir-gui'),
+        runpy.run_path(os.path.join(SRCDIR, 'src', 'vrfdir-gui'),
                        run_name='__main__')
 
     assert e.value.code == 0

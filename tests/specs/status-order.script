@@ -11,7 +11,7 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 # U+FF21 is the bytes EF BC A1, after every ASCII name
 for name in z a B 9 10 '_x' "$(printf '\357\274\241')"; do
@@ -23,7 +23,7 @@ echo sub > sub/s
 echo sub > 'sub-file'
 
 echo vrfdir status
-"$SRCDIR/vrfdir" status
+"$SRCDIR/src/vrfdir" status
 echo "exit value: $?"
 
 # cleanup

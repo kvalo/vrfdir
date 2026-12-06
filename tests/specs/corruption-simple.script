@@ -7,18 +7,18 @@
 
 cd "$DATADIR" || exit 1
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 
 echo aaaa > a
 echo bbbb > b
 
-"$SRCDIR/vrfdir" add --quiet a b
+"$SRCDIR/src/vrfdir" add --quiet a b
 
 # the content changes, the size and the time stay
 printf 'cccc\n' | "$SRCDIR/tests/corrupt" a
 
 # check command should exit with value 2 as the repo is corrupted
-"$SRCDIR/vrfdir" check --quiet
+"$SRCDIR/src/vrfdir" check --quiet
 retval=$?
 
 if [ $retval != 2 ]; then

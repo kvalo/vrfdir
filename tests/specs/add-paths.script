@@ -10,7 +10,7 @@ cd "$DATADIR" || exit 1
 
 # add_ok PATH...
 add_ok() {
-    "$SRCDIR/vrfdir" add --quiet "$@"
+    "$SRCDIR/src/vrfdir" add --quiet "$@"
     retval=$?
     if [ $retval != 0 ]; then
         echo Wrong exit value: $retval
@@ -19,14 +19,14 @@ add_ok() {
 
 # add_refused PATH...
 add_refused() {
-    "$SRCDIR/vrfdir" add --quiet "$@"
+    "$SRCDIR/src/vrfdir" add --quiet "$@"
     retval=$?
     if [ $retval != 3 ]; then
         echo Wrong exit value: $retval
     fi
 }
 
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 mkdir dir
 echo aaaa > a
 echo bbbb > dir/b
@@ -37,19 +37,19 @@ add_ok ./a
 echo dir/../dir/./b
 add_ok dir/../dir/./b
 echo vrfdir list
-"$SRCDIR/vrfdir" list | sort -k 3
+"$SRCDIR/src/vrfdir" list | sort -k 3
 
 echo a path which is the current directory
 rm -f .vrfdir/manifest.json
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 add_ok dir/..
 add_ok ./dir/.
 echo vrfdir list
-"$SRCDIR/vrfdir" list | sort -k 3
+"$SRCDIR/src/vrfdir" list | sort -k 3
 
 echo the paths outside of the repository are refused
 rm -f .vrfdir/manifest.json
-"$SRCDIR/vrfdir" init
+"$SRCDIR/src/vrfdir" init
 add_refused ..
 add_refused ../
 add_refused dir/../..
@@ -58,7 +58,7 @@ add_refused a/../../x
 # temporary directory is not the same every time. On Windows the sh of
 # Git for Windows gives vrfdir the path as 'C:/...', not as $PWD.
 echo the absolute path of a file inside the directory
-message=$("$SRCDIR/vrfdir" add --quiet "$PWD/a" 2>&1)
+message=$("$SRCDIR/src/vrfdir" add --quiet "$PWD/a" 2>&1)
 retval=$?
 if [ $retval != 3 ]; then
     echo Wrong exit value: $retval
@@ -67,7 +67,7 @@ echo "$message" | sed 's#add .*/a:#add PWD/a:#'
 echo one refused path and nothing is added
 add_refused a dir/../..
 echo vrfdir list
-"$SRCDIR/vrfdir" list
+"$SRCDIR/src/vrfdir" list
 
 # cleanup
 rm -fr .vrfdir a dir

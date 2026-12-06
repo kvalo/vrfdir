@@ -10,9 +10,9 @@ cd "$DATADIR" || exit 1
 
 # compare ARGS...: run with and without -d
 compare() {
-    "$SRCDIR/vrfdir" "$@" > plain.txt 2> /dev/null
+    "$SRCDIR/src/vrfdir" "$@" > plain.txt 2> /dev/null
     plain=$?
-    "$SRCDIR/vrfdir" -d "$@" > debug.txt 2> debug-err.txt
+    "$SRCDIR/src/vrfdir" -d "$@" > debug.txt 2> debug-err.txt
     debug=$?
 
     if [ $plain != $debug ]; then
@@ -38,7 +38,7 @@ echo aaaa > a
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 a b
 echo "init with -d"
-"$SRCDIR/vrfdir" --debug init 2> /dev/null
+"$SRCDIR/src/vrfdir" --debug init 2> /dev/null
 echo "exit value: $?"
 
 compare add --quiet a b
@@ -51,10 +51,10 @@ compare info
 compare scan
 
 echo the long option
-"$SRCDIR/vrfdir" --debug list 2> /dev/null
+"$SRCDIR/src/vrfdir" --debug list 2> /dev/null
 echo "exit value: $?"
 echo -d is an option of vrfdir and not of the commands
-"$SRCDIR/vrfdir" list -d 2> /dev/null
+"$SRCDIR/src/vrfdir" list -d 2> /dev/null
 echo "exit value: $?"
 
 # cleanup
