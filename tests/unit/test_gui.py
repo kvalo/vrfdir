@@ -570,6 +570,7 @@ def test_open(window, repo):
     assert w.info('files') == '2'
     assert w.info('size') == '10 B'
     assert w.info('checksums') == '2 SHA-256, 0 MD5'
+    assert w.info('duplicates') == '0 (0 B)'
     assert w.info('created') == '2026-01-01 00:00:00 by vrfdir test'
     assert w.info('full_check') == 'never'
     assert w.enabled() == {'open', 'reload', 'check', 'upgrade', 'quit'}
@@ -1926,7 +1927,8 @@ def test_info_of_an_old_repository(window, gui):
 
     w.show_info({'event': 'info', 'format': 1, 'manifest': None,
                  'files': 3, 'size': 2048, 'sha256': 1, 'md5': 2,
-                 'foreign': 1, 'created': None, 'modified': None,
+                 'foreign': 1, 'duplicates': 1, 'duplicates_size': 1024,
+                 'created': None, 'modified': None,
                  'full_check': None, 'partial_check': None,
                  'oldest_check': None, 'env': None})
 
@@ -1934,6 +1936,7 @@ def test_info_of_an_old_repository(window, gui):
     assert w.info('oldest_check') == 'unknown'
     assert w.info('checksums') == \
         '1 SHA-256, 2 MD5 (run Upgrade), 1 of another system'
+    assert w.info('duplicates') == '1 (1.0 KiB)'
     assert w.info('size') == '2.0 KiB'
     assert w.info('created') == 'unknown'
     assert w.info('modified') == 'unknown'

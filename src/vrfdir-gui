@@ -1246,6 +1246,7 @@ class MainWindow(QMainWindow):
                              ('format', 'Manifest version'),
                              ('files', 'Files'), ('size', 'Total size'),
                              ('checksums', 'Checksums'),
+                             ('duplicates', 'Duplicates'),
                              ('created', 'Created'),
                              ('modified', 'Modified'),
                              ('full_check', 'Last full check'),
@@ -1789,6 +1790,9 @@ class MainWindow(QMainWindow):
         if event['foreign'] > 0:
             checksums += ', %d of another system' % event['foreign']
         info['checksums'].setText(checksums)
+        # the copies beyond the first of every checksum and their size
+        info['duplicates'].setText('%d (%s)' % (
+            event['duplicates'], format_size(event['duplicates_size'])))
 
         for key in ('created', 'modified'):
             value = event[key]

@@ -35,6 +35,8 @@ project adheres to [Semantic Versioning][semver].
   files left out) and the space which they take. `info
   --machine-readable` and the `info` event of `--json` have them as
   `duplicates` and `duplicates_size`.
+- `vrfdir-gui` shows the number of duplicate files and their size in
+  the information of the repository.
 - `-j`/`--json` writes the output of every command as JSON Lines for
   another program: the files (`list` also with the time of the last
   check of each file), the summary lines with their numbers, the
