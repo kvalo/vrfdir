@@ -16,7 +16,7 @@ touch testfile
     echo "Failed with exit code $?"
 echo
 
-# ./check does not run as root, so the permissions are checked
+# tools/specs does not run as root, so the permissions are checked
 echo "Create test data in a directory which is not writable:"
 mkdir readonly
 chmod 555 readonly

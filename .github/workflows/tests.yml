@@ -31,7 +31,7 @@ env:
   # cmdspecs is not in apt or on PyPI, install it from this tag.
   CMDSPECS: git+https://github.com/kvalo/cmdspecs@v0.36.0
   # The full run: the jobs of test, macOS, the BSDs and Windows run
-  # ./coverage instead of ./check and ./unit, and the coverage job
+  # tools/coverage instead of tools/specs and tools/unit-tests, and the coverage job
   # combines their data. Every job has the same version of coverage,
   # so that the data can be combined.
   COVERAGE: ${{ inputs.full }}
@@ -56,7 +56,7 @@ jobs:
             libxkbcommon0 libfontconfig1 libdbus-1-3
       - name: Install cmdspecs, coverage and PySide6
         # The system Python is externally managed, so use a venv. It
-        # sees the apt package of pytest for ./unit.
+        # sees the apt package of pytest for tools/unit-tests.
         run: |
           python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install "$CMDSPECS" \
@@ -67,16 +67,16 @@ jobs:
         run: ./src/vrfdir --version
       - name: Run tests
         if: env.COVERAGE != 'true'
-        run: ./check
+        run: tools/specs
       - name: Run unit tests
-        # also when ./check failed, so that both are seen
+        # also when tools/specs failed, so that both are seen
         if: ${{ !cancelled() && env.COVERAGE != 'true' }}
-        run: ./unit
+        run: tools/unit-tests
       - name: Run tests with coverage
         if: env.COVERAGE == 'true'
         run: |
           mkdir -p coverage-data
-          ./coverage --data-file coverage-data/linux
+          tools/coverage --data-file coverage-data/linux
       - name: Upload coverage data
         if: ${{ !cancelled() && env.COVERAGE == 'true' }}
         uses: actions/upload-artifact@v7
@@ -104,10 +104,10 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install reuse==5.0.2
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Run linters
-        run: ./lint
+        run: tools/lint
 
   readonly-mount:
-    # a real EROFS needs root to mount, ./check never uses it
+    # a real EROFS needs root to mount, tools/specs never uses it
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -134,9 +134,9 @@ jobs:
         # the Python, the system and the locale of the tests
         run: ./src/vrfdir --version
       - name: Run tests
-        run: ./check
+        run: tools/specs
       - name: Run unit tests
-        run: ./unit
+        run: tools/unit-tests
 
   test-ubuntu-26:
     if: ${{ inputs.full }}
@@ -156,9 +156,9 @@ jobs:
         # the Python, the system and the locale of the tests
         run: ./src/vrfdir --version
       - name: Run tests
-        run: ./check
+        run: tools/specs
       - name: Run unit tests
-        run: ./unit
+        run: tools/unit-tests
 
   test-arm:
     if: ${{ inputs.full }}
@@ -175,9 +175,9 @@ jobs:
         # the Python, the system and the locale of the tests
         run: ./src/vrfdir --version
       - name: Run tests
-        run: ./check
+        run: tools/specs
       - name: Run unit tests
-        run: ./unit
+        run: tools/unit-tests
 
   test-debian:
     if: ${{ inputs.full }}
@@ -219,7 +219,7 @@ jobs:
           python3 -m venv --system-site-packages /opt/venv
           /opt/venv/bin/pip install "$CMDSPECS"
       - name: Add a normal user
-        # The container runs as root, and ./check refuses root: chmod
+        # The container runs as root, and tools/specs refuses root: chmod
         # cannot make a file unreadable for it.
         run: |
           useradd -m tester
@@ -228,11 +228,11 @@ jobs:
         # the Python, the system and the locale of the tests
         run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./src/vrfdir --version
       - name: Run tests
-        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./check
+        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" tools/specs
       - name: Run unit tests
-        # also when ./check failed, so that both are seen
+        # also when tools/specs failed, so that both are seen
         if: ${{ !cancelled() }}
-        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" ./unit
+        run: runuser -u tester -- env PATH="/opt/venv/bin:$PATH" tools/unit-tests
 
   test-macos:
     if: ${{ inputs.full }}
@@ -258,15 +258,15 @@ jobs:
         run: ./src/vrfdir --version
       - name: Run tests
         if: env.COVERAGE != 'true'
-        run: ./check
+        run: tools/specs
       - name: Run unit tests
         if: env.COVERAGE != 'true'
-        run: ./unit
+        run: tools/unit-tests
       - name: Run tests with coverage
         if: env.COVERAGE == 'true'
         run: |
           mkdir -p coverage-data
-          ./coverage --data-file coverage-data/macos
+          tools/coverage --data-file coverage-data/macos
       - name: Upload coverage data
         if: ${{ !cancelled() && env.COVERAGE == 'true' }}
         uses: actions/upload-artifact@v7
@@ -323,12 +323,12 @@ jobs:
             # the data goes back from the VM to the runner after
             # the step, so it has to be in the workspace
             mkdir -p coverage-data
-            exec ./coverage --data-file coverage-data/freebsd
+            exec tools/coverage --data-file coverage-data/freebsd
           fi
           status=0
-          ./check || status=1
-          # also when ./check failed, so that both are seen
-          ./unit || status=1
+          tools/specs || status=1
+          # also when tools/specs failed, so that both are seen
+          tools/unit-tests || status=1
           exit $status
       - name: Upload coverage data
         # Not when the tests failed: the files do not come back from
@@ -378,12 +378,12 @@ jobs:
             # the data goes back from the VM to the runner after
             # the step, so it has to be in the workspace
             mkdir -p coverage-data
-            exec ./coverage --data-file coverage-data/openbsd
+            exec tools/coverage --data-file coverage-data/openbsd
           fi
           status=0
-          ./check || status=1
-          # also when ./check failed, so that both are seen
-          ./unit || status=1
+          tools/specs || status=1
+          # also when tools/specs failed, so that both are seen
+          tools/unit-tests || status=1
           exit $status
       - name: Upload coverage data
         # Not when the tests failed: the files do not come back from
@@ -432,12 +432,12 @@ jobs:
             # the data goes back from the VM to the runner after
             # the step, so it has to be in the workspace
             mkdir -p coverage-data
-            exec ./coverage --data-file coverage-data/netbsd
+            exec tools/coverage --data-file coverage-data/netbsd
           fi
           status=0
-          ./check || status=1
-          # also when ./check failed, so that both are seen
-          ./unit || status=1
+          tools/specs || status=1
+          # also when tools/specs failed, so that both are seen
+          tools/unit-tests || status=1
           exit $status
       - name: Upload coverage data
         # Not when the tests failed: the files do not come back from
@@ -480,16 +480,16 @@ jobs:
         run: ./src/vrfdir --version
       - name: Run tests
         if: env.COVERAGE != 'true'
-        run: ./check
+        run: tools/specs
       - name: Run unit tests
-        # also when ./check failed, so that both are seen
+        # also when tools/specs failed, so that both are seen
         if: ${{ !cancelled() && env.COVERAGE != 'true' }}
-        run: ./unit
+        run: tools/unit-tests
       - name: Run tests with coverage
         if: env.COVERAGE == 'true'
         run: |
           mkdir -p coverage-data
-          ./coverage --data-file coverage-data/${{ matrix.os }}
+          tools/coverage --data-file coverage-data/${{ matrix.os }}
       - name: Run the test of long paths with them disabled
         # The runner has the long paths enabled, and the test checks
         # the behaviour of the setting it finds. The runner is thrown
@@ -517,10 +517,10 @@ jobs:
           if [ "$COVERAGE" = true ]; then
             # adds to the data of the step before, and runs the unit
             # tests again
-            ./coverage --data-file coverage-data/${{ matrix.os }} \
+            tools/coverage --data-file coverage-data/${{ matrix.os }} \
               -t long-paths
           else
-            ./check -t long-paths
+            tools/specs -t long-paths
           fi
       - name: Upload coverage data
         if: ${{ !cancelled() && env.COVERAGE == 'true' }}

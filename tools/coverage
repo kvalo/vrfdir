@@ -4,7 +4,7 @@
 #
 # Run the tests and print which lines of vrfdir and vrfdir-gui they did
 # not run. vrfdir-gui is in the report only when PySide6 is installed.
-# Arguments are the ones of ./check. Requires python3-coverage.
+# Arguments are the ones of tools/specs. Requires python3-coverage.
 #
 # --data-file FILE keeps the data of the run in FILE, for combining the
 # data of several systems. When FILE exists, the data of this run is
@@ -50,7 +50,7 @@ case "$(uname -s)" in
         ;;
 esac
 
-srcdir=$(cd "$(dirname "$0")" && pwd)
+srcdir=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 rc=$(native "$tmp/rc")
@@ -105,7 +105,7 @@ RC
 
 status=0
 PYTHONPATH="$(native "$tmp/site")${PYTHONPATH:+$sep$PYTHONPATH}" \
-    COVERAGE_PROCESS_START="$rc" "$srcdir/check" "$@" || status=$?
+    COVERAGE_PROCESS_START="$rc" "$srcdir/tools/specs" "$@" || status=$?
 
 # the unit tests run vrfdir in their own process, not as a command
 if python3 -c 'import pytest' 2> /dev/null; then

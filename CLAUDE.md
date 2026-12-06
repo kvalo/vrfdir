@@ -33,27 +33,27 @@ pip; CI may use pip.
 
 ## Commands
 
-- Run all tests: `./check` (it refuses to run as root, several tests
+- Run all tests: `tools/specs` (it refuses to run as root, several tests
   need a file which cannot be read)
-- Run one test: `./check -t <name>` (base name of a script in
+- Run one test: `tools/specs -t <name>` (base name of a script in
   `tests/specs/` or one of the `tests/specs-*/` directories, e.g.
   `-t status`; `-t` can be repeated and runs the test of that name in
   every directory)
-- Keep temporary data of a failed test: `./check -k`
-- Run only the tests which work on every system: `./check --portable`
+- Keep temporary data of a failed test: `tools/specs -k`
+- Run only the tests which work on every system: `tools/specs --portable`
   (only `tests/specs/`, none of the `tests/specs-*/` directories)
-- Run the pytest unit tests: `./unit [pytest options]` (needs
+- Run the pytest unit tests: `tools/unit-tests [pytest options]` (needs
   python3-pytest, works as root too as no unit test needs an
   unreadable file)
 - Coverage of `vrfdir` and `vrfdir-gui` by both kinds of tests:
-  `./coverage [--data-file FILE] [./check options]` (needs
+  `tools/coverage [--data-file FILE] [tools/specs options]` (needs
   python3-coverage, prints the lines which no test ran).
   `--data-file` keeps the data in FILE and adds to it when it exists
 - Benchmark:
   `./tests/benchmark [-p] [-k] [-s SIZE] [-d DIR] [TEST]` (long forms
   `--profile`, `--keep-datadir`, `--data-total-size`, `--directory`)
   where TEST is `simple_benchmark` (the default) or `benchmark_status`
-- Lint: `./lint` runs flake8 (config in `.flake8`), shellcheck, mdl
+- Lint: `tools/lint` runs flake8 (config in `.flake8`), shellcheck, mdl
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
   workflow and `reuse lint` (REUSE compliance, see License)
@@ -62,26 +62,26 @@ pip; CI may use pip.
   coreutils and sed from brew or the packages. `tests.yml` installs
   `cmdspecs` from a pinned tag, bump the tag when needed
 - CI `smoketest` (`smoketest.yml`): every push to any branch, also
-  `main` and tags. The Linux jobs (`test` with `./check` and
-  `./unit`, `lint` with `./lint`, `readonly-mount`), FreeBSD and
-  Windows `windows-latest` (in the Git Bash of Git for Windows,
-  which runs `./check -t long-paths` again with the long paths
+  `main` and tags. The Linux jobs (`test` with `tools/specs` and
+  `tools/unit-tests`, `lint` with `tools/lint`, `readonly-mount`),
+  FreeBSD and Windows `windows-latest` (in the Git Bash of Git for Windows,
+  which runs `tools/specs -t long-paths` again with the long paths
   disabled). It cancels the run of the push before it.
 - CI `full` (`full.yml`): every job. Also macOS, OpenBSD, NetBSD,
-  `windows-11-arm` (slow), `./check` and `./unit` on Python 3.11
-  to 3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read
+  `windows-11-arm` (slow), `tools/specs` and `tools/unit-tests` on
+  Python 3.11 to 3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read
   escaped names, so the tests which need that skip themselves), on
   Linux ARM and on Debian bookworm and trixie (containers with the
-  Python and pytest of Debian, run as a normal user as `./check`
+  Python and pytest of Debian, run as a normal user as `tools/specs`
   refuses root), and the coverage. It runs daily (04:43 UTC, in the
   morning in Finland), only when `main` has a commit which the last
   successful scheduled run did not test (the `changed` job), and by
   hand with `gh workflow run full.yml --ref staging`. Start it by
   hand when a change touches code or tests which are only for one
   system (`tests/specs-windows/` and the like), and before a release.
-- Coverage on every system: `full` runs `./coverage --data-file`
-  instead of `./check` and `./unit` on Ubuntu, macOS, the BSDs and
-  Windows (`test-python`, `test-arm`, `test-ubuntu-26` and
+- Coverage on every system: `full` runs `tools/coverage --data-file`
+  instead of `tools/specs` and `tools/unit-tests` on Ubuntu, macOS, the
+  BSDs and Windows (`test-python`, `test-arm`, `test-ubuntu-26` and
   `test-debian` stay as they are). The `coverage` job combines
   their data. Its report, in the log and in the summary of the job,
   lists the lines which no system ran. Every line has a test, and
@@ -97,10 +97,10 @@ pip; CI may use pip.
 
 There is no build step. The scripts have no file extensions to glob on,
 so when you add a new Python or shell script, or a markdown file, add
-it to the file list in `./lint`. The code passes `./lint`; keep it
+it to the file list in `tools/lint`. The code passes `tools/lint`; keep it
 that way.
 
-`./check` needs `cmdspecs` (a fork of cmdtest) on PATH. It is not part
+`tools/specs` needs `cmdspecs` (a fork of cmdtest) on PATH. It is not part
 of this repository. It is available from
 <https://github.com/kvalo/cmdspecs>.
 
@@ -113,7 +113,7 @@ of this repository. It is available from
 - `tests/specs/` runs on every system, also on Windows, where
   cmdspecs runs the scripts with the sh of Git for Windows. cmdspecs
   cannot skip a test, so a test which cannot work everywhere goes to
-  one of the directories below (same format), chosen by `./check`
+  one of the directories below (same format), chosen by `tools/specs`
   with `uname -s`.
 - `tests/specs-unix/` is for a test which needs a POSIX system, run
   everywhere but on Windows: chmod for a directory which cannot be
@@ -124,10 +124,10 @@ of this repository. It is available from
 - `tests/specs-bytenames/` is for a test which needs a filesystem
   where a name is any sequence of bytes: a file name which is not
   valid UTF-8 (APFS refuses it), or names which differ only in the
-  case or the normalisation form. `./check` runs it on Linux and the
+  case or the normalisation form. `tools/specs` runs it on Linux and the
   BSDs.
 - A test which needs Linux goes to `tests/specs-linux/`: `/dev/full`
-  or an error text of Linux. `./check` runs it only on Linux.
+  or an error text of Linux. `tools/specs` runs it only on Linux.
 - `tests/specs-macos/` has the tests of the macOS behaviour
   (normalisation form of names), run only on macOS (`uname -s` is
   Darwin). `tests/specs-caseless/` has the tests of a filesystem which
@@ -155,7 +155,7 @@ of this repository. It is available from
   `$SRCDIR/src/vrfdir` and `$SRCDIR/tests/genbackupdata`, and remove
   `.vrfdir` and their data at the end.
 - manifest.json has the time of the save and of the add and the
-  version of vrfdir. `./check` exports `VRFDIR_TEST_NOW` (seconds
+  version of vrfdir. `tools/specs` exports `VRFDIR_TEST_NOW` (seconds
   since the epoch, 2026-01-01T00:00:00Z) and `VRFDIR_TEST_WRITER`
   (`test`), which vrfdir uses instead of the real ones, so that the
   output is the same every time. Only `manifest-json-times` tests the
@@ -180,7 +180,7 @@ of this repository. It is available from
   and restore privileges which the user of the CI runner has enabled.
 - A read-only filesystem (EROFS) needs root to mount, so
   `tests/readonly-mount` (Linux, sudo, a read-only bind mount) is run
-  by the `test` job of CI and not by `./check`. The rootless
+  by the `test` job of CI and not by `tools/specs`. The rootless
   `tests/specs-unix/readonly.script` uses chmod and gets EACCES.
 - A repository which another vrfdir is changing is made with
   `$SRCDIR/tests/locked SCRIPT [ARGS...]`, which holds the lock of
@@ -205,7 +205,7 @@ of this repository. It is available from
   time with `TZ=UTC0 touch -t CCYYMMDDhhmm FILE`, and a file which
   is put back as it was gets its old time back the same way. To find
   a test which leaves it open, set `MTIME_TOLERANCE_NS = 0` in
-  vrfdir for a run of `./check` (never commit it): only `mtime` and
+  vrfdir for a run of `tools/specs` (never commit it): only `mtime` and
   `manifest-json-compat-v4` may then fail.
 - The line `cancel` which a program writes to the stdin of
   `vrfdir --json` is made with `$SRCDIR/tests/cancel-at N SCRIPT
@@ -254,7 +254,7 @@ commands, signals, fault injection and unreadable files.
   tests are run on that system.
 - Same as the other tests: nothing which depends on the machine
   (locale, environment). The `fixed_clock` fixture of `conftest.py`
-  sets the variables of the time and the version, like `./check`.
+  sets the variables of the time and the version, like `tools/specs`.
 - pytest is only for the tests, vrfdir itself stays standard library
   only.
 - `tests/unit/test_gui.py` tests `vrfdir-gui` with the offscreen
@@ -325,10 +325,10 @@ commands, signals, fault injection and unreadable files.
   system. An entry of `manifest.json` whose name cannot be a file name
   on the current system (`is_native_name()`) is kept in
   `VrfdirRepo.foreign` and written back as it is, never dropped.
-- vrfdir has to work on Linux, the BSDs, macOS and Windows. CI runs
-  the tests (`./check` and `./unit`) on Linux, FreeBSD, OpenBSD and
-  NetBSD (in VMs), macOS and Windows. Say so when you change code
-  which is only for one system: for FreeBSD, OpenBSD, NetBSD, macOS
+- vrfdir has to work on Linux, the BSDs, macOS and Windows. CI runs the
+  tests (`tools/specs` and `tools/unit-tests`) on Linux, FreeBSD,
+  OpenBSD and NetBSD (in VMs), macOS and Windows. Say so when you change
+  code which is only for one system: for FreeBSD, OpenBSD, NetBSD, macOS
   and Windows CI is the only test.
 - The tests are run in a UTF-8 locale. Python on Windows ignores it:
   its locale encoding is the code page of the system (cp1252 on the
@@ -394,7 +394,7 @@ that would be worse if broken.
 
 vrfdir is GPL-3.0-or-later, the text is in
 `LICENSES/GPL-3.0-or-later.txt`, and follows the REUSE specification
-(<https://reuse.software/>), checked by `reuse lint` in `./lint`.
+(<https://reuse.software/>), checked by `reuse lint` in `tools/lint`.
 Every new script, test and markdown file starts with the two SPDX
 lines of the existing files (after the shebang, as an HTML comment
 after the title in markdown). Files which cannot or should not have a
@@ -452,7 +452,7 @@ like `v0.1.0`.
      `[X.Y.Z]: https://github.com/kvalo/vrfdir/compare/vPREV...vX.Y.Z`
      (the first release has
      `https://github.com/kvalo/vrfdir/releases/tag/vX.Y.Z`).
-   - Run `./check`, `./unit` and `./lint`.
+   - Run `tools/specs`, `tools/unit-tests` and `tools/lint`.
 2. Claude pushes that exact commit to `staging` (no asking, see
    Branch workflow) and starts the CI runs. CI is the test on every
    system (see Constraints), so every run has to pass on all of them.
@@ -499,7 +499,7 @@ like `v0.1.0`.
    set both `VERSION`s to `X.Y.Z+git`, add `## [Unreleased]` back above
    `[X.Y.Z]` in docs/CHANGELOG.md and its
    `[Unreleased]: .../compare/vX.Y.Z...HEAD` link reference. Run
-   `./check`, `./unit` and `./lint`.
+   `tools/specs`, `tools/unit-tests` and `tools/lint`.
 
 ## Commits
 
@@ -519,18 +519,19 @@ Commits follow the style of the Linux kernel
   --version")`.
 
 A commit must never break `git bisect`: every commit on its own has to
-pass `./check`, `./unit` and `./lint`, and CI on every system which
-the workflows of that commit test. Order the commits so that a fix comes
-before what needs it, for example a new CI job after the fixes which
-make its tests pass. A commit on `staging` which breaks something is
-fixed by rebasing, not by a commit on top of it.
+pass `tools/specs`, `tools/unit-tests` and `tools/lint`, and CI on every
+system which the workflows of that commit test. Order the commits so
+that a fix comes before what needs it, for example a new CI job after
+the fixes which make its tests pass. A commit on `staging` which breaks
+something is fixed by rebasing, not by a commit on top of it.
 
 Running all the tests on every commit takes a lot of time and is not
-needed. Run `./check`, `./unit` and `./lint` on the last commit of
-the series. For the commits before it, think about what each one
-changes and run only what could break, e.g. `./check -t <name>` of
-the tests it touches, or nothing for a commit which only changes
-documentation. Run the whole set on every commit, e.g. with
-`git rebase --exec './check && ./unit && ./lint' main`, only when
-the order of the commits matters, for example when a later commit
-fixes something which an earlier one needs.
+needed. Run `tools/specs`, `tools/unit-tests` and `tools/lint` on the
+last commit of the series. For the commits before it, think about what
+each one changes and run only what could break, e.g.
+`tools/specs -t <name>` of the tests it touches, or nothing for a
+commit which only changes documentation. Run the whole set on every
+commit, e.g. with
+`git rebase --exec 'tools/specs && tools/unit-tests && tools/lint' main`,
+only when the order of the commits matters, for example when a later
+commit fixes something which an earlier one needs.

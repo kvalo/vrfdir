@@ -10,7 +10,7 @@
 
 cd "$DATADIR" || exit 1
 
-# 2026-01-01T00:00:00Z, the start of the run of ./check, and a day
+# 2026-01-01T00:00:00Z, the start of the run of tools/specs, and a day
 DAY0=1767225600
 DAY=86400
 

@@ -8,11 +8,11 @@
 set -eu
 
 if ! python3 -c 'import pytest' 2> /dev/null; then
-    echo "unit: the Python module pytest is missing" >&2
+    echo "unit-tests: the Python module pytest is missing" >&2
     exit 1
 fi
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # no .pytest_cache or __pycache__ in the source directory
 exec python3 -B -m pytest -p no:cacheprovider tests/unit "$@"

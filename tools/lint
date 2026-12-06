@@ -7,12 +7,15 @@
 
 set -eu
 
+cd "$(dirname "$0")/.."
+
 flake8 src/vrfdir src/vrfdir-gui tests/genbackupdata tests/benchmark tests/sigint-at tests/inject-at \
     tests/locked tests/held-open tests/console tests/unprivileged tests/on-tty \
     tests/corrupt tests/cancel-at \
     tests/unit/*.py
 
-shellcheck check coverage lint unit tests/unreadable \
+shellcheck tools/specs tools/coverage tools/lint tools/unit-tests \
+    tests/unreadable \
     tests/skip-if-sha256sum-broken tests/readonly-mount tests/specs/*.script \
     tests/specs-unix/*.script tests/specs-bytenames/*.script \
     tests/specs-linux/*.script \

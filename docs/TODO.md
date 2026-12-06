@@ -24,7 +24,7 @@ report it.
 
 Line coverage shows that every line of vrfdir runs somewhere, but
 nothing shows that every test runs somewhere. A `tests/specs-*`
-directory which `./check` selects for no system, or a test which
+directory which `tools/specs` selects for no system, or a test which
 skips itself (`$CMDSPECS_SKIP`, `pytest.mark.skipif`) on every
 system, is never run and CI stays green.
 
@@ -37,13 +37,13 @@ system, is never run and CI stays green.
   `<system>-specs.xml` and `<system>-unit.xml` of every job, expect
   every `tests/specs*/*.script` and the union of the unit tests,
   print a Markdown table of where each test passed or skipped, and
-  fail when a test passed on no system. Add it to `./lint` and
+  fail when a test passed on no system. Add it to `tools/lint` and
   REUSE, and test it with XML fixtures in `tests/data/`.
-- `tests.yml`: each job runs `./check -j results/<sys>-specs.xml` and
-  `./unit --junit-xml results/<sys>-unit.xml` and uploads them (the
-  BSD VMs write in the workspace, the Windows `long-paths` rerun has
-  a file of its own). A new `test-cases` job needs all test jobs and
-  writes the table to the step summary. Update CLAUDE.md.
+- `tests.yml`: each job runs `tools/specs -j results/<sys>-specs.xml`
+  and `tools/unit-tests --junit-xml results/<sys>-unit.xml` and uploads
+  them (the BSD VMs write in the workspace, the Windows `long-paths`
+  rerun has a file of its own). A new `test-cases` job needs all test
+  jobs and writes the table to the step summary. Update CLAUDE.md.
 
 ## add walks the whole repository twice
 
@@ -104,7 +104,7 @@ Open questions, the tools have not been chosen yet:
 - Where the version comes from. The release version is `VERSION` in
   the script, it must stay the only place (`MANIFEST_VERSION` is the
   format of manifest.json and unrelated).
-- Add the new files to `./lint` and check that the tests still
+- Add the new files to `tools/lint` and check that the tests still
   pass from a clean install.
 
 ## ignore the files the operating system creates

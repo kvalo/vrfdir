@@ -46,7 +46,7 @@ def vrfdir():
 
 
 # The time and the version of vrfdir in manifest.json, the same as
-# ./check sets, so that they are the same in every run. A test of the
+# tools/specs sets, so that they are the same in every run. A test of the
 # real ones removes the variables with monkeypatch.delenv().
 NOW = 1767225600
 NOW_TEXT = '2026-01-01T00:00:00Z'

@@ -1,4 +1,4 @@
-# Style for mdl (markdownlint), used by ./lint.
+# Style for mdl (markdownlint), used by tools/lint.
 
 all
 

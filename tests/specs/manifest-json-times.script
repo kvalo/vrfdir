@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Kalle Valo
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# test the times and the version of vrfdir in manifest.json. ./check
+# test the times and the version of vrfdir in manifest.json. tools/specs
 # sets VRFDIR_TEST_NOW and VRFDIR_TEST_WRITER so that the other tests
 # have the same output every time, the first part here runs without
 # them to test the real ones. Their values are not known, so only their

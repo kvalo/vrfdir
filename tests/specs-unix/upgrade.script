@@ -5,7 +5,7 @@
 # test vrfdir upgrade with a directory which cannot be read, made so
 # with chmod. The rest is in tests/specs.
 #
-# Note: the unreadable directory needs a normal user, which ./check
+# Note: the unreadable directory needs a normal user, which tools/specs
 # makes sure of.
 #
 # don't 'set -e' on purpose so that we can verify the exit values

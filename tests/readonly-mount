@@ -5,7 +5,7 @@
 # Test vrfdir on a real read-only filesystem (EROFS), which a chmod
 # cannot make, see tests/specs-unix/readonly.script for that. Linux
 # only, needs sudo to mount: a bind mount of a directory which is then
-# remounted read-only. Run by CI, not by ./check which never uses root.
+# remounted read-only. Run by CI, not by tools/specs which never uses root.
 #
 # Usage: tests/readonly-mount
 

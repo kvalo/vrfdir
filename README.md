@@ -233,20 +233,20 @@ Everything in [Requirements](#requirements) above, and in addition:
 
 | Tool                  | Needed for                                 |
 |-----------------------|--------------------------------------------|
-| `cmdspecs`            | `./check`, a fork of cmdtest, has to be on `PATH` |
+| `cmdspecs`            | `tools/specs`, a fork of cmdtest, has to be on `PATH` |
 | `bash`                | some of the tests, dash cannot create the file names they use |
 | `md5sum`, `sha256sum` and the other coreutils | the tests, they compare vrfdir's checksums with those commands |
-| Git for Windows       | the tests on Windows, run `./check` and `./unit` in its Git Bash, which has `sh` and the coreutils |
+| Git for Windows       | the tests on Windows, run `tools/specs` and `tools/unit-tests` in its Git Bash, which has `sh` and the coreutils |
 | `py` and PowerShell   | the tests on Windows, `py` comes with the installer of python.org but not with the Python of the Microsoft Store |
 | a UTF-8 locale        | running the tests                          |
-| `flake8`              | `./lint`                                   |
-| `shellcheck`          | `./lint`                                   |
-| `mdl` (markdownlint)  | `./lint`                                   |
-| `yamllint`            | `./lint`, optional, checks the GitHub workflow |
-| `reuse`               | `./lint`, optional, checks the license headers |
-| `python3-pytest`      | `./unit`, the unit tests                   |
-| `python3-coverage`    | `./coverage`                               |
-| `python3-pyside6.qtwidgets` | `vrfdir-gui` and its tests in `./unit`, which are skipped without it |
+| `flake8`              | `tools/lint`                                   |
+| `shellcheck`          | `tools/lint`                                   |
+| `mdl` (markdownlint)  | `tools/lint`                                   |
+| `yamllint`            | `tools/lint`, optional, checks the GitHub workflow |
+| `reuse`               | `tools/lint`, optional, checks the license headers |
+| `python3-pytest`      | `tools/unit-tests`, the unit tests                   |
+| `python3-coverage`    | `tools/coverage`                               |
+| `python3-pyside6.qtwidgets` | `vrfdir-gui` and its tests in `tools/unit-tests`, which are skipped without it |
 
 `cmdspecs` is not part of this repository. `./tests/benchmark`
 needs nothing extra, the test data is created with the
@@ -254,14 +254,14 @@ needs nothing extra, the test data is created with the
 
 ### Commands
 
-    ./check                  # run all tests
-    ./check -t status        # run one test, status.script of every directory
-    ./check -k               # keep the temporary data of a failed test
-    ./check --portable       # only tests/specs, for every system
-    ./unit                   # run the unit tests
-    ./coverage               # run all tests, show the lines not run
-    ./coverage --data-file F # same, and keep the data in F (adds to it)
-    ./lint                   # flake8, shellcheck, mdl, yamllint and reuse
+    tools/specs                  # run all tests
+    tools/specs -t status        # run one test, status.script of every directory
+    tools/specs -k               # keep the temporary data of a failed test
+    tools/specs --portable       # only tests/specs, for every system
+    tools/unit-tests                   # run the unit tests
+    tools/coverage               # run all tests, show the lines not run
+    tools/coverage --data-file F # same, and keep the data in F (adds to it)
+    tools/lint                   # flake8, shellcheck, mdl, yamllint and reuse
     ./tests/benchmark        # simple_benchmark, see --help
 
 The tests are black-box: each `tests/specs/<name>.script` is run and
@@ -269,7 +269,7 @@ its output and exit code are compared with the expected files next to
 it. The tests in `tests/specs/` run on every system, the ones in
 `tests/specs-unix/`, `tests/specs-bytenames/`, `tests/specs-linux/`,
 `tests/specs-macos/`, `tests/specs-caseless/` and
-`tests/specs-windows/` only on the systems `./check` picks for them.
+`tests/specs-windows/` only on the systems `tools/specs` picks for them.
 The unit tests in `tests/unit/` call the functions of `vrfdir` with
 pytest. See `./tests/benchmark --help` for the options of the
 benchmark.
