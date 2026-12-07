@@ -64,9 +64,10 @@ CODES = {
     'D': 'the file is deleted',
     'T': 'type change: the name is not a regular file anymore',
     '?': 'unknown: the file is not in the repository',
-    'C': 'corrupt: the last check found that the content of the file has '
-         'changed: corruption, or an edit if the modification time has '
-         'changed too',
+    'C': 'corrupt: a check found that the content of the file has '
+         'changed although its size and its modification time have not. '
+         'It is shown until a check finds the content right again or the '
+         'file is refreshed',
 }
 
 
@@ -485,17 +486,16 @@ class Runner(QObject):
 
 class Row:
     '''A file of the table. name is the one of the JSON, code the letter
-    of status and change the change of M, modified whether check has
-    found it corrupted, the others are of an entry event of list.
+    of status and change the change of M, the others are of an entry
+    event of list.
     checked is None for a file which was never checked, and also for
     one which is not added.'''
 
     def __init__(self, name, code='', size=None, mtime=None, checksum='',
-                 modified=False, checked=None, change=None):
+                 checked=None, change=None):
         self.name = name
         self.code = code
         self.change = change
-        self.modified = modified
         self.size = size
         self.mtime = mtime
         self.checked = checked
@@ -503,7 +503,7 @@ class Row:
 
     def text(self, column):
         if column == CODE_COLUMN:
-            return self.letters()
+            return self.code
         if column == NAME_COLUMN:
             return display_name(self.name)
         if column == SIZE_COLUMN:
@@ -517,15 +517,9 @@ class Row:
             return format_time(self.checked)
         return self.checksum
 
-    def letters(self):
-        return ('C' if self.modified else '') + self.code
-
-    # the tooltips of the letters
-    def tips(self):
-        tips = [CODES['C']] if self.modified else []
-        if self.code:
-            tips.append(code_tip(self.code, self.change))
-        return tips
+    # the tooltip of the letter
+    def tip(self):
+        return code_tip(self.code, self.change) if self.code else None
 
     # what the column is sorted by, the names in the order of vrfdir
     def key(self, column):
@@ -544,24 +538,13 @@ class Row:
 
 # The rows of the table: the entries of list and the letters of status,
 # {name: (letter, change)}, also of the files which are not added, in
-# the order of vrfdir. marks are the files which check has found
-# corrupted, which status cannot see, as {name: checksum or None when
-# it is not known yet}. A mark whose entry is gone or has another
-# checksum is removed.
-def merge(entries, codes, marks):
+# the order of vrfdir.
+def merge(entries, codes):
     rows = {entry['name']: Row(entry['name'], size=entry['size'],
                                mtime=entry['mtime'],
                                checksum=entry['checksum'],
                                checked=entry['checked'])
             for entry in entries}
-
-    for name in list(marks):
-        row = rows.get(name)
-        if row is None or marks[name] not in (None, row.checksum):
-            del marks[name]
-        else:
-            marks[name] = row.checksum
-            row.modified = True
 
     for (name, (code, change)) in codes.items():
         if name not in rows:
@@ -616,7 +599,7 @@ class FilesModel(QAbstractTableModel):
 
         if role == Qt.ToolTipRole:
             if column in (CODE_COLUMN, NAME_COLUMN):
-                return '\n'.join(row.tips()) or None
+                return row.tip()
             if column == SIZE_COLUMN and row.size is not None:
                 return '%d bytes' % row.size
 
@@ -1197,10 +1180,6 @@ class MainWindow(QMainWindow):
 
         # the summary events of the running command
         self.summaries = []
-        # the files which the running command has found corrupted
-        self.found = set()
-        # the files which check has found corrupted, see merge()
-        self.marks = {}
         # the last full check of the info event, or None
         self.full_check = None
         # no new command after the window was closed
@@ -1567,7 +1546,6 @@ class MainWindow(QMainWindow):
         self.args = args
         self.after = after
         self.summaries = []
-        self.found = set()
 
         self.messages.clear()
         self.add_message('vrfdir ' + ' '.join(args), 'command')
@@ -1640,9 +1618,6 @@ class MainWindow(QMainWindow):
         # what a command did or would do, the table has only the state
         self.add_message('%s %s' % (code, display_name(name)), 'file')
 
-        if code == 'C' and self.command in ('check', 'upgrade'):
-            self.found.add(name)
-
     def show_result(self, text, code):
         color = {EXIT_OK: '#2e7d32', EXIT_DIFFERENCES: '#b35c00'}.get(
             code, '#c62828')
@@ -1677,13 +1652,6 @@ class MainWindow(QMainWindow):
         after = self.after
         self.after = None
         self.remove_list()
-
-        if command in ('check', 'upgrade'):
-            # only a check which has read every file replaces the marks
-            if self.args == ['check'] and not problem and code in (
-                    EXIT_OK, EXIT_CORRUPTION):
-                self.marks.clear()
-            self.marks.update(dict.fromkeys(self.found))
 
         if problem:
             # the exit code is not one of vrfdir
@@ -1724,13 +1692,15 @@ class MainWindow(QMainWindow):
             self.show_result(describe(step, code), code)
         else:
             # also after an error of status, with what it could read
-            self.set_rows(merge(reading.entries, reading.codes, self.marks))
+            self.set_rows(merge(reading.entries, reading.codes))
 
-            if code not in (EXIT_OK, EXIT_DIFFERENCES):
+            if code == EXIT_CORRUPTION:
+                # also with an error of status, corruption comes first
+                if reading.explicit:
+                    self.show_result('Corrupt files found by the last check',
+                                     EXIT_CORRUPTION)
+            elif code not in (EXIT_OK, EXIT_DIFFERENCES):
                 self.show_result(describe(step, code), code)
-            elif reading.explicit and self.marks:
-                self.show_result('Corrupt files found by the last check',
-                                 EXIT_CORRUPTION)
             elif reading.explicit:
                 self.show_result(describe(step, code), code)
 
@@ -1871,7 +1841,6 @@ class MainWindow(QMainWindow):
         path = os.path.abspath(path)
         self.directory = path
         self.root = find_repo_root(path)
-        self.marks.clear()
         self.set_rows([])
         self.show_tab('all')
         self.messages.clear()

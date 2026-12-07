@@ -132,14 +132,15 @@ vrfdir writes and calculates.
 
 `.vrfdir/state.json` is what `vrfdir check` remembers between its runs:
 the time of the last check of each file, so that `--time-limit` can
-check the files checked longest ago first, and when the last full and
+check the files checked longest ago first, the files whose checksum
+was wrong, which `vrfdir status` shows, and when the last full and
 the last partial check ended and how long they took. It is not
 precious and is not covered by the checksum of `manifest.json`: a
 program which reads it ignores a file which is missing or which it
 cannot use, and then every file counts as last checked when it was
-added (`added`). It is a JSON object (RFC 8259) in UTF-8, written
-like `manifest.json` with the object on the first line and one file
-per line, sorted by the bytes of the name:
+added (`added`) and none as corrupt. It is a JSON object (RFC 8259)
+in UTF-8, written like `manifest.json` with the object on the first
+line and one file per line, sorted by the bytes of the name:
 
     state.json                      a JSON object
     |-- version    1                int, the format version
@@ -152,13 +153,25 @@ per line, sorted by the bytes of the name:
     |                               --time-limit, same keys
     `-- files                       name -> object
         `-- "<name>"                a name as in manifest.json
-            `-- checked  "2026-01-01T00:00:00Z"   optional
+            |-- checked  "2026-01-01T00:00:00Z"   optional
+            `-- corrupt  "2026-01-01T00:00:00Z"   optional
 
 - `version` is 1. A file of another version is not used.
 - `checked` is the time when the checksum of the file was last
   calculated, in the form of `added` of `manifest.json`: UTC, ISO
   8601, `YYYY-MM-DDThh:mm:ssZ`, so two of them compare as text. A
   file has no `checked` when it has not been checked.
+- `corrupt` is the time when a check (or `vrfdir upgrade`) first found
+  that the checksum of the file does not match the one in
+  `manifest.json`, in the form of `checked`. The file has it until a
+  check finds the checksum right again, or `vrfdir refresh` reads the
+  file again or removes it, or `vrfdir upgrade` replaces its MD5
+  checksum. `refresh --times-only` keeps it. A file which is not
+  corrupt has no `corrupt`. A program which changes the entry of a
+  file in `manifest.json` removes its `corrupt`, otherwise the file is
+  shown as corrupt until the next check. `status` shows a file as
+  corrupt only while its size and its modification time are the ones
+  in `manifest.json`, otherwise as changed, and keeps the `corrupt`.
 - `checks` has the last check which ran to its end, of each kind:
   `full` when it checked every file (no `--time-limit`) and `partial`
   when it had a time limit, also when that was long enough for every
@@ -176,7 +189,10 @@ per line, sorted by the bytes of the name:
 
 check writes the file under the lock `.vrfdir/lock`, after it read
 the file again and took the newer `checked` of each file and the
-newer record of each kind in `checks`.
+newer record of each kind in `checks`. It changes the `corrupt` of a
+file only when its own `checked` of the file is not older than the
+one in the file. refresh and upgrade remove and add `corrupt` under
+the lock which they hold for the whole command.
 
 ## The output of --json
 
@@ -227,11 +243,12 @@ The events, in the order a command writes them:
 `file` is a file which `status`, `check`, `add`, `refresh`, `upgrade`
 or `scan` prints with a letter: `M` modified, `D` deleted, `T` type
 change (not a regular file anymore), `?` unknown (not added), `C`
-corrupt (the checksum does not match), `E` a name which is not valid
-in the encoding of the file names (scan, a directory ends with `/`).
-The `--help` of the command tells when it prints them. Only `M` has
-`change`, which tells what was modified: `"size"` a new size, or
-`"time"` a new modification time with the same size.
+corrupt (the checksum does not match, in `status` the `corrupt` of
+`state.json`), `E` a name which is not valid in the encoding of the
+file names (scan, a directory ends with `/`). The `--help` of the
+command tells when it prints them. Only `M` has `change`, which tells
+what was modified: `"size"` a new size, or `"time"` a new
+modification time with the same size.
 
 `summary` is one of the lines which tell a result in numbers. `text`
 is the English line which the command prints without `--json`, for a

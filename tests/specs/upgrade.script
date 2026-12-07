@@ -74,6 +74,9 @@ TZ=UTC0 touch -t 202601010000 b
 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/src/vrfdir" list
+echo status shows the corrupt file which upgrade found
+"$SRCDIR/src/vrfdir" status
+echo "exit value: $?"
 echo the changed files are still found by check
 "$SRCDIR/src/vrfdir" check --quiet
 echo "exit value: $?"
@@ -89,6 +92,9 @@ rm b
 "$SRCDIR/src/vrfdir" upgrade --quiet
 echo "exit value: $?"
 "$SRCDIR/src/vrfdir" list
+echo a is upgraded and not corrupt anymore
+"$SRCDIR/src/vrfdir" status
+echo "exit value: $?"
 echo bbbb > b
 TZ=UTC0 touch -t 202601010000 b
 

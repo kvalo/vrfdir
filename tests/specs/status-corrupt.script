@@ -1,0 +1,98 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# test that status shows the files which check found corrupt, which
+# are kept in .vrfdir/state.json, until a check finds the checksum
+# right again or refresh replaces the entry.
+#
+# don't 'set -e' on purpose so that we can verify the exit values
+
+cd "$DATADIR" || exit 1
+
+run() {
+    expected=$1
+    shift
+    echo "vrfdir $*"
+    "$SRCDIR/src/vrfdir" "$@"
+    retval=$?
+    if [ $retval != "$expected" ]; then
+        echo Wrong exit value: $retval
+    fi
+}
+
+# the files of state.json which have a mark
+marks() {
+    grep '"corrupt"' .vrfdir/state.json
+}
+
+"$SRCDIR/src/vrfdir" init
+for f in a b c; do
+    echo "$f$f$f$f" > $f
+done
+TZ=UTC0 touch -t 202601010000 a b c
+"$SRCDIR/src/vrfdir" add --quiet a b c
+
+echo
+echo corruption keeps the size and the time, status cannot see it
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
+run 0 status
+run 2 check --quiet
+marks
+
+echo
+echo status shows what the check found
+run 2 status
+run 2 --json status
+
+echo
+echo a new time: only M, refresh --times-only keeps the mark and C is back
+TZ=UTC0 touch -t 202601020000 a
+run 1 status
+marks
+run 0 refresh --quiet --times-only a
+run 2 status
+
+echo
+echo the content is put back: the check removes the mark
+printf 'aaaa\n' | "$SRCDIR/tests/corrupt" a
+run 0 check --quiet
+run 0 status
+marks
+
+echo
+echo restored from a backup with a new time: only M, refresh removes
+echo the mark
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" b
+run 2 check --quiet
+echo bbbb > b
+TZ=UTC0 touch -t 202601030000 b
+run 1 status
+run 0 refresh --quiet .
+run 0 status
+marks
+
+echo
+echo a deleted file: only D, refresh removes the entry and the mark
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" c
+run 2 check --quiet
+rm c
+run 1 status
+run 0 refresh --quiet .
+run 0 status
+marks
+
+echo
+echo Ctrl-C keeps the marks of the files checked so far
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
+"$SRCDIR/tests/sigint-at" 2 "$SRCDIR/src/vrfdir" check --quiet
+echo "exit value: $?"
+run 2 status
+
+echo
+echo a damaged state.json: the marks are not known
+echo garbage > .vrfdir/state.json
+run 0 status
+
+# cleanup
+rm -fr .vrfdir a b

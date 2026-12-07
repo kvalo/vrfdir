@@ -29,3 +29,4 @@ M b
 0 file(s) removed, 1 file(s) updated
 vrfdir refresh --quiet b
 vrfdir status
+C a

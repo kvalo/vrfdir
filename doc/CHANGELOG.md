@@ -52,6 +52,13 @@ project adheres to [Semantic Versioning][semver].
   directory of the user.
 - `doc/MANUAL.md`, a user manual of vrfdir and vrfdir-gui. README.md
   has only a short example now.
+- `vrfdir check` and `vrfdir upgrade` remember the files whose
+  checksum does not match, in `corrupt` of `.vrfdir/state.json`, and
+  `vrfdir status` shows them with `C` and exits with 2 until a check
+  finds the checksum right again or `refresh` reads the file again or
+  removes it. A corrupt file whose size or time has changed since then
+  is shown as changed instead. `vrfdir-gui` takes them from `status`,
+  so the marks of the corrupt files are kept when it is closed.
 
 ### Changed
 

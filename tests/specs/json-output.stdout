@@ -112,8 +112,10 @@ vrfdir -j list
 {"event":"end","exit":0}
 the command line, an abbreviation and short options together
 vrfdir --js status
+{"event":"message","level":"warning","text":"the file .vrfdir/state.json is damaged: it is not valid JSON. The corrupt files found by 'vrfdir check' are not known"}
 {"event":"end","exit":0}
 vrfdir -dj status
+{"event":"message","level":"warning","text":"the file .vrfdir/state.json is damaged: it is not valid JSON. The corrupt files found by 'vrfdir check' are not known"}
 {"event":"end","exit":0}
 vrfdir -j nosuchcommand
 {"event":"message","level":"error","text":"argument COMMAND: invalid choice: 'nosuchcommand'. Run 'vrfdir --help' for the instructions"}

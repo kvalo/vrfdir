@@ -56,6 +56,6 @@ run 0 refresh b
 printf 'zzzzzzz\n' > b
 TZ=UTC0 touch -t 202601040000 b
 run 0 refresh --quiet b
-run 0 status
+run 2 status
 
 rm -rf .vrfdir a b c d

@@ -1,0 +1,2 @@
+Error: interrupted
+Warning: the file .vrfdir/state.json is damaged: it is not valid JSON. The corrupt files found by 'vrfdir check' are not known

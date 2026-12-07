@@ -51,7 +51,8 @@ VRFDIR_LOCK_PATH = '%s/%s' % (VRFDIR_DIRECTORY, 'lock')
 
 # What check keeps between its runs, see RepoState. It is not precious:
 # when it is missing or damaged, nothing is lost but the order in which
-# --time-limit checks the files.
+# --time-limit checks the files and the corrupt files which status
+# shows until the next check.
 VRFDIR_STATE_PATH = '%s/%s' % (VRFDIR_DIRECTORY, 'state.json')
 VRFDIR_STATE_TMP_PATH = VRFDIR_STATE_PATH + '.tmp'
 STATE_VERSION = 1
@@ -2017,12 +2018,17 @@ class VrfdirRepo:
     # checked is as old as its add. The limit is tested between the
     # files, so a file is never left half read and at least one is
     # checked. The time of every file whose checksum was calculated
-    # is put in checked (key as in RepoState: time). The last returned
-    # value is the number of the files which were not checked because
-    # of the limit.
-    def check(self, progress, checked=None, limit=None, state=None):
+    # is put in checked (key as in RepoState: time), and in marks the
+    # same time when the checksum was wrong and None when it was right,
+    # see write_state(). The last returned value is the number of the
+    # files which were not checked because of the limit.
+    def check(self, progress, checked=None, limit=None, state=None,
+              marks=None):
         if checked is None:
             checked = {}
+
+        if marks is None:
+            marks = {}
 
         if state is None:
             state = RepoState()
@@ -2081,13 +2087,16 @@ class VrfdirRepo:
                     output.file('size', name)
                     resized = resized + 1
                 else:
-                    checked[name_to_json(name)] = format_time(now())
+                    key = name_to_json(name)
+                    checked[key] = format_time(now())
+                    marks[key] = None
 
                     if digest != expected:
                         # modified file
                         progress.interrupt()
                         output.file('corrupt', name)
                         modified = modified + 1
+                        marks[key] = checked[key]
 
                         if mtime_changed(self.files[name], mtime):
                             edited = edited + 1
@@ -2116,8 +2125,9 @@ class VrfdirRepo:
     # which do not match, the number of the files which could not be
     # read and the number of the files whose size has changed since the
     # caller compared it, as in check(). These keep their MD5
-    # checksum.
-    def upgrade(self, names, progress):
+    # checksum. The names of the files which do not match are appended
+    # to corrupt, also when this is interrupted.
+    def upgrade(self, names, progress, corrupt):
         upgraded = 0
         modified = 0
         failed = 0
@@ -2153,6 +2163,7 @@ class VrfdirRepo:
                     progress.interrupt()
                     output.file('corrupt', name)
                     modified = modified + 1
+                    corrupt.append(name)
                 else:
                     entry['checksum'] = 'sha256:' + sha256
                     upgraded = upgraded + 1
@@ -2695,7 +2706,9 @@ def lock_repo():
 # What check remembers between its runs, kept in .vrfdir/state.json
 # and described in FORMAT.md: for each file the time it was checked
 # last, which --time-limit uses to check the files checked longest
-# ago first. It is not in manifest.json, so that check does not change
+# ago first, and the time when its checksum was found wrong, which
+# status shows until a check finds it right again or refresh replaces
+# the entry. It is not in manifest.json, so that check does not change
 # the manifest and its backup, and it is not precious: a file which is
 # missing or damaged is told and the files count as not checked since
 # they were added.
@@ -2716,6 +2729,10 @@ class RepoState:
     # The time of the last check of the file of key, or None
     def checked(self, key):
         return self.files.get(key, {}).get('checked')
+
+    # The time when the file of key was found corrupt, or None
+    def corrupt(self, key):
+        return self.files.get(key, {}).get('corrupt')
 
     # Raises ValueError with the reason when buf is not a valid file
     @staticmethod
@@ -2749,11 +2766,13 @@ class RepoState:
             if not isinstance(attributes, dict):
                 raise ValueError('invalid entry of %s' % foreign_name(key))
 
-            if 'checked' in attributes and (
-                    not isinstance(attributes['checked'], str) or
-                    not TIME_RE.fullmatch(attributes['checked'])):
-                raise ValueError('invalid time of the check of %s' %
-                                 foreign_name(key))
+            for (attribute, what) in (('checked', 'the check'),
+                                      ('corrupt', 'the corruption')):
+                if attribute in attributes and (
+                        not isinstance(attributes[attribute], str) or
+                        not TIME_RE.fullmatch(attributes[attribute])):
+                    raise ValueError('invalid time of %s of %s' %
+                                     (what, foreign_name(key)))
 
             state.files[key] = attributes
 
@@ -2808,10 +2827,12 @@ class RepoState:
 
 
 # Read the state, never fails: what is wrong with the file is a
-# warning (a debug message when warn is False) and the result has no
-# times. Without the file the files count as not checked since they
-# were added.
-def load_state(warn=True):
+# warning (a debug message when warn is False), which ends with lost,
+# what that means for the command, and the result has no times.
+# Without the file the files count as not checked since they were
+# added.
+def load_state(warn=True,
+               lost='The files count as not checked since they were added'):
     problem = None
 
     try:
@@ -2832,80 +2853,122 @@ def load_state(warn=True):
         problem = 'the file %s is damaged: %s' % (VRFDIR_STATE_PATH, e)
 
     if problem is not None:
-        message = '%s. The files count as not checked since they were added'
+        message = '%s. %s' % (problem, lost)
         if warn:
-            logger.warning(message % problem)
+            logger.warning(message)
         else:
-            logger.debug(message % problem)
+            logger.debug(message)
 
     return RepoState()
 
 
-# Add the times in checked (key: time) and the record of a finished
-# check (kind, time, duration, or None) to the state in the file,
-# under the lock, so that two checks do not lose each other's data.
-# Raises VrfdirError.
-def write_state(repo, checked, check=None):
-    with RepoLock():
-        state = load_state(warn=False)
+# Add the times in checked (key: time), the record of a finished check
+# (kind, time, duration, or None) and the marks of the corrupt files
+# (key: the time when it was found corrupt, or None when it is not
+# corrupt anymore) to the state in the file, under the lock, so that
+# two checks do not lose each other's data. A file which is already
+# marked keeps the time when it was first found. The mark of a file
+# in checked is changed only when no newer check is stored, the others
+# (of refresh and upgrade) always. locked tells that the caller holds
+# the lock already. Raises VrfdirError.
+def write_state(repo, checked, check=None, marks=None, locked=False):
+    if not locked:
+        with RepoLock():
+            write_state(repo, checked, check, marks, locked=True)
 
-        for (key, time_checked) in checked.items():
-            attributes = state.files.setdefault(key, {})
-            if attributes.get('checked', '') < time_checked:
-                attributes['checked'] = time_checked
+        return
 
-        if check is not None:
-            (kind, time_ended, duration) = check
-            if state.checks.get(kind, {}).get('time', '') <= time_ended:
-                state.checks[kind] = {'time': time_ended,
-                                      'duration': duration}
+    state = load_state(warn=False)
 
-        # a file which is not in the repository anymore is dropped
-        keys = {name_to_json(name) for name in repo.files}
-        keys.update(repo.foreign)
+    # what a newer check of another vrfdir found stays
+    marks = {key: found for (key, found) in (marks or {}).items()
+             if key not in checked or
+             (state.checked(key) or '') <= checked[key]}
 
-        buf = state.dump_json(keys)
+    for (key, time_checked) in checked.items():
+        attributes = state.files.setdefault(key, {})
+        if attributes.get('checked', '') < time_checked:
+            attributes['checked'] = time_checked
 
-        try:
-            write_temp(VRFDIR_STATE_PATH, VRFDIR_STATE_TMP_PATH, buf,
-                       what=VRFDIR_STATE_PATH)
-            replace_file(VRFDIR_STATE_TMP_PATH, VRFDIR_STATE_PATH)
-        except BaseException as e:
-            remove_temp(VRFDIR_STATE_TMP_PATH)
+    for (key, found) in marks.items():
+        if found is None:
+            state.files.get(key, {}).pop('corrupt', None)
+        else:
+            state.files.setdefault(key, {}).setdefault('corrupt', found)
 
-            # from replace_file(), write_temp() raises SaveError
-            if isinstance(e, OSError):
-                raise SaveError('cannot save %s: %s' %
-                                (VRFDIR_STATE_PATH, error_reason(e)))
+    if check is not None:
+        (kind, time_ended, duration) = check
+        if state.checks.get(kind, {}).get('time', '') <= time_ended:
+            state.checks[kind] = {'time': time_ended,
+                                  'duration': duration}
 
-            raise
+    # a file which is not in the repository anymore is dropped
+    keys = {name_to_json(name) for name in repo.files}
+    keys.update(repo.foreign)
 
-        try:
-            fsync_directory(VRFDIR_DIRECTORY)
-        except OSError as e:
-            raise VrfdirError('%s is saved but cannot flush the directory '
-                              '%s to the disk: %s' %
-                              (VRFDIR_STATE_PATH, VRFDIR_DIRECTORY,
-                               error_reason(e)))
+    buf = state.dump_json(keys)
+
+    try:
+        write_temp(VRFDIR_STATE_PATH, VRFDIR_STATE_TMP_PATH, buf,
+                   what=VRFDIR_STATE_PATH)
+        replace_file(VRFDIR_STATE_TMP_PATH, VRFDIR_STATE_PATH)
+    except BaseException as e:
+        remove_temp(VRFDIR_STATE_TMP_PATH)
+
+        # from replace_file(), write_temp() raises SaveError
+        if isinstance(e, OSError):
+            raise SaveError('cannot save %s: %s' %
+                            (VRFDIR_STATE_PATH, error_reason(e)))
+
+        raise
+
+    try:
+        fsync_directory(VRFDIR_DIRECTORY)
+    except OSError as e:
+        raise VrfdirError('%s is saved but cannot flush the directory '
+                          '%s to the disk: %s' %
+                          (VRFDIR_STATE_PATH, VRFDIR_DIRECTORY,
+                           error_reason(e)))
 
 
-# Save the times of the checks of check, which is not a change of the
+# Save the state, see write_state(), which is not a change of the
 # repository: a failure, also of a filesystem which is read-only, is
 # only a warning and the exit value of the command is not changed.
-# Ctrl-C while it is saved is told after the save, like write_repo().
-def save_state(repo, checked, check=None):
-    if not checked and check is None:
+# what is what is saved, for the messages. Ctrl-C while it is saved is
+# told after the save, like write_repo().
+def save_state(repo, checked, check=None, marks=None, locked=False,
+               what='the times of the checks'):
+    if not checked and check is None and not marks:
         return
 
     try:
-        with DeferredSigint('the times of the checks were saved'):
-            write_state(repo, checked, check)
+        with DeferredSigint('%s were saved' % what):
+            write_state(repo, checked, check, marks, locked)
     except VrfdirError as e:
-        logger.warning('%s. The times of the checks are not saved' % e)
+        logger.warning('%s. %s are not saved' % (e, what.capitalize()))
 
         if e.interrupted:
             logger.error('interrupted')
             raise Interrupted()
+
+
+# Mark the files of found as corrupt and remove the marks of the files
+# of cleared (names), for refresh and upgrade, which hold the lock. The
+# state is written only when a mark changes.
+def update_marks(repo, cleared, found=()):
+    state = load_state(warn=False)
+
+    marks = {}
+    for name in cleared:
+        key = name_to_json(name)
+        if state.corrupt(key) is not None:
+            marks[key] = None
+
+    for name in found:
+        marks[name_to_json(name)] = format_time(now())
+
+    save_state(repo, {}, marks=marks, locked=True,
+               what='the marks of the corrupt files')
 
 
 # The directory of the repository: directory itself or the nearest
@@ -3076,14 +3139,26 @@ def cmd_status(args):
     for fullname in unknown:
         result[fullname] = 'unknown'
 
-    print_changes(result)
+    # what the checks found, status does not read the files. Only a
+    # file whose size and time are still the ones in the repository is
+    # corrupt, a change of either tells more of the file than the last
+    # check, which read it before.
+    state = load_state(lost='The corrupt files found by \'vrfdir check\' '
+                       'are not known')
+    corrupt = [name for name in ok if name not in result and
+               state.corrupt(name_to_json(name)) is not None]
 
-    # the error is the more important one to tell, the differences
-    # above are not all of them
+    print_changes(dict(result, **{name: 'corrupt' for name in corrupt}))
+
+    for (name, message) in unreadable:
+        logger.error(message)
+
+    # corruption is the most important one to tell, then the error, as
+    # the differences above are not all of them
+    if corrupt:
+        sys.exit(EXIT_CORRUPTION)
+
     if unreadable:
-        for (name, message) in unreadable:
-            logger.error(message)
-
         sys.exit(EXIT_ERROR)
 
     if len(result) > 0:
@@ -3246,6 +3321,9 @@ def refresh_repo(args):
 
     if done:
         write_repo(repo, 'the refreshed files were not saved')
+
+        # the new content is accepted, also a corrupt one
+        update_marks(repo, done)
 
     # only now, nothing was changed if the save failed
     if not args.quiet:
@@ -3414,17 +3492,18 @@ def cmd_check(args):
 
     state = load_state()
     checked = {}
+    marks = {}
     # now(), not the monotonic clock, so that the tests get the same
     # duration every time
     started = now()
 
     try:
         (modified, failed, resized, edited, left) = repo.check(
-            progress, checked, args.time_limit, state)
+            progress, checked, args.time_limit, state, marks)
     except KeyboardInterrupt:
         # the files checked so far count, main() handles the rest
         progress.interrupt()
-        save_state(repo, checked)
+        save_state(repo, checked, marks=marks)
         raise
 
     # a check with a time limit is a partial one, also when it was
@@ -3432,7 +3511,7 @@ def cmd_check(args):
     kind = 'full' if args.time_limit is None else 'partial'
     ended = now()
     save_state(repo, checked, (kind, format_time(ended),
-                               max(0, int(ended - started))))
+                               max(0, int(ended - started))), marks)
 
     if modified > 0:
         output.summary('corrupt', '%d file(s) corrupt' % modified,
@@ -3525,9 +3604,12 @@ def upgrade_repo(args):
         return md5_files - sum(1 for name in repo.files
                                if is_md5_entry(repo.files[name]))
 
+    corrupt = []
+
     try:
         (upgraded, modified, failed, resized) = repo.upgrade(names,
-                                                             progress)
+                                                             progress,
+                                                             corrupt)
 
         # changed since the walk, the same as the ones it found
         skipped = skipped + resized
@@ -3550,6 +3632,10 @@ def upgrade_repo(args):
     # not lost
     if upgraded > 0 or stamped > 0 or converted:
         write_repo(repo, 'the upgraded repository was not saved')
+
+    # status shows the corrupt files, the upgraded ones are right
+    update_marks(repo, [name for name in names
+                        if not is_md5_entry(repo.files[name])], corrupt)
 
     if output_error is not None:
         raise output_error
@@ -3684,7 +3770,8 @@ refresh and upgrade lock .vrfdir/lock, and while one of them runs
 another one fails with an error (exit code 3). The other commands
 only read the repository and can be run at any time. Only check
 takes the lock for a moment at its end, to save the times of its
-checks in .vrfdir/state.json, and when it cannot it only warns. The
+checks and the files it found corrupt in .vrfdir/state.json, and when
+it cannot it only warns. The
 lock is released when the command ends, also when it crashes or is killed,
 so it never has to be removed by hand.
 
@@ -3718,7 +3805,8 @@ command:
   D  deleted
   T  type change: the name is not a regular file anymore
   ?  unknown: the file is not in the repository
-  C  corrupt: the checksum does not match (check, upgrade)
+  C  corrupt: the checksum does not match (check, upgrade), or
+     the last check found that it did not (status)
   E  the name is not valid in the encoding of the file names (scan)
 
 add, refresh, check and upgrade show how far they are with a progress
@@ -3741,7 +3829,7 @@ exit codes, the same in every command:
   1    differences: the directory differs from the repository
        (status, add, check, upgrade, refresh --dry-run)
   2    corruption: the checksum of a file does not match (check,
-       upgrade)
+       upgrade), or did not in the last check (status)
   3    error: vrfdir could not do what was asked
   64   wrong command line
   130  interrupted: after Ctrl-C vrfdir ends itself with the signal
@@ -3867,8 +3955,10 @@ removes them.
 refresh never reads a file which has the same size and modification
 time as before. Corruption does not change the modification time, so
 a file which 'vrfdir check' reports as corrupt (C) with the same time
-keeps its checksum. An edit changes the time, refresh accepts
-the new content then.
+keeps its checksum, and 'vrfdir status' still shows it with C. An
+edit changes the time, refresh accepts the new content then, and a
+file which refresh reads again or removes is not shown as corrupt
+anymore (the mark of check in .vrfdir/state.json is removed).
 
 The time is only a hint. A copy of the data without the times (cp, or
 rsync without -t) gives every file a new time, and refresh would then
@@ -3880,8 +3970,9 @@ refreshed, and only their modification time: refresh stores the time
 each file has now, without reading it, as fast as 'vrfdir status'.
 The checksum, the size and the time of the add stay, so new content
 is never accepted, and a file which the copy damaged is still
-reported as corrupt (C) by the next 'vrfdir check'. A file which was
-edited before then looks like corruption too. The files with a new
+reported as corrupt (C) by the next 'vrfdir check', and one which
+'vrfdir status' shows with C keeps it. A file which was edited before
+then looks like corruption too. The files with a new
 size, D or T are not changed, the last line tells how many of them
 there are. The lines are the same as without the option, and the
 summary tells how many files got a new modification time.
@@ -3932,6 +4023,19 @@ Every file which differs is printed on its own line after a letter
   D  deleted: the file is deleted
   T  type change: the name is not a regular file anymore
   ?  unknown: the file is not in the repository
+  C  corrupt: 'vrfdir check' (or 'vrfdir upgrade') found that the
+     checksum of the file does not match
+
+status does not read the files, so it cannot find corruption itself:
+a corrupt file keeps its size and its modification time. C is what
+check found, kept in .vrfdir/state.json (see 'vrfdir check --help'),
+until a check finds the checksum right again or 'vrfdir refresh'
+reads the file again or removes it. 'vrfdir refresh --times-only'
+keeps it. A file is shown with C only while its size and its
+modification time are the ones in the repository: when they have
+changed since then, the file is shown with M, D or T instead, as the
+check read the content of before. When .vrfdir/state.json is damaged,
+a warning tells it and no file is shown with C.
 
 Two modification times are the same when they are at most 2 seconds
 apart, as the filesystems of a disk which is moved between systems
@@ -3951,10 +4055,14 @@ files below that directory as it is not known if they exist.
 It works on a read-only filesystem (a disk mounted read-only, a
 snapshot, an optical disc) and changes nothing.
 
+When more than one of the exit codes below applies, corruption (2)
+comes before an error (3), and an error before the differences (1).
+
 exit codes:
   0    no differences
   1    differences: there are modified, deleted or unknown files,
        also when only the modification time has changed
+  2    corruption: the last check found a corrupt file (C)
   3    error: a directory could not be read, also when differences
        were found, or the repository is missing or cannot be read
   64   wrong command line
@@ -4031,12 +4139,15 @@ checked.
 
 The time of the last check of each file is kept in .vrfdir/state.json
 (see FORMAT.md), which check saves at its end, also after Ctrl-C. It
-also keeps when the last check without and the last one with
---time-limit ended and how long they took, which 'vrfdir info' shows
-(not after Ctrl-C). It
-is not precious: when it is missing or damaged a warning tells it and
-the files count as not checked since they were added. When it cannot
-be saved, for example on a read-only filesystem, check only warns and
+also keeps the files whose checksum was wrong, which 'vrfdir status'
+then shows with C until a check finds the checksum right again, and
+when the last check without and the last one with --time-limit ended
+and how long they took, which 'vrfdir info' shows (not after Ctrl-C).
+Only the files which were read change, --time-limit and Ctrl-C keep
+what the earlier checks found of the rest. It is not precious: when
+it is missing or damaged a warning tells it, the files count as not
+checked since they were added and none as corrupt. When it cannot be
+saved, for example on a read-only filesystem, check only warns and
 the exit code is not changed. Apart from that file check changes
 nothing and works on a read-only filesystem (a disk mounted
 read-only, a snapshot, an optical disc).
@@ -4123,7 +4234,10 @@ upgraded. Run 'vrfdir status' or 'vrfdir check' to see what is wrong
 with them. A name with a newline is escaped, see 'vrfdir --help'.
 A file whose size changes after the sizes were compared is printed
 with M, as in 'vrfdir check', and not upgraded, and a file which
-another program changes while it is read is an error.
+another program changes while it is read is an error. A file whose
+content has changed is kept in .vrfdir/state.json like 'vrfdir check'
+does, 'vrfdir status' then shows it with C, and an upgraded file is
+not shown as corrupt anymore.
 
 When more than one of the exit codes below applies, a file whose
 content has changed (2) comes before an error (3), and an error

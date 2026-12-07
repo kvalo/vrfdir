@@ -36,6 +36,7 @@ exit value: 0
 C c
 1 file(s) corrupt
 exit value: 2
+exit value: 0
 
 two times are the same when they are at most 2 seconds apart
 exit value: 0

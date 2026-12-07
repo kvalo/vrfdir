@@ -53,7 +53,7 @@ knows in it:
 |---------------------------|------------------------------------------|
 | `.vrfdir/manifest.json`   | the checksum, the size, the modification time and the time of the add of every added file |
 | `.vrfdir/manifest.json.bak` | the previous version of `manifest.json`, one save old |
-| `.vrfdir/state.json`      | when `check` last checked each file, and the times of the last checks |
+| `.vrfdir/state.json`      | when `check` last checked each file, the files it found corrupt, and the times of the last checks |
 | `.vrfdir/lock`            | the lock which only one changing command at a time can hold |
 
 vrfdir never changes your data. It writes only in `.vrfdir`, no
@@ -158,8 +158,10 @@ When a file is corrupted, `check` prints it with `C` and exits with 2:
     C 2025/a.jpg
     1 file(s) corrupt
 
-Restore such a file from a backup. `vrfdir check` then tells that its
-checksum matches again.
+vrfdir remembers it: `status` shows it with `C` too, and exits with
+2, until a check finds the checksum right again. Restore such a file
+from a backup. `vrfdir check` then tells that its checksum matches
+again.
 
 ## Everyday tasks
 
@@ -203,10 +205,11 @@ are saved, and the next `vrfdir add .` goes on from there.
 ### Quick and full checks
 
 `vrfdir status` is the quick check of the metadata. It never reads
-the content of the files, so a file which is corrupted but has the same
-name, size and modification time is not shown: use `check` to find
-those. `status` shows every file whose metadata differs from the
-repository after a letter, like the ones of git:
+the content of the files, so it cannot find a file which is corrupted
+but has the same name, size and modification time: use `check` to
+find those. `status` shows every file whose metadata differs from the
+repository after a letter, like the ones of git, and the files which
+the last check found corrupt:
 
 | Letter | Meaning                                                   |
 |--------|-----------------------------------------------------------|
@@ -214,9 +217,21 @@ repository after a letter, like the ones of git:
 | `D`    | deleted: the file is deleted                              |
 | `T`    | type change: the name is not a regular file anymore       |
 | `?`    | unknown: the file is not in the repository                |
+| `C`    | corrupt: the last `check` found that the checksum does not match |
 
 `check` and `upgrade` print a file whose checksum does not match with
-`C`, corrupt, and `scan` a name which is not valid with `E`.
+`C`, corrupt, and `scan` a name which is not valid with `E`. `status`
+shows such a file with `C` until a check finds the checksum right
+again or `refresh` reads the file again or removes it. A file is
+corrupt only while its size and its modification time are the ones in
+the repository. When either has changed since the check, for example
+after the file was restored from a backup with a new time, `status`
+shows it with `M`, `D` or `T` instead, as the check read the content
+of before:
+
+    $ vrfdir status
+    C 2025/a.jpg
+    M 2025/new.jpg
 
 `vrfdir check` is the full check, it reads every added file and takes
 as long as reading all the data. It first compares the names and the
@@ -267,7 +282,11 @@ use `add` for them.
 `refresh` never reads a file whose size and modification time are the
 same as before. Corruption does not change the time, so a file which
 `check` reports as corrupt (`C`) with the same time keeps its
-checksum, and `check` keeps reporting it until it is restored. There
+checksum, and `check` and `status` keep reporting it until it is
+restored. A file which `refresh` reads again or removes is not
+reported as corrupt anymore: restoring a file from a backup with a
+new time and refreshing it, or a check after restoring it with its
+old time, both remove the `C`. There
 is no command yet to accept a change on purpose which keeps both the
 size and the modification time, or to remove an added file which
 still exists.
@@ -287,7 +306,8 @@ the copy damaged. After such a copy use `--times-only` (`-t`):
 It stores only the new times, without reading the files, as fast as
 `status`. The checksums stay, so new content is never accepted, and
 `check` still reports a file which the copy damaged as corrupt
-(`C`). A file which was edited before the copy then looks like
+(`C`), and `status` keeps showing a file which a check found corrupt
+before. A file which was edited before the copy then looks like
 corruption too. The files with a new size, `T` or `D` are not
 changed. `--dry-run` lists only the files which have a new time and
 the same size, which tells them apart from the ones with a new size.
@@ -319,9 +339,12 @@ ended and how long it took, and `Oldest check` tells when the file
 which was checked longest ago was checked. All the files were checked
 at that time or later.
 
-The times of the checks are kept in `.vrfdir/state.json`. It is not
-precious: if it is missing or damaged a warning tells it, and the files
-count as not checked since they were added.
+The times of the checks and the files which they found corrupt are
+kept in `.vrfdir/state.json`. A check with a time limit changes only
+the files it read, the others keep what the earlier checks found. The
+file is not precious: if it is missing or damaged a warning tells it,
+the files count as not checked since they were added, and `status`
+shows no file as corrupt until the next check.
 
 ### Verifying without vrfdir
 
@@ -443,9 +466,10 @@ refresh .` refreshes everything.
     vrfdir status
 
 Shows how the names, the sizes and the modification times of the
-files differ from the repository. Does not read the content of the
-files and does not find corruption, use `check` for that. Prints
-nothing when there are no differences.
+files differ from the repository, and the files which a check found
+corrupt (`C`). Does not read the content of the files and does not
+find corruption itself, use `check` for that. Prints nothing when
+there are no differences.
 
 ### check
 
@@ -504,14 +528,15 @@ tell the results apart:
 |------|-------------------------------------------------------------|
 | 0    | success, nothing to report                                  |
 | 1    | differences: the directory differs from the repository (`status`, `add`, `check`, `upgrade`, `refresh --dry-run`) |
-| 2    | corruption: the checksum of a file does not match (`check`, `upgrade`) |
+| 2    | corruption: the checksum of a file does not match (`check`, `upgrade`), or did not in the last check (`status`) |
 | 3    | error: vrfdir could not do what was asked, for example a file cannot be read or there is no repository |
 | 64   | wrong command line                                          |
 | 130  | interrupted with Ctrl-C                                     |
 
 A file or a directory which cannot be read is never skipped quietly:
 it is an error (3), and the command still does the rest of its work.
-When several apply, `check` gives corruption (2) before an error (3).
+When several apply, `check` and `status` give corruption (2) before
+an error (3).
 
 For example, in a script:
 
@@ -553,8 +578,10 @@ does the same).
 - The columns are the status letter, the name, the size, the
   modification time, when the file was last checked and the checksum.
   A click on a title sorts by the column, View > Sort By does the
-  same. The letter `C` marks a file which the last check found
-  corrupted. A tooltip on the letter tells what it means.
+  same. The letter `C` marks a file which a check found corrupted,
+  also after vrfdir-gui was closed, until a check finds it right
+  again or it is refreshed. A tooltip on the letter tells what it
+  means.
 - **Filter the names** above the tabs shows only the files whose name
   has the text, Edit > Find (Ctrl+F) moves the cursor there.
 - Edit > Copy Name (Ctrl+C) and Copy Checksum copy the selected files.
@@ -616,10 +643,10 @@ vrfdir-gui remembers only the list of the recent repositories, in
 `status`, `check`, `list`, `export`, `scan` and `info` work on a
 read-only filesystem, for example a backup disk mounted read-only, a
 snapshot or an image of an archive. They write nothing, except that
-`check` tries to save the times of its checks in `.vrfdir/state.json`
-and only warns when it cannot. `init`, `add`, `refresh` and `upgrade`
-need a filesystem which can be written, and fail with an error on a
-read-only one.
+`check` tries to save the times of its checks and the files it found
+corrupt in `.vrfdir/state.json` and only warns when it cannot.
+`init`, `add`, `refresh` and `upgrade` need a filesystem which can be
+written, and fail with an error on a read-only one.
 
 ### Windows
 

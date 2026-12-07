@@ -58,6 +58,16 @@ echo vrfdir list
 # the directory given to add itself
 run add --quiet locked
 
+# a file which a check found corrupt: the corruption comes before the
+# error
+chmod 755 locked
+printf 'xxxx\n' | "$SRCDIR/tests/corrupt" a
+"$SRCDIR/src/vrfdir" check --quiet
+chmod 000 locked
+echo vrfdir status
+"$SRCDIR/src/vrfdir" status
+echo "exit value: $?"
+
 # cleanup
 chmod 755 locked
 rm -fr .vrfdir a dir locked

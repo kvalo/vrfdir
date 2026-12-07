@@ -894,11 +894,11 @@ def test_tabs(window, repo):
 def test_tabs_of_a_corrupt_file(window, gui):
     w = window()
 
-    w.window.set_rows([gui.Row('a', modified=True),
-                       gui.Row('b', code='M', change='time', modified=True)])
+    w.window.set_rows([gui.Row('a', code='C'),
+                       gui.Row('b', code='M', change='time')])
 
-    assert tab_files(w, 'all') == [('C', 'a'), ('CM', 'b')]
-    assert tab_files(w, 'changed') == [('CM', 'b')]
+    assert tab_files(w, 'all') == [('C', 'a'), ('M', 'b')]
+    assert tab_files(w, 'changed') == [('M', 'b')]
     assert tab_files(w, 'new') == []
 
 
@@ -1380,7 +1380,7 @@ def test_check_corruption(window, repo):
     assert w.result() == 'Corruption found'
     assert w.info('full_check') == '2026-01-01 00:00:00, took 0s'
 
-    # status cannot see it, the mark stays
+    # status shows what the check found
     w.do('reload')
     assert w.files() == [('C', 'a'), ('', 'dir/b')]
     assert w.result() == 'Corrupt files found by the last check'
@@ -1388,9 +1388,14 @@ def test_check_corruption(window, repo):
     w.table.selectRow(0)
     assert w.make_context_menu().isEmpty()
 
+    # the repository keeps it, also for another window
+    other = window()
+    other.open_directory(str(repo))
+    other.wait()
+    assert other.files() == [('C', 'a'), ('', 'dir/b')]
 
-# a check with a time limit has not read every file, only a full one
-# removes the marks
+
+# a check with a time limit changes the marks of the files it has read
 def test_marks_of_checks(window, repo):
     write(repo / 'a', 'xxxx\n')
     w = window()
@@ -1400,17 +1405,18 @@ def test_marks_of_checks(window, repo):
     # repaired, with the old time
     write(repo / 'a', 'aaaa\n')
 
+    # the time limit reads only a, the first of the oldest checks
     w.answers['check'] = [PARTIAL]
     write(repo / 'dir' / 'b', 'yyyy\n')
     w.do('check')
-    assert [row[0] for row in w.rows()][0] == 'C'
+    assert w.files() == [('', 'a'), ('', 'dir/b')]
 
     w.do('check')
     assert w.files() == [('', 'a'), ('C', 'dir/b')]
 
 
-# edited: C of check and M of status with a new time, the refresh
-# accepts the file and the mark is gone
+# edited: the check marks it, but status shows only M with a new time,
+# the refresh accepts the file and the mark is gone
 def test_mark_is_gone_after_a_refresh(window, repo):
     from PySide6.QtCore import Qt
 
@@ -1419,38 +1425,14 @@ def test_mark_is_gone_after_a_refresh(window, repo):
     w.open_directory(str(repo))
     w.wait()
     w.do('check')
-    assert w.files()[0] == ('CM', 'a')
-    assert w.cell(0, 0, Qt.ToolTipRole) == '%s\n%s' % (w.gui.CODES['C'],
-                                                       w.gui.CODES['time'])
+    assert w.files()[0] == ('M', 'a')
+    assert w.cell(0, 0, Qt.ToolTipRole) == w.gui.CODES['time']
     w.answers['refresh'] = ['all']
     w.select('changed')
 
     w.do('refresh')
 
     assert tab_files(w, 'all') == [('', 'a'), ('', 'dir/b')]
-
-
-# the entry of a marked file is gone
-def test_mark_of_a_removed_entry(window, repo):
-    w = window()
-    w.open_directory(str(repo))
-    w.wait()
-    w.marks['gone'] = None
-
-    w.do('reload')
-
-    assert w.marks == {}
-
-
-# opening forgets the marks of the other repository
-def test_open_forgets_the_marks(window, repo):
-    w = window()
-    w.marks['a'] = None
-
-    w.open_directory(str(repo))
-    w.wait()
-
-    assert w.files() == [('', 'a'), ('', 'dir/b')]
 
 
 # when each file was last checked, read again after the check

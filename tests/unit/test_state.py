@@ -77,12 +77,25 @@ def test_parse_keeps_what_it_does_not_know(vrfdir):
      'invalid time of the check of a'),
     ('{"version": 1, "files": {"a": {"checked": "yesterday"}}}',
      'invalid time of the check of a'),
+    ('{"version": 1, "files": {"a": {"corrupt": true}}}',
+     'invalid time of the corruption of a'),
+    ('{"version": 1, "files": {"a": {"corrupt": "yesterday"}}}',
+     'invalid time of the corruption of a'),
 ])
 def test_parse_refuses(vrfdir, text, reason):
     with pytest.raises(ValueError) as e:
         vrfdir.RepoState.parse(text)
 
     assert str(e.value) == reason
+
+
+def test_parse_corrupt(vrfdir):
+    state = vrfdir.RepoState.parse(state_text(
+        {'a': {'checked': T2, 'corrupt': T1}, 'b': {'checked': T2}}))
+
+    assert state.corrupt('a') == T1
+    assert state.corrupt('b') is None
+    assert state.corrupt('c') is None
 
 
 def test_dump_is_sorted_by_the_bytes_and_has_only_the_keys(vrfdir):
@@ -229,6 +242,22 @@ def test_without_the_limit_the_names_are_the_order(vrfdir, workdir, capsys):
     assert set(checked.values()) == {T1}
 
 
+def test_check_marks_the_corrupt_files(vrfdir, workdir, capsys):
+    make_file('good', 'a')
+    make_file('bad', 'x')
+    make_file('grown', 'ab')
+
+    # the checksum of the entries is the one of a
+    repo = repo_of(vrfdir, good=T1, bad=T1, grown=T1)
+
+    marks = {}
+    repo.check(vrfdir.ProgressMeter('Checking', True), {}, None,
+               vrfdir.RepoState(), marks)
+
+    # the size of grown has changed, it tells nothing
+    assert marks == {'bad': T1, 'good': None}
+
+
 def test_only_a_checked_file_gets_a_time(vrfdir, workdir, capsys):
     make_file('good', 'a')
     make_file('grown', 'ab')
@@ -259,6 +288,72 @@ def test_save_state_merges_and_drops(vrfdir, workdir):
         '"c": {"checked": "%s"}\n'
         '}}\n' % (T3, T2, T2))
     assert sorted(os.listdir(workdir / '.vrfdir')) == ['lock', 'state.json']
+
+
+def test_save_state_marks_and_unmarks(vrfdir, workdir):
+    path = workdir / '.vrfdir' / 'state.json'
+    path.write_text(state_text(
+        {'a': {'checked': T1, 'corrupt': T1}, 'b': {'checked': T1}}))
+    repo = repo_of(vrfdir, a=T1, b=T1, c=T1)
+
+    # a is right again, b and c are found corrupt
+    vrfdir.save_state(repo, {'a': T2, 'b': T2, 'c': T2},
+                      marks={'a': None, 'b': T2, 'c': T2})
+
+    assert path.read_text() == (
+        '{"version": 1, "files": {\n'
+        '"a": {"checked": "%s"},\n'
+        '"b": {"checked": "%s", "corrupt": "%s"},\n'
+        '"c": {"checked": "%s", "corrupt": "%s"}\n'
+        '}}\n' % (T2, T2, T2, T2, T2))
+
+    # found again, the first time stays
+    vrfdir.save_state(repo, {'b': T3}, marks={'b': T3})
+
+    assert vrfdir.load_state().files['b'] == {'checked': T3, 'corrupt': T2}
+
+
+def test_a_newer_check_keeps_its_marks(vrfdir, workdir):
+    path = workdir / '.vrfdir' / 'state.json'
+    path.write_text(state_text(
+        {'a': {'checked': T3, 'corrupt': T3}, 'b': {'checked': T3}}))
+    repo = repo_of(vrfdir, a=T1, b=T1)
+
+    # an older check which saves later does not change them
+    vrfdir.save_state(repo, {'a': T2, 'b': T2},
+                      marks={'a': None, 'b': T2})
+
+    state = vrfdir.load_state()
+    assert state.files == {'a': {'checked': T3, 'corrupt': T3},
+                           'b': {'checked': T3}}
+
+
+def test_update_marks_of_refresh_and_upgrade(vrfdir, workdir, monkeypatch):
+    path = workdir / '.vrfdir' / 'state.json'
+    path.write_text(state_text(
+        {'a': {'checked': T3, 'corrupt': T3}, 'b': {'checked': T3}}))
+    repo = repo_of(vrfdir, a=T1, b=T1, c=T1)
+    monkeypatch.setattr(vrfdir, 'now', lambda: 1767225600 + 86400)
+
+    # without a lock of its own, the caller has it, and also when the
+    # check of the file is newer
+    with vrfdir.RepoLock():
+        vrfdir.update_marks(repo, ['a', 'b'], ['c'])
+
+    assert vrfdir.load_state().files == {'a': {'checked': T3},
+                                         'b': {'checked': T3},
+                                         'c': {'corrupt': T2}}
+
+
+def test_update_marks_writes_only_a_change(vrfdir, workdir):
+    path = workdir / '.vrfdir' / 'state.json'
+    text = state_text({'a': {'checked': T1}})
+    path.write_text(text)
+
+    vrfdir.update_marks(repo_of(vrfdir, a=T1), ['a', 'gone'])
+
+    assert path.read_text() == text
+    assert sorted(os.listdir(workdir / '.vrfdir')) == ['state.json']
 
 
 def test_save_state_of_nothing_writes_nothing(vrfdir, workdir):

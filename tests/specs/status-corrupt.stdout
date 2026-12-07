@@ -1,0 +1,55 @@
+
+corruption keeps the size and the time, status cannot see it
+vrfdir status
+vrfdir check --quiet
+C a
+1 file(s) corrupt
+"a": {"checked": "2026-01-01T00:00:00Z", "corrupt": "2026-01-01T00:00:00Z"},
+
+status shows what the check found
+vrfdir status
+C a
+vrfdir --json status
+{"event":"file","code":"C","name":"a"}
+{"event":"end","exit":2}
+
+a new time: only M, refresh --times-only keeps the mark and C is back
+vrfdir status
+M a
+"a": {"checked": "2026-01-01T00:00:00Z", "corrupt": "2026-01-01T00:00:00Z"},
+vrfdir refresh --quiet --times-only a
+M a
+vrfdir status
+C a
+
+the content is put back: the check removes the mark
+vrfdir check --quiet
+vrfdir status
+
+restored from a backup with a new time: only M, refresh removes
+the mark
+vrfdir check --quiet
+C b
+1 file(s) corrupt
+vrfdir status
+M b
+vrfdir refresh --quiet .
+vrfdir status
+
+a deleted file: only D, refresh removes the entry and the mark
+vrfdir check --quiet
+C c
+1 file(s) corrupt
+vrfdir status
+D c
+vrfdir refresh --quiet .
+vrfdir status
+
+Ctrl-C keeps the marks of the files checked so far
+C a
+exit value: 130
+vrfdir status
+C a
+
+a damaged state.json: the marks are not known
+vrfdir status
