@@ -43,7 +43,7 @@ the Python launcher:
     C:\data\photos> py C:\path\to\src\vrfdir status
 
 The other differences on Windows are in the
-[manual](docs/MANUAL.md#windows).
+[manual](doc/MANUAL.md#windows).
 
 ## Usage
 
@@ -69,7 +69,7 @@ repository, and `add .` again adds the new files:
     $ vrfdir refresh .
     $ vrfdir add .
 
-The [user manual](docs/MANUAL.md) describes how to use vrfdir and
+The [user manual](doc/MANUAL.md) describes how to use vrfdir and
 vrfdir-gui in detail, and `vrfdir --help` and `vrfdir COMMAND --help`
 describe every command, its output and its exit codes.
 
@@ -134,7 +134,7 @@ The unit tests in `tests/unit/` call the functions of `vrfdir` with
 pytest. See `./tests/benchmark --help` for the options of the
 benchmark.
 
-Known problems and plans are in [TODO.md](docs/TODO.md).
+Known problems and plans are in [TODO.md](doc/TODO.md).
 
 ## License
 

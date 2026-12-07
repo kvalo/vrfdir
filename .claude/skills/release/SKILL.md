@@ -26,7 +26,7 @@ user of the other steps.
 1. Make the release commit, subject `vrfdir: release vX.Y.Z`:
    - Replace the `+git` version with `X.Y.Z` in `VERSION` in `vrfdir`
      and in `vrfdir-gui`.
-   - In docs/CHANGELOG.md, rename `[Unreleased]` to
+   - In doc/CHANGELOG.md, rename `[Unreleased]` to
      `[X.Y.Z] - YYYY-MM-DD`.
      Do not leave an empty `[Unreleased]` heading in the release
      commit.
@@ -65,7 +65,7 @@ user of the other steps.
    commit and the tag to `main`. Never push to `main` or create the
    tag; remind the user instead.
 4. Once the tag is on origin, ask, then create the GitHub release:
-   save the `[X.Y.Z]` section of docs/CHANGELOG.md, without its
+   save the `[X.Y.Z]` section of doc/CHANGELOG.md, without its
    heading, to a scratchpad file, and save the `vrfdir` and
    `vrfdir-gui` scripts of the tag (`git show vX.Y.Z:src/vrfdir` and
    `git show vX.Y.Z:src/vrfdir-gui`, executable) to scratchpad files of
@@ -80,6 +80,6 @@ user of the other steps.
 5. Once `origin/main` and the tag are on the release commit, make the
    post-release commit, subject `vrfdir: mark version as X.Y.Z+git`:
    set both `VERSION`s to `X.Y.Z+git`, add `## [Unreleased]` back above
-   `[X.Y.Z]` in docs/CHANGELOG.md and its
+   `[X.Y.Z]` in doc/CHANGELOG.md and its
    `[Unreleased]: .../compare/vX.Y.Z...HEAD` link reference. Run
    `tools/specs`, `tools/unit-tests` and `tools/lint`.

@@ -19,7 +19,7 @@ for the old MD5 checksums), the tests use them to check that.
 
 `src/vrfdir-gui` is the graphical user interface, a single file too,
 with PySide6 (Qt 6) as its only dependency besides the standard library.
-It runs the `vrfdir` next to it with `--json` (docs/FORMAT.md) in a
+It runs the `vrfdir` next to it with `--json` (doc/FORMAT.md) in a
 `QProcess` and reads every result from that output, never the repository
 or the data itself. It reads the output when Qt tells that there is
 some, nothing polls and there is no thread. The arguments of a
@@ -213,7 +213,7 @@ of this repository. It is available from
   `vrfdir --json` is made with `$SRCDIR/tests/cancel-at N SCRIPT
   [ARGS...]`, which writes it when the Nth file is hashed, like
   `sigint-at`.
-- The output of `--json` (docs/FORMAT.md) is tested in
+- The output of `--json` (doc/FORMAT.md) is tested in
   `tests/specs/json-*.script` and `tests/unit/test_json_output.py`.
   The progress events have the time and are left out with
   `grep -v '^{"event":"progress",'`.
@@ -295,11 +295,11 @@ commands, signals, fault injection and unreadable files.
   written, then the old file is removed.
   `tests/data/hashes-v0.json` and `tests/data/manifest-v*.json` are
   the real files of those versions, never regenerate them.
-- docs/FORMAT.md is the specification of `manifest.json` and of its
+- doc/FORMAT.md is the specification of `manifest.json` and of its
   checksum for other programs. The checksum is defined field by field
   and byte by byte, never by how a library serializes the data, so
   that it can be calculated in any language. A format change updates
-  docs/FORMAT.md in the same commit, `test_example_of_format_md` checks
+  doc/FORMAT.md in the same commit, `test_example_of_format_md` checks
   its example against the code.
 - Exit codes are tested behaviour and mean the same in every
   command: 0 success, 1 differences (`status`, and `add`, `check`
@@ -353,7 +353,7 @@ up to date. A change to the behaviour of a command needs its help
 text changed in the same commit, and when the code and the help text
 disagree, one of them has a bug.
 
-`docs/MANUAL.md` is the user manual of `vrfdir` and `vrfdir-gui`, how
+`doc/MANUAL.md` is the user manual of `vrfdir` and `vrfdir-gui`, how
 the commands are used together. A change which the user sees, in a
 command or in the window, updates it in the same commit too.
 `README.md` has only the requirements, the installation and a short
@@ -395,7 +395,7 @@ convert it to HTML.
 
 ## Documentation
 
-Documentation files (this file, `README.md`, `docs/TODO.md` and the
+Documentation files (this file, `README.md`, `doc/TODO.md` and the
 like) should strive for lines of at most 72 columns. Reasonable
 exceptions are accepted, for example a long command, URL or table row
 that would be worse if broken.
@@ -425,8 +425,8 @@ skill (`.claude/skills/find-version/SKILL.md`) finds its commit.
 ## Release process
 
 The version is in `VERSION` in `vrfdir`, `vrfdir-gui` has the same one
-in its `VERSION`, and docs/CHANGELOG.md has a heading for it. Between
-releases the version is `<release>+git` and docs/CHANGELOG.md has an
+in its `VERSION`, and doc/CHANGELOG.md has a heading for it. Between
+releases the version is `<release>+git` and doc/CHANGELOG.md has an
 `## [Unreleased]` heading above the last release.
 `test_changelog_matches_version` checks that they match. The version
 has nothing to do with `MANIFEST_VERSION`.

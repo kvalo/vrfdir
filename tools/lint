@@ -38,6 +38,6 @@ fi
 
 mdl README.md .claude/CLAUDE.md .claude/skills/find-version/SKILL.md \
     .claude/skills/release/SKILL.md \
-    docs/CHANGELOG.md docs/FORMAT.md docs/MANUAL.md docs/TODO.md
+    doc/CHANGELOG.md doc/FORMAT.md doc/MANUAL.md doc/TODO.md
 
 echo "lint: ok"

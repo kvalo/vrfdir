@@ -142,7 +142,7 @@ jobs:
     if: ${{ inputs.full }}
     # The sha256sum of uutils on 26.04 cannot read the names which it
     # escapes, so the tests which need that skip themselves, see
-    # docs/TODO.md.
+    # doc/TODO.md.
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:

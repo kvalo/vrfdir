@@ -4,7 +4,7 @@
 #
 # Skip the running test when sha256sum -c cannot read the names which
 # GNU sha256sum escapes, a backslash and a newline: the sha256sum of
-# uutils coreutils (Ubuntu 26.04) cannot, see docs/TODO.md. It really tries
+# uutils coreutils (Ubuntu 26.04) cannot, see doc/TODO.md. It really tries
 # to verify two lines in the format of GNU coreutils, which is the
 # format of vrfdir export, so a fixed sha256sum is not skipped.
 #
