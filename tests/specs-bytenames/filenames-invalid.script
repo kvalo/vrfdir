@@ -63,7 +63,7 @@ echo
 # same size and time, different content
 printf '3333333333\n' | "$SRCDIR/tests/corrupt" "$file_8859"
 
-echo vrfdir check with a modified file
+echo vrfdir check with a corrupt file
 "$SRCDIR/src/vrfdir" check --quiet | cat -v
 echo "exit value: ${PIPESTATUS[0]}"
 echo

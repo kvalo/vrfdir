@@ -182,14 +182,14 @@ def test_the_limit_starts_with_the_oldest_check(vrfdir, workdir, capsys):
     (result, checked) = run_check(vrfdir, repo, state, 0)
 
     assert result == (1, 0, 0, 0, 3)
-    assert capsys.readouterr().out == 'M c\n'
+    assert capsys.readouterr().out == 'C c\n'
     assert list(checked) == ['c']
 
     # the order of the names of the rest, which are not older
     state.files['c'] = {'checked': T3}
     (result, checked) = run_check(vrfdir, repo, state, 0)
 
-    assert capsys.readouterr().out == 'M d\n'
+    assert capsys.readouterr().out == 'C d\n'
     assert list(checked) == ['d']
 
     # a limit which is not reached checks all of them, the oldest first
@@ -197,7 +197,7 @@ def test_the_limit_starts_with_the_oldest_check(vrfdir, workdir, capsys):
     (result, checked) = run_check(vrfdir, repo, state, 3600)
 
     assert result == (4, 0, 0, 0, 0)
-    assert capsys.readouterr().out == 'M b\nM c\nM d\nM a\n'
+    assert capsys.readouterr().out == 'C b\nC c\nC d\nC a\n'
     assert sorted(checked) == ['a', 'b', 'c', 'd']
 
 
@@ -212,7 +212,7 @@ def test_the_add_is_a_check(vrfdir, workdir, capsys):
 
     run_check(vrfdir, repo, state, 0)
 
-    assert capsys.readouterr().out == 'M b\n'
+    assert capsys.readouterr().out == 'C b\n'
 
 
 def test_without_the_limit_the_names_are_the_order(vrfdir, workdir, capsys):
@@ -224,7 +224,7 @@ def test_without_the_limit_the_names_are_the_order(vrfdir, workdir, capsys):
     (result, checked) = run_check(vrfdir, repo, vrfdir.RepoState(), None)
 
     assert result == (2, 0, 0, 0, 0)
-    assert capsys.readouterr().out == 'M a\nM b\n'
+    assert capsys.readouterr().out == 'C a\nC b\n'
     assert sorted(checked) == ['a', 'b']
     assert set(checked.values()) == {T1}
 

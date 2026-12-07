@@ -2,15 +2,15 @@ nothing has changed
 exit value: 0
 
 an edit: new content and a new time
-T a
-exit value: 1
-T a
-1 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
+M a
 exit value: 1
 M a
-1 file(s) modified
+1 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
+exit value: 1
+C a
+1 file(s) corrupt
 exit value: 2
-T a
+M a
 0 file(s) would be removed, 1 file(s) would be updated
 exit value: 1
 4
@@ -19,7 +19,7 @@ exit value: 0
 exit value: 0
 
 only the time is new
-T b
+M b
 exit value: 1
 exit value: 0
 exit value: 0
@@ -29,42 +29,42 @@ exit value: 0
 corruption: new content and the same time
 exit value: 0
 exit value: 0
-M c
-1 file(s) modified
+C c
+1 file(s) corrupt
 exit value: 2
 exit value: 0
-M c
-1 file(s) modified
+C c
+1 file(s) corrupt
 exit value: 2
 
 two times are the same when they are at most 2 seconds apart
 exit value: 0
-T d
+M d
 exit value: 1
-T d
+M d
 exit value: 1
 
 a copy without the times, which damaged c, and b has a new size
-T a
-S b
-T c
-T d
+M a
+M b
+M c
+M d
 exit value: 1
 refresh --times-only --dry-run reads and changes nothing
-T a
-T c
-T d
+M a
+M c
+M d
 3 file(s) would get a new modification time
 1 other file(s) are deleted or changed, refresh them without --times-only
 exit value: 1
 manifest.json is the same
 refresh --times-only only stores the times, never reads the files
-T a
-T c
-T d
+M a
+M c
+M d
 1 other file(s) are deleted or changed, refresh them without --times-only
 exit value: 0
-S b
+M b
 exit value: 1
 "c": {"checksum": "sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd", "size": 5, "added": "2026-01-01T00:00:00Z"}
 "c": {"checksum": "sha256:02f878d89f48b51fc327951d28d71ffb2b8758c1741feb46d247f1c038c67bdd", "size": 5, "added": "2026-01-01T00:00:00Z"}
@@ -74,13 +74,13 @@ exit value: 0
 manifest.json is the same
 the normal refresh for b, it does not read c
 exit value: 0
-the damaged file is still modified, it does not look like an edit
-M c
-1 file(s) modified
+the damaged file is still corrupt, it does not look like an edit
+C c
+1 file(s) corrupt
 exit value: 2
 
 a file without the time, from an older version, is never T
 exit value: 0
-M d
-1 file(s) modified
+C d
+1 file(s) corrupt
 exit value: 2

@@ -7,6 +7,6 @@ vrfdir status
 ? new
 exit value: 1
 vrfdir check
-M ä
-1 file(s) modified
+C ä
+1 file(s) corrupt
 exit value: 2

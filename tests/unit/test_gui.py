@@ -391,12 +391,12 @@ def test_runner_one_command_at_a_time(gui, tmp_path):
 
 # a crash: no end, the stacktrace on stderr
 def test_runner_without_an_end(gui, tmp_path):
-    runner = fake(gui, tmp_path, event('file', code='M', name='a') +
+    runner = fake(gui, tmp_path, event('file', code='C', name='a') +
                   'sys.exit("Traceback: a bug")\n')
 
     (events, finished) = run(gui, runner, ['check'], tmp_path)
 
-    assert events == [{'event': 'file', 'code': 'M', 'name': 'a'}]
+    assert events == [{'event': 'file', 'code': 'C', 'name': 'a'}]
     assert finished == [(1, 'vrfdir ended without a result (exit code 1)'
                          '\nTraceback: a bug')]
 
@@ -878,14 +878,14 @@ def test_tabs(window, repo):
     w.wait()
 
     assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)']
-    assert tab_files(w, 'all') == [('D', 'a'), ('T', 'dir/b'),
+    assert tab_files(w, 'all') == [('D', 'a'), ('M', 'dir/b'),
                                    ('?', 'dir/other'), ('?', 'new')]
-    assert tab_files(w, 'changed') == [('D', 'a'), ('T', 'dir/b')]
+    assert tab_files(w, 'changed') == [('D', 'a'), ('M', 'dir/b')]
     assert tab_files(w, 'new') == [('?', 'dir/other'), ('?', 'new')]
 
     # the filter is for every tab, the titles count all the files
     w.filter.setText('dir')
-    assert tab_files(w, 'changed') == [('T', 'dir/b')]
+    assert tab_files(w, 'changed') == [('M', 'dir/b')]
     assert tab_files(w, 'new') == [('?', 'dir/other')]
     assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)']
 
@@ -895,10 +895,10 @@ def test_tabs_of_a_corrupt_file(window, gui):
     w = window()
 
     w.window.set_rows([gui.Row('a', modified=True),
-                       gui.Row('b', code='T', modified=True)])
+                       gui.Row('b', code='M', change='time', modified=True)])
 
-    assert tab_files(w, 'all') == [('M', 'a'), ('MT', 'b')]
-    assert tab_files(w, 'changed') == [('MT', 'b')]
+    assert tab_files(w, 'all') == [('C', 'a'), ('CM', 'b')]
+    assert tab_files(w, 'changed') == [('CM', 'b')]
     assert tab_files(w, 'new') == []
 
 
@@ -1375,14 +1375,14 @@ def test_check_corruption(window, repo):
 
     w.do('check')
 
-    assert w.files() == [('M', 'a'), ('', 'dir/b')]
-    assert w.messages() == ['vrfdir check', 'M a', '1 file(s) modified']
+    assert w.files() == [('C', 'a'), ('', 'dir/b')]
+    assert w.messages() == ['vrfdir check', 'C a', '1 file(s) corrupt']
     assert w.result() == 'Corruption found'
     assert w.info('full_check') == '2026-01-01 00:00:00, took 0s'
 
     # status cannot see it, the mark stays
     w.do('reload')
-    assert w.files() == [('M', 'a'), ('', 'dir/b')]
+    assert w.files() == [('C', 'a'), ('', 'dir/b')]
     assert w.result() == 'Corrupt files found by the last check'
     # nothing to add or refresh
     w.table.selectRow(0)
@@ -1403,14 +1403,14 @@ def test_marks_of_checks(window, repo):
     w.answers['check'] = [PARTIAL]
     write(repo / 'dir' / 'b', 'yyyy\n')
     w.do('check')
-    assert [row[0] for row in w.rows()][0] == 'M'
+    assert [row[0] for row in w.rows()][0] == 'C'
 
     w.do('check')
-    assert w.files() == [('', 'a'), ('M', 'dir/b')]
+    assert w.files() == [('', 'a'), ('C', 'dir/b')]
 
 
-# edited: M of check and T of status, the refresh accepts the file and
-# the mark is gone
+# edited: C of check and M of status with a new time, the refresh
+# accepts the file and the mark is gone
 def test_mark_is_gone_after_a_refresh(window, repo):
     from PySide6.QtCore import Qt
 
@@ -1419,9 +1419,9 @@ def test_mark_is_gone_after_a_refresh(window, repo):
     w.open_directory(str(repo))
     w.wait()
     w.do('check')
-    assert w.files()[0] == ('MT', 'a')
-    assert w.cell(0, 0, Qt.ToolTipRole) == '%s\n%s' % (w.gui.CODES['M'],
-                                                       w.gui.CODES['T'])
+    assert w.files()[0] == ('CM', 'a')
+    assert w.cell(0, 0, Qt.ToolTipRole) == '%s\n%s' % (w.gui.CODES['C'],
+                                                       w.gui.CODES['time'])
     w.answers['refresh'] = ['all']
     w.select('changed')
 
@@ -1749,7 +1749,7 @@ def test_refresh_only_the_times(window, repo):
     w.do('refresh')
 
     assert w.commands() == [
-        'vrfdir refresh --times-only --files-from LIST', 'T a',
+        'vrfdir refresh --times-only --files-from LIST', 'M a',
         '1 file(s) got a new modification time']
     assert tab_files(w, 'all') == [('', 'a'), ('', 'dir/b')]
 
@@ -2313,15 +2313,21 @@ def test_ask_yes_no(gui, monkeypatch, button, answer):
     assert gui.MainWindow().ask_yes_no('title', 'text') is answer
 
 
+# the rows of the codes, size and time are M with that change
 def refresh_dialog(gui, *codes):
-    return gui.RefreshDialog([gui.Row('file%d' % i, code=code)
+    def row(i, code):
+        if code in ('size', 'time'):
+            return gui.Row('file%d' % i, code='M', change=code)
+        return gui.Row('file%d' % i, code=code)
+
+    return gui.RefreshDialog([row(i, code)
                               for (i, code) in enumerate(codes)])
 
 
 def test_refresh_dialog(gui):
     from PySide6.QtCore import Qt
 
-    dialog = refresh_dialog(gui, 'D', 'S', 'S')
+    dialog = refresh_dialog(gui, 'D', 'size', 'size')
 
     assert dialog.windowTitle() == 'Refresh'
     assert dialog.summary.text() == (
@@ -2329,26 +2335,28 @@ def test_refresh_dialog(gui):
         '1 deleted file will be removed from the repository.')
     assert [dialog.files.item(i).text()
             for i in range(dialog.files.count())] == [
-        'D  file0', 'S  file1', 'S  file2']
+        'D  file0', 'M  file1', 'M  file2']
     assert dialog.files.item(0).data(Qt.ToolTipRole) == gui.CODES['D']
+    assert dialog.files.item(1).data(Qt.ToolTipRole) == gui.CODES['size']
     assert dialog.warning.text().startswith('Refresh only the changes')
-    # only for the files with T
+    # only for the files with M and a new time
     assert dialog.times.isHidden()
     assert dialog.refresh_button.isDefault()
     assert not dialog.refresh_button.icon().isNull()
     assert dialog.choice() == 'all'
 
 
-@pytest.mark.parametrize('codes, text', [
-    ('S', '1 changed file will be read again and get new checksums.'),
-    ('C', '1 deleted file will be removed from the repository.'),
+@pytest.mark.parametrize('code, text', [
+    ('size', '1 changed file will be read again and get new checksums.'),
+    ('time', '1 changed file will be read again and get new checksums.'),
+    ('T', '1 deleted file will be removed from the repository.'),
 ])
-def test_refresh_dialog_of_one_kind(gui, codes, text):
-    assert refresh_dialog(gui, *codes).summary.text() == text
+def test_refresh_dialog_of_one_kind(gui, code, text):
+    assert refresh_dialog(gui, code).summary.text() == text
 
 
 def test_refresh_dialog_only_the_times(gui):
-    dialog = refresh_dialog(gui, 'T', 'T', 'D')
+    dialog = refresh_dialog(gui, 'time', 'time', 'D')
     assert not dialog.times.isHidden()
     assert dialog.summary.text() == (
         '2 changed files will be read again and get new checksums. '
@@ -2361,7 +2369,7 @@ def test_refresh_dialog_only_the_times(gui):
         'The new modification time of 2 files will be stored, the '
         'checksums stay. The other 1 file will not be changed.')
 
-    dialog = refresh_dialog(gui, 'T')
+    dialog = refresh_dialog(gui, 'time')
     dialog.times.setChecked(True)
     assert dialog.summary.text() == (
         'The new modification time of 1 file will be stored, the '
@@ -2381,7 +2389,8 @@ def test_ask_refresh(gui, monkeypatch, times, answer):
 
     monkeypatch.setattr(gui.RefreshDialog, 'exec', exec_)
 
-    assert gui.MainWindow().ask_refresh([gui.Row('a', code='T')]) == answer
+    assert gui.MainWindow().ask_refresh(
+        [gui.Row('a', code='M', change='time')]) == answer
 
 
 def test_main(gui, monkeypatch, repo):

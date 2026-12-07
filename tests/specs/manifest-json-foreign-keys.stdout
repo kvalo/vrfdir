@@ -1,26 +1,26 @@
 vrfdir status
-C ../outside
-C ./a
-C .vrfdir/manifest.json
+T ../outside
+T ./a
+T .vrfdir/manifest.json
 D /no-such-dir/file
 ? a
-C d//b
+T d//b
 ? d/b
 exit value: 1
 vrfdir check
-C ../outside
-C ./a
-C .vrfdir/manifest.json
+T ../outside
+T ./a
+T .vrfdir/manifest.json
 D /no-such-dir/file
-C d//b
+T d//b
 5 file(s) deleted or changed, checksums not checked
 exit value: 1
 no file is hashed
-C ../outside
-C ./a
-C .vrfdir/manifest.json
+T ../outside
+T ./a
+T .vrfdir/manifest.json
 D /no-such-dir/file
-C d//b
+T d//b
 5 file(s) deleted or changed, checksums not checked
 exit value: 70
 vrfdir list
@@ -34,11 +34,11 @@ exit value: 3
 exit value: 3
 exit value: 3
 vrfdir refresh --dry-run .
-C ../outside
-C ./a
-C .vrfdir/manifest.json
+T ../outside
+T ./a
+T .vrfdir/manifest.json
 D /no-such-dir/file
-C d//b
+T d//b
 5 file(s) would be removed, 0 file(s) would be updated
 exit value: 1
 vrfdir refresh .

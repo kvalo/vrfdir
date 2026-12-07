@@ -104,7 +104,7 @@ cmp $saved .vrfdir/manifest.json && echo "manifest.json is the same"
 rm $saved
 echo the normal refresh for b, it does not read c
 run refresh --quiet .
-echo the damaged file is still modified, it does not look like an edit
+echo the damaged file is still corrupt, it does not look like an edit
 run check --quiet
 printf 'cccc\n' | "$SRCDIR/tests/corrupt" c
 

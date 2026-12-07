@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # test that a file which cannot be read is reported by check as an
-# error, not as modified, and does not prevent checking the other
+# error, not as corrupt, and does not prevent checking the other
 # files
 #
 # Note: this does not work as root, which can read the file anyway.

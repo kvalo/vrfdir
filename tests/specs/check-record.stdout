@@ -24,8 +24,8 @@ Oldest check: 2026-01-03 00:00:00 UTC
 
 a check which finds corruption is recorded
 day 4
-M b
-1 file(s) modified
+C b
+1 file(s) corrupt
 Last partial: 2026-01-02 00:00:00 UTC, took 0s
 Oldest check: 2026-01-05 00:00:00 UTC
 

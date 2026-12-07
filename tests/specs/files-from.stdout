@@ -51,12 +51,12 @@ refresh a deleted file, a changed file and a deleted directory
 vrfdir refresh --dry-run -T ../list
 D a
 D dir/sub/e
-S f
+M f
 2 file(s) would be removed, 1 file(s) would be updated
 vrfdir refresh --files-from ../list
 D a
 D dir/sub/e
-S f
+M f
 2 file(s) removed, 1 file(s) updated
 vrfdir status
 a path with no added files

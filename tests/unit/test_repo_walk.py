@@ -297,7 +297,8 @@ def test_verify_counts_the_differences(vrfdir, workdir):
     changes, unreadable = repo.verify()
 
     # not the unknown file
-    assert changes == {'size': 'S', 'conflict': 'C', 'deleted': 'D'}
+    assert changes == {'size': 'size', 'conflict': 'type',
+                       'deleted': 'deleted'}
     assert unreadable == []
 
 
@@ -325,8 +326,8 @@ def test_mtime_changed(vrfdir, stored, mtime, changed):
     assert vrfdir.mtime_changed(entry, mtime) is changed
 
 
-# A file with the same size and a new modification time is T, an entry
-# without the time never is.
+# A file with the same size and a new modification time is M with the
+# change time, an entry without the time never is.
 def test_verify_finds_a_new_modification_time(vrfdir, workdir):
     for name in ('same', 'near', 'touched', 'old', 'grown'):
         make_file(name, 'a')
@@ -345,16 +346,33 @@ def test_verify_finds_a_new_modification_time(vrfdir, workdir):
     assert sorted(ok) == ['near', 'old', 'same', 'touched']
     assert repo.touched(ok) == ['touched']
 
-    # a new size is S, also when the time is new too
+    # a new size is the change size, also when the time is new too
     changes, unreadable = repo.verify()
-    assert changes == {'touched': 'T', 'grown': 'S'}
+    assert changes == {'touched': 'time', 'grown': 'size'}
     assert unreadable == []
 
 
-def test_changed_files_letters(vrfdir):
+def test_changed_files_kinds(vrfdir):
     assert vrfdir.changed_files(['s'], ['c'], ['d'], ['t']) == \
-        {'s': 'S', 'c': 'C', 'd': 'D', 't': 'T'}
-    assert vrfdir.changed_files(['s'], [], []) == {'s': 'S'}
+        {'s': 'size', 'c': 'type', 'd': 'deleted', 't': 'time'}
+    assert vrfdir.changed_files(['s'], [], []) == {'s': 'size'}
+
+
+# the letters are the ones of git, only M has a change
+@pytest.mark.parametrize('kind, letter, change', [
+    ('size', 'M', 'size'),
+    ('time', 'M', 'time'),
+    ('deleted', 'D', None),
+    ('type', 'T', None),
+    ('unknown', '?', None),
+    ('corrupt', 'C', None),
+    ('badname', 'E', None),
+])
+def test_file_kinds(vrfdir, capsys, kind, letter, change):
+    assert vrfdir.FILE_KINDS[kind] == (letter, change)
+
+    vrfdir.TextOutput().file(kind, 'a')
+    assert capsys.readouterr().out == '%s a\n' % letter
 
 
 def test_check_finds_the_modified_files(vrfdir, workdir, capsys):
@@ -364,7 +382,7 @@ def test_check_finds_the_modified_files(vrfdir, workdir, capsys):
     progress = vrfdir.ProgressMeter('Checking', True)
 
     assert repo.check(progress) == (1, 0, 0, 0, 0)
-    assert capsys.readouterr().out == 'M bad\n'
+    assert capsys.readouterr().out == 'C bad\n'
 
 
 # in the order of the bytes of the names, not in the order of the
@@ -378,7 +396,7 @@ def test_check_reads_the_files_in_the_order_of_the_names(vrfdir, workdir,
     progress = vrfdir.ProgressMeter('Checking', True)
 
     assert repo.check(progress) == (3, 0, 0, 0, 0)
-    assert capsys.readouterr().out == 'M a\nM b\nM c\n'
+    assert capsys.readouterr().out == 'C a\nC b\nC c\n'
 
 
 # The size was compared before check() and the file grew after that.
@@ -399,7 +417,7 @@ def test_check_counts_the_edited_files(vrfdir, workdir, capsys):
     progress = vrfdir.ProgressMeter('Checking', True)
 
     assert repo.check(progress) == (3, 0, 0, 1, 0)
-    assert capsys.readouterr().out == 'M corrupt\nM edited\nM old\n'
+    assert capsys.readouterr().out == 'C corrupt\nC edited\nC old\n'
 
 
 def test_check_tells_a_changed_size(vrfdir, workdir, capsys):
@@ -409,7 +427,7 @@ def test_check_tells_a_changed_size(vrfdir, workdir, capsys):
     progress = vrfdir.ProgressMeter('Checking', True)
 
     assert repo.check(progress) == (0, 0, 1, 0, 0)
-    assert capsys.readouterr().out == 'S grown\n'
+    assert capsys.readouterr().out == 'M grown\n'
 
 
 def test_check_reports_what_it_cannot_read(vrfdir, workdir, capsys,

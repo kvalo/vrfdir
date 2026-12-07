@@ -2,20 +2,20 @@ nothing to refresh
 exit value: 0
 dry-run prints the changes and changes nothing
 D a
-S b
-C c
-S dir/f
+M b
+T c
+M dir/f
 2 file(s) would be removed, 2 file(s) would be updated
 exit value: 1
-S dir/f
+M dir/f
 0 file(s) would be removed, 1 file(s) would be updated
 exit value: 1
 manifest.json is the same
 only the files below the path are refreshed
 exit value: 0
 D a
-S b
-C c
+M b
+T c
 ? manifest.orig
 ? n
 exit value: 1
@@ -27,9 +27,9 @@ exit value: 1
 the checksum of a refreshed file is the one sha256sum prints
 613438e39b2ff00e3ba187e54229c9d76b86d0b1b17a6e2e9e9fe01c3d40fd88  b
 613438e39b2ff00e3ba187e54229c9d76b86d0b1b17a6e2e9e9fe01c3d40fd88  b
-a file with the same size and other content is still modified
-M e
-1 file(s) modified
+a file with the same size and other content is still corrupt
+C e
+1 file(s) corrupt
 exit value: 2
 a deleted file and a deleted directory can be named
 exit value: 0

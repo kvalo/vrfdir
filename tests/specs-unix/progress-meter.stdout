@@ -28,6 +28,6 @@ Error: interrupted, the files added so far were saved
 a modified file ends the line of the meter
 exit value: 2
 ^MChecking: 0% (0/1 files, 0 B of 5 B) g 
-M g
+C g
 ^MChecking: 100% (1/1 files, 5 B of 5 B)
-1 file(s) modified
+1 file(s) corrupt

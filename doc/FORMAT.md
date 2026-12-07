@@ -207,11 +207,12 @@ front of the line as in the text output.
 
 The events, in the order a command writes them:
 
-    file      code  "S"            one letter, see below
+    file      code  "M"            one letter, see below
+              change "size"        only with M, see below
               name  "dir/a"        a name
-    summary   kind  "modified"     which line it is, see below
-              counts {"modified": 2}   its numbers, ints
-              text  "2 file(s) modified"   the line of the text output
+    summary   kind  "corrupt"      which line it is, see below
+              counts {"corrupt": 2}   its numbers, ints
+              text  "2 file(s) corrupt"   the line of the text output
     entry     name, checksum "sha256:<hex>" or "md5:<hex>",
               size (int, bytes), mtime "2026-01-01T00:00:00Z" or null,
               checked "2026-01-01T00:00:00Z" or null
@@ -224,11 +225,13 @@ The events, in the order a command writes them:
     end       exit  0              the exit code, always the last line
 
 `file` is a file which `status`, `check`, `add`, `refresh`, `upgrade`
-or `scan` prints with a letter: `S` new size, `T` new modification
-time, `D` deleted, `C` not a regular file anymore, `?` not added, `M`
-the checksum does not match, `E` a name which is not valid in the
-encoding of the file names (scan, a directory ends with `/`). The
-`--help` of the command tells when it prints them.
+or `scan` prints with a letter: `M` modified, `D` deleted, `T` type
+change (not a regular file anymore), `?` unknown (not added), `C`
+corrupt (the checksum does not match), `E` a name which is not valid
+in the encoding of the file names (scan, a directory ends with `/`).
+The `--help` of the command tells when it prints them. Only `M` has
+`change`, which tells what was modified: `"size"` a new size, or
+`"time"` a new modification time with the same size.
 
 `summary` is one of the lines which tell a result in numbers. `text`
 is the English line which the command prints without `--json`, for a
@@ -239,18 +242,18 @@ program which only shows it. The kinds and their counts:
     refresh_dry_run      removed, updated
     times                touched       refresh --times-only
     times_dry_run        touched
-    times_others         others        S, C and D with --times-only
+    times_others         others        the rest with --times-only
     not_checked          (none)        check, a directory unreadable
     changed_not_checked  changed       check
-    modified             modified      check
-    edited               edited        check, M with a new time
+    corrupt              corrupt       check
+    edited               edited        check, C with a new time
     resized              resized       check
     failed               failed        check
     time_limit           left          check --time-limit
     converted            version       upgrade
     stamped              stamped       upgrade
     upgraded             upgraded      upgrade
-    upgrade_modified     modified      upgrade
+    upgrade_corrupt      corrupt       upgrade
     upgrade_failed       failed        upgrade
     upgrade_skipped      skipped       upgrade
     scanned              files         scan

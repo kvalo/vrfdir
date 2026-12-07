@@ -27,16 +27,16 @@ an added file is replaced with a link to a file of the same size
 ? a
 ? dir/b
 ? dir/sub/d
-C top/c
+T top/c
 exit value: 1
-C top/c
+T top/c
 1 file(s) deleted or changed, checksums not checked
 exit value: 1
 an added file is replaced with a dangling link
 ? a
 ? dir/b
 ? dir/sub/d
-C top/c
+T top/c
 exit value: 1
 refresh removes it
 exit value: 0

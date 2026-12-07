@@ -55,17 +55,25 @@ EXIT_ERROR = 3
 EXIT_USAGE = 64
 EXIT_INTERRUPTED = 130
 
-# the letters of the file events, for the tooltips
+# The letters of the file events, for the tooltips. M has its change
+# instead, see code_tip().
 CODES = {
-    'S': 'the size of the file has changed',
-    'T': 'the modification time of the file has changed, the size is '
-         'the same: most likely edited or touched',
+    'size': 'modified: the size of the file has changed',
+    'time': 'modified: the modification time of the file has changed, '
+            'the size is the same: most likely edited or touched',
     'D': 'the file is deleted',
-    'C': 'the name is not a regular file anymore',
-    '?': 'the file is not added',
-    'M': 'the last check found that the content of the file has changed: '
-         'corruption, or an edit if the modification time has changed too',
+    'T': 'type change: the name is not a regular file anymore',
+    '?': 'unknown: the file is not in the repository',
+    'C': 'corrupt: the last check found that the content of the file has '
+         'changed: corruption, or an edit if the modification time has '
+         'changed too',
 }
+
+
+# the tooltip of a letter and the change of a file event
+def code_tip(code, change=None):
+    return CODES.get(change if code == 'M' else code)
+
 
 # what a command did when it ended with EXIT_OK
 DONE = {
@@ -112,7 +120,7 @@ ICONS = {
 # letters of status of its files, None for all of them.
 GROUPS = [
     ('all', 'All files', None),
-    ('changed', 'Changed', 'SDCT'),
+    ('changed', 'Changed', 'MDT'),
     ('new', 'New', '?'),
 ]
 
@@ -477,14 +485,16 @@ class Runner(QObject):
 
 class Row:
     '''A file of the table. name is the one of the JSON, code the letter
-    of status, modified whether check has found it corrupted, the
-    others are of an entry event of list. checked is None for a file
-    which was never checked, and also for one which is not added.'''
+    of status and change the change of M, modified whether check has
+    found it corrupted, the others are of an entry event of list.
+    checked is None for a file which was never checked, and also for
+    one which is not added.'''
 
     def __init__(self, name, code='', size=None, mtime=None, checksum='',
-                 modified=False, checked=None):
+                 modified=False, checked=None, change=None):
         self.name = name
         self.code = code
+        self.change = change
         self.modified = modified
         self.size = size
         self.mtime = mtime
@@ -508,7 +518,14 @@ class Row:
         return self.checksum
 
     def letters(self):
-        return ('M' if self.modified else '') + self.code
+        return ('C' if self.modified else '') + self.code
+
+    # the tooltips of the letters
+    def tips(self):
+        tips = [CODES['C']] if self.modified else []
+        if self.code:
+            tips.append(code_tip(self.code, self.change))
+        return tips
 
     # what the column is sorted by, the names in the order of vrfdir
     def key(self, column):
@@ -526,10 +543,11 @@ class Row:
 
 
 # The rows of the table: the entries of list and the letters of status,
-# {name: letter}, also of the files which are not added, in the order
-# of vrfdir. marks are the files which check has found corrupted, which
-# status cannot see, as {name: checksum or None when it is not known
-# yet}. A mark whose entry is gone or has another checksum is removed.
+# {name: (letter, change)}, also of the files which are not added, in
+# the order of vrfdir. marks are the files which check has found
+# corrupted, which status cannot see, as {name: checksum or None when
+# it is not known yet}. A mark whose entry is gone or has another
+# checksum is removed.
 def merge(entries, codes, marks):
     rows = {entry['name']: Row(entry['name'], size=entry['size'],
                                mtime=entry['mtime'],
@@ -545,10 +563,11 @@ def merge(entries, codes, marks):
             marks[name] = row.checksum
             row.modified = True
 
-    for (name, code) in codes.items():
+    for (name, (code, change)) in codes.items():
         if name not in rows:
             rows[name] = Row(name)
         rows[name].code = code
+        rows[name].change = change
 
     return sorted(rows.values(), key=lambda row: row.key(NAME_COLUMN))
 
@@ -597,8 +616,7 @@ class FilesModel(QAbstractTableModel):
 
         if role == Qt.ToolTipRole:
             if column in (CODE_COLUMN, NAME_COLUMN):
-                return '\n'.join(CODES[c] for c in row.letters()
-                                 if c in CODES) or None
+                return '\n'.join(row.tips()) or None
             if column == SIZE_COLUMN and row.size is not None:
                 return '%d bytes' % row.size
 
@@ -809,9 +827,9 @@ class RefreshDialog(QDialog):
         self.setWindowTitle('Refresh')
         self.setMinimumWidth(500)
 
-        self.updated = sum(1 for row in rows if row.code in ('S', 'T'))
-        self.removed = sum(1 for row in rows if row.code in ('D', 'C'))
-        self.touched = sum(1 for row in rows if row.code == 'T')
+        self.updated = sum(1 for row in rows if row.code == 'M')
+        self.removed = sum(1 for row in rows if row.code in ('D', 'T'))
+        self.touched = sum(1 for row in rows if row.change == 'time')
 
         self.summary = QLabel()
         self.summary.setWordWrap(True)
@@ -820,7 +838,7 @@ class RefreshDialog(QDialog):
         for row in rows:
             item = QListWidgetItem('%s  %s' % (row.code,
                                                display_name(row.name)))
-            item.setToolTip(CODES[row.code])
+            item.setToolTip(code_tip(row.code, row.change))
             self.files.addItem(item)
 
         self.warning = QLabel(
@@ -1595,7 +1613,7 @@ class MainWindow(QMainWindow):
         kind = event['event']
 
         if kind == 'file':
-            self.on_file(event['name'], event['code'])
+            self.on_file(event['name'], event['code'], event.get('change'))
         elif kind == 'entry':
             # only list writes them, while the files are read
             if self.reading is not None:
@@ -1614,15 +1632,15 @@ class MainWindow(QMainWindow):
             self.show_info(event)
         # end and the events of a newer vrfdir are not needed
 
-    def on_file(self, name, code):
+    def on_file(self, name, code, change):
         if self.reading is not None:
-            self.reading.codes[name] = code
+            self.reading.codes[name] = (code, change)
             return
 
         # what a command did or would do, the table has only the state
         self.add_message('%s %s' % (code, display_name(name)), 'file')
 
-        if code == 'M' and self.command in ('check', 'upgrade'):
+        if code == 'C' and self.command in ('check', 'upgrade'):
             self.found.add(name)
 
     def show_result(self, text, code):

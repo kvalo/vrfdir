@@ -30,8 +30,8 @@ Error: cannot export the checksums: 7 file(s) still have an MD5 checksum. Run 'v
 exit value: 3
 
 a file is corrupted
-M a
-1 file(s) modified
+C a
+1 file(s) corrupt
 exit value: 2
 
 reading does not touch the old file
@@ -68,8 +68,8 @@ Created:      unknown (converted from an older format)
 Modified:     unknown
 
 upgrade does not replace the checksum of a corrupted file
-M a
-1 file(s) modified, they still have the MD5 checksum
+C a
+1 file(s) corrupt, they still have the MD5 checksum
 exit value: 2
 sha256:5a4374779c218ee174d4dd904f61579f3f54cc4e62f5fe0bfe50f665e066095c  5            2026-01-01T00:00:00Z KEVM-CM-^DT
 md5:e5828c564f71fea3a12dde8bd5d27063  5            2026-01-01T00:00:00Z a

@@ -71,7 +71,7 @@ echo the checksum of a refreshed file is the one sha256sum prints
 # sha256sum of Windows prints the marker of the binary mode
 sha256sum b | sed 's/ \*/  /'
 
-echo a file with the same size and other content is still modified
+echo a file with the same size and other content is still corrupt
 run check --quiet
 
 echo a deleted file and a deleted directory can be named

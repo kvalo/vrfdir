@@ -1,13 +1,13 @@
 vrfdir status
-S a
+M a
 ? dir/sub/b
 vrfdir check --quiet
-S a
+M a
 checksums not checked
 vrfdir scan
 2 files
 vrfdir add --quiet .
-S a
+M a
 1 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
 vrfdir add --quiet .
 vrfdir list

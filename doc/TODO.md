@@ -134,7 +134,7 @@ with loop mounted exFAT and vfat images, both behave the same:
   `vrfdir add .vrfdir` is refused, but `vrfdir add .VRFDIR` (and
   `.VRFDIR/manifest.json`) adds the files of vrfdir itself as
   `.VRFDIR/lock`, `.VRFDIR/manifest.json` and
-  `.VRFDIR/manifest.json.bak`. status shows them as `C`, and check
+  `.VRFDIR/manifest.json.bak`. status shows them as `T`, and check
   refuses with "3 file(s) deleted or changed" from then on, as
   manifest.json changes with every save. Only `vrfdir refresh` can
   remove them, and only after the files are deleted. `vrfdir add .`

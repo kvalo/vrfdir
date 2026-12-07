@@ -1,8 +1,8 @@
 check: disk error on the second file, the others are still checked
 1 file(s) could not be checked
-check: modified file and a disk error, corruption wins
-M c
-1 file(s) modified
+check: corrupt file and a disk error, corruption wins
+C c
+1 file(s) corrupt
 1 file(s) could not be checked
 add: disk error on the second file, the others are saved
 vrfdir list

@@ -6,26 +6,26 @@ vrfdir check --quiet --time-limit 0
 
 corruption with a new time: the file is printed, the hint is not
 vrfdir check
-M a
-1 file(s) modified
+C a
+1 file(s) corrupt
 1 of them have a new modification time and were most likely edited. Run 'vrfdir refresh' if they were
 vrfdir check --quiet
-M a
-1 file(s) modified
+C a
+1 file(s) corrupt
 
 refresh --times-only
 vrfdir refresh --dry-run --times-only a
-T a
+M a
 1 file(s) would get a new modification time
 vrfdir refresh --times-only a
-T a
+M a
 1 file(s) got a new modification time
 vrfdir refresh --quiet --times-only a
-T a
+M a
 
 refresh
 vrfdir refresh b
-S b
+M b
 0 file(s) removed, 1 file(s) updated
 vrfdir refresh --quiet b
 vrfdir status

@@ -34,18 +34,18 @@ vrfdir status, nothing changed
 exit value: 0
 
 vrfdir status, a size changed and a file is deleted
-\S a\nb
+\M a\nb
 \D c\rd
 \? new\nfile
 
 vrfdir check, one file is changed and the sizes are the same
-\M a\nb
-1 file(s) modified
+\C a\nb
+1 file(s) corrupt
 exit value: 2
 
 the error messages have the name on one line
 Error: cannot read x\nM fake: Permission denied
-\M a\nb
-1 file(s) modified
+\C a\nb
+1 file(s) corrupt
 1 file(s) could not be checked
 exit value: 2

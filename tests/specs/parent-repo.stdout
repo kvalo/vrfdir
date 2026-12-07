@@ -28,11 +28,11 @@ Error: cannot add .vrfdir: it is inside .vrfdir, the directory of vrfdir itself
 exit value: 3
 
 check, refresh and upgrade in dir/sub
-M dir/sub/c
-1 file(s) modified
+C dir/sub/c
+1 file(s) corrupt
 exit value: 2
 D dir/b
-S dir/sub/c
+M dir/sub/c
 1 file(s) would be removed, 1 file(s) would be updated
 exit value: 1
 exit value: 0

@@ -30,8 +30,8 @@ Error: cannot export the checksums: 7 file(s) still have an MD5 checksum. Run 'v
 exit value: 3
 
 a file is corrupted
-M a
-1 file(s) modified
+C a
+1 file(s) corrupt
 exit value: 2
 
 reading does not touch the file
@@ -48,6 +48,6 @@ md5:d41d8cd98f00b204e9800998ecf8427e  0            -                    empty
 sha256:834b95995f81b51169761a0aa3744ef141c7ea529b9a9a4ea4b0cfba72057f3b  5            2026-01-01T00:00:00Z g
 md5:9a1975c687792ca7311e5553d63c6de0  5            -                    iso8859-1: M-D
 md5:b26795c69684a7c9cc4a94ff70a95b71  5            -                    space name
-M a
-1 file(s) modified
+C a
+1 file(s) corrupt
 exit value: 2

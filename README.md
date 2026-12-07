@@ -60,8 +60,8 @@ times, `check` reads every file and compares the checksum:
 
     $ vrfdir status
     $ vrfdir check
-    M photos/a.jpg
-    1 file(s) modified
+    C photos/a.jpg
+    1 file(s) corrupt
 
 When you delete or edit files on purpose, `refresh` updates the
 repository, and `add .` again adds the new files:

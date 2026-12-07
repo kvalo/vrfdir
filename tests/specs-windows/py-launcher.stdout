@@ -9,8 +9,8 @@ exit value: 0
 from powershell
 exit value: 0
 exit value: 0
-S a
+M a
 exit value: 1
-S a
+M a
 1 file(s) deleted or changed, checksums not checked
 exit value: 1

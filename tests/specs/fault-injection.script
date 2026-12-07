@@ -47,7 +47,7 @@ TZ=UTC0 touch -t 202601010000 c
 echo check: disk error on the second file, the others are still checked
 inject eio-hash 2 3 check --quiet
 
-echo check: modified file and a disk error, corruption wins
+echo check: corrupt file and a disk error, corruption wins
 printf 'dddd\n' | "$SRCDIR/tests/corrupt" c
 inject eio-hash 2 2 check --quiet
 printf 'cccc\n' | "$SRCDIR/tests/corrupt" c

@@ -21,9 +21,9 @@ exit value: 0
 vrfdir export
 exit value: 0
 
-vrfdir check with a modified file
-M iso8859-1-a-with-diaeresis: M-D
-1 file(s) modified
+vrfdir check with a corrupt file
+C iso8859-1-a-with-diaeresis: M-D
+1 file(s) corrupt
 exit value: 2
 
 vrfdir add with a missing file

@@ -100,7 +100,7 @@ above it.
 
 vrfdir stores the modification time of every file and compares it in
 `status`, `add`, `check` and `refresh`. A file whose size is the same
-but whose time is new (`T`) was most likely edited or touched, while
+but whose time is new (`M`) was most likely edited or touched, while
 corruption does not change the time. Two times which are at most 2
 seconds apart are the same, as some filesystems (FAT) store them with
 less precision. All the times which vrfdir stores and shows are in
@@ -152,11 +152,11 @@ files, and it takes as long as reading all the data:
     $ vrfdir check
     Checking: 100% (12483/12483 files, 86.4 GiB of 86.4 GiB, 168.9 MiB/s, 8m43s)
 
-When a file is corrupted, `check` prints it with `M` and exits with 2:
+When a file is corrupted, `check` prints it with `C` and exits with 2:
 
     $ vrfdir check
-    M 2025/a.jpg
-    1 file(s) modified
+    C 2025/a.jpg
+    1 file(s) corrupt
 
 Restore such a file from a backup. `vrfdir check` then tells that its
 checksum matches again.
@@ -172,7 +172,8 @@ directory:
 
     $ vrfdir add 2026/summer
 
-`status` shows the files which are not added yet with `?`:
+`status` shows the files which are not added yet, unknown to the
+repository, with `?`:
 
     $ vrfdir status
     ? 2025/new.jpg
@@ -189,7 +190,7 @@ does. If an added file is deleted or changed, it prints them and adds
 nothing, so that a change is never missed:
 
     $ vrfdir add .
-    S 2025/b.jpg
+    M 2025/b.jpg
     D notes.txt
     2 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
 
@@ -205,32 +206,35 @@ are saved, and the next `vrfdir add .` goes on from there.
 the content of the files, so a file which is corrupted but has the same
 name, size and modification time is not shown: use `check` to find
 those. `status` shows every file whose metadata differs from the
-repository after a letter:
+repository after a letter, like the ones of git:
 
 | Letter | Meaning                                                   |
 |--------|-----------------------------------------------------------|
-| `S`    | the size of the file has changed                          |
-| `T`    | the modification time has changed, the size is the same: the file was most likely edited or touched, or copied without the times |
-| `D`    | the file is deleted                                       |
-| `C`    | conflict, the name is not a regular file anymore          |
-| `?`    | the file is not added                                     |
+| `M`    | modified: the size or the modification time has changed. A file with only a new time was most likely edited or touched, or copied without the times |
+| `D`    | deleted: the file is deleted                              |
+| `T`    | type change: the name is not a regular file anymore       |
+| `?`    | unknown: the file is not in the repository                |
+
+`check` and `upgrade` print a file whose checksum does not match with
+`C`, corrupt, and `scan` a name which is not valid with `E`.
 
 `vrfdir check` is the full check, it reads every added file and takes
 as long as reading all the data. It first compares the names and the
 sizes like `status`, and if a file is deleted (`D`), has a new size
-(`S`) or is not a regular file anymore (`C`), it prints them and does
-not check the checksums at all. Run `refresh` first in that case. The
-files which are not added are ignored.
+(`M`) or is not a regular file anymore (`T`), it prints them and does
+not check the checksums at all. Run `refresh` first in that case. A
+new modification time alone does not stop the check. The files which
+are not added are ignored.
 
-A file whose checksum does not match is printed with `M`. That is
+A file whose checksum does not match is printed with `C`. That is
 corruption also when the file has a new modification time, but a file
 with a new time was most likely edited, and a line after the summary
 tells how many of them there are:
 
     $ vrfdir check
-    M 2025/a.jpg
-    M 2025/new.jpg
-    2 file(s) modified
+    C 2025/a.jpg
+    C 2025/new.jpg
+    2 file(s) corrupt
     1 of them have a new modification time and were most likely edited. Run 'vrfdir refresh' if they were
 
 `check --quiet` (`-q`) prints only the errors, the warnings and the
@@ -240,18 +244,18 @@ what was done. `add`, `refresh` and `upgrade` have the same option.
 ### Deleted and edited files
 
 When you delete a file or change it on purpose, `status` shows it as
-deleted (`D`), with a new size (`S`) or with a new modification time
-(`T`). `refresh` writes those changes to the repository: a deleted
+deleted (`D`) or modified (`M`), with a new size or a new modification
+time. `refresh` writes those changes to the repository: a deleted
 file is removed from it, and a changed one is read again and gets a
 new checksum. `--dry-run` (`-n`) shows first what it would do, without
 reading or changing anything:
 
     $ vrfdir refresh --dry-run .
-    S 2025/b.jpg
+    M 2025/b.jpg
     D notes.txt
     1 file(s) would be removed, 1 file(s) would be updated
     $ vrfdir refresh .
-    S 2025/b.jpg
+    M 2025/b.jpg
     D notes.txt
     1 file(s) removed, 1 file(s) updated
 
@@ -262,7 +266,7 @@ use `add` for them.
 
 `refresh` never reads a file whose size and modification time are the
 same as before. Corruption does not change the time, so a file which
-`check` reports as modified (`M`) with the same time keeps its
+`check` reports as corrupt (`C`) with the same time keeps its
 checksum, and `check` keeps reporting it until it is restored. There
 is no command yet to accept a change on purpose which keeps both the
 size and the modification time, or to remove an added file which
@@ -272,19 +276,21 @@ still exists.
 
 A copy without the times (`cp` without `-p`, or `rsync` without `-t`)
 gives every file a new modification time, and `status` shows all of
-them with `T`. A plain `refresh` would then also accept a file which
+them with `M`. A plain `refresh` would then also accept a file which
 the copy damaged. After such a copy use `--times-only` (`-t`):
 
     $ vrfdir refresh --times-only .
-    T 2025/a.jpg
-    T 2025/b.jpg
+    M 2025/a.jpg
+    M 2025/b.jpg
     2 file(s) got a new modification time
 
 It stores only the new times, without reading the files, as fast as
 `status`. The checksums stay, so new content is never accepted, and
-`check` still reports a file which the copy damaged as modified
-(`M`). A file which was edited before the copy then looks like
-corruption too. The files with `S`, `C` or `D` are not changed.
+`check` still reports a file which the copy damaged as corrupt
+(`C`). A file which was edited before the copy then looks like
+corruption too. The files with a new size, `T` or `D` are not
+changed. `--dry-run` lists only the files which have a new time and
+the same size, which tells them apart from the ones with a new size.
 
 ### Checking a large repository in parts
 
@@ -421,14 +427,15 @@ is deleted or changed.
     vrfdir refresh [-q] [-n] [-t] [-T LIST] [FILE...]
 
 Updates the repository for the added files which were deleted or
-changed on purpose (`D`, `C`, `S` and `T` of `status`). `vrfdir
+changed on purpose (`M`, `D` and `T` of `status`). `vrfdir
 refresh .` refreshes everything.
 
 - `-q`, `--quiet`: only the errors, the warnings and the files which
   differ
 - `-n`, `--dry-run`: only print what would be changed
 - `-t`, `--times-only`: only store the new modification time of the
-  files with `T`, never read them or accept new content
+  files with `M` and the same size, never read them or accept new
+  content
 - `-T LIST`, `--files-from LIST`: also refresh the paths in LIST
 
 ### status
@@ -539,14 +546,14 @@ does the same).
   info`: the directory, the number and the size of the files, the
   duplicates, when the repository was created and modified, and the
   times of the last checks.
-- The **tabs** list the files: **All files**, **Changed** (`S`, `T`,
-  `D` and `C` of `status`) and **New** (not added, `?`), with the
-  number of files in their titles. View > All Files, Changed and New
+- The **tabs** list the files: **All files**, **Changed** (`M`, `D`
+  and `T` of `status`) and **New** (unknown, `?`), with the number of
+  files in their titles. View > All Files, Changed and New
   (Ctrl+1, Ctrl+2, Ctrl+3) switch between them.
 - The columns are the status letter, the name, the size, the
   modification time, when the file was last checked and the checksum.
   A click on a title sorts by the column, View > Sort By does the
-  same. The letter `M` marks a file which the last check found
+  same. The letter `C` marks a file which the last check found
   corrupted. A tooltip on the letter tells what it means.
 - **Filter the names** above the tabs shows only the files whose name
   has the text, Edit > Find (Ctrl+F) moves the cursor there.
@@ -573,10 +580,10 @@ the repository. Refresh only the changes which you made yourself, a
 file which has changed without a reason may be damaged and should be
 restored from a backup.
 
-When some of the files have only a new modification time (`T`), the
-dialog has the choice **The files were only copied, not edited**,
-which is `refresh --times-only`: the checksums stay and only the new
-times are stored.
+When some of the files have only a new modification time (`M` with
+the same size), the dialog has the choice **The files were only
+copied, not edited**, which is `refresh --times-only`: the checksums
+stay and only the new times are stored.
 
 ### Checking
 
@@ -654,7 +661,7 @@ which was not stored. To replace the MD5 checksums run:
 
 The checksums cannot be converted, so `upgrade` reads every file which
 has an MD5 checksum. A file which does not match its MD5 checksum is
-printed as `M` and keeps it, so that an already corrupted file does
+printed as `C` and keeps it, so that an already corrupted file does
 not get a SHA-256 checksum of its damaged content. `upgrade` also
 stores the current modification time of the files which have none.
 

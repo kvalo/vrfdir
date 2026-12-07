@@ -53,6 +53,17 @@ project adheres to [Semantic Versioning][semver].
 - `doc/MANUAL.md`, a user manual of vrfdir and vrfdir-gui. README.md
   has only a short example now.
 
+### Changed
+
+- The letters of the files are the ones of git: `M` modified (a new
+  size or a new modification time, before `S` and `T`), `D` deleted,
+  `T` type change (not a regular file anymore, before `C`), `?`
+  unknown and `C` corrupt (the checksum does not match, before `M`).
+  The `file` event of `--json` has the new key `change`, `size` or
+  `time`, with `M`. The summary of the corrupt files of `check` and
+  `upgrade` says `corrupt` instead of `modified`, also its kind and
+  its count in `--json` (`corrupt` and `upgrade_corrupt`).
+
 ### Fixed
 
 - On Windows an error message with a file name was written in the

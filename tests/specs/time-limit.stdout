@@ -44,8 +44,8 @@ the corruption which the limit does not reach is found later
 vrfdir check --quiet --time-limit 0s (day 7)
 vrfdir check --quiet --time-limit 0s (day 8)
 vrfdir check --quiet --time-limit 1d (day 9)
-M c
-1 file(s) modified
+C c
+1 file(s) corrupt
 
 a file which was added after the last check of the others is the last
 vrfdir check --quiet --time-limit 0s (day 11)

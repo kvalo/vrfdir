@@ -11,17 +11,17 @@ vrfdir scan
 exit value: 0
 added files are replaced with a named pipe and a socket
 vrfdir status
-C dir/b
-C dir/c
+T dir/b
+T dir/c
 exit value: 1
 vrfdir check
-C dir/b
-C dir/c
+T dir/b
+T dir/c
 2 file(s) deleted or changed, checksums not checked
 exit value: 1
 vrfdir add refuses, they are not files anymore
-C dir/b
-C dir/c
+T dir/b
+T dir/c
 2 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
 exit value: 1
 vrfdir refresh removes them

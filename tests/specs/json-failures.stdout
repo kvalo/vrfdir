@@ -58,11 +58,11 @@ vrfdir -j list
 {"event":"entry","name":"c","checksum":"md5:b26795c69684a7c9cc4a94ff70a95b71","size":5,"mtime":null,"checked":"2026-01-01T00:00:00Z"}
 {"event":"end","exit":0}
 vrfdir -j upgrade 
-{"event":"file","code":"M","name":"c"}
+{"event":"file","code":"C","name":"c"}
 {"event":"summary","kind":"converted","counts":{"version":4},"text":"repository converted to the latest format (version 4)"}
 {"event":"summary","kind":"stamped","counts":{"stamped":3},"text":"3 file(s) got their modification time"}
 {"event":"summary","kind":"upgraded","counts":{"upgraded":2},"text":"2 file(s) upgraded to SHA-256"}
-{"event":"summary","kind":"upgrade_modified","counts":{"modified":1},"text":"1 file(s) modified, they still have the MD5 checksum"}
+{"event":"summary","kind":"upgrade_corrupt","counts":{"corrupt":1},"text":"1 file(s) corrupt, they still have the MD5 checksum"}
 {"event":"end","exit":2}
 vrfdir -j list 
 {"event":"entry","name":"a","checksum":"sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772","size":5,"mtime":"2026-01-01T00:00:00Z","checked":null}

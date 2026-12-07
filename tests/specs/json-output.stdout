@@ -35,12 +35,12 @@ the keys of the environment, the values depend on the system
 env vrfdir python python_build system os fs_encoding locale_encoding case_insensitive filesystem 
 corruption and an edit, both keep the size
 vrfdir -j status
-{"event":"file","code":"T","name":"b"}
+{"event":"file","code":"M","change":"time","name":"b"}
 {"event":"end","exit":1}
 vrfdir -j check
-{"event":"file","code":"M","name":"a"}
-{"event":"file","code":"M","name":"b"}
-{"event":"summary","kind":"modified","counts":{"modified":2},"text":"2 file(s) modified"}
+{"event":"file","code":"C","name":"a"}
+{"event":"file","code":"C","name":"b"}
+{"event":"summary","kind":"corrupt","counts":{"corrupt":2},"text":"2 file(s) corrupt"}
 {"event":"summary","kind":"edited","counts":{"edited":1},"text":"1 of them have a new modification time and were most likely edited. Run 'vrfdir refresh' if they were"}
 {"event":"end","exit":2}
 vrfdir -j info
@@ -48,40 +48,40 @@ vrfdir -j info
 {"event":"end","exit":0}
 a new file, a deleted one and one with a new size
 vrfdir -j status
-{"event":"file","code":"S","name":"a"}
-{"event":"file","code":"T","name":"b"}
+{"event":"file","code":"M","change":"size","name":"a"}
+{"event":"file","code":"M","change":"time","name":"b"}
 {"event":"file","code":"?","name":"d"}
 {"event":"file","code":"D","name":"dir/c"}
 {"event":"end","exit":1}
 vrfdir -j add d
-{"event":"file","code":"S","name":"a"}
-{"event":"file","code":"T","name":"b"}
+{"event":"file","code":"M","change":"size","name":"a"}
+{"event":"file","code":"M","change":"time","name":"b"}
 {"event":"file","code":"D","name":"dir/c"}
 {"event":"summary","kind":"not_added","counts":{"changed":3},"text":"3 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository"}
 {"event":"end","exit":1}
 vrfdir -j check
-{"event":"file","code":"S","name":"a"}
+{"event":"file","code":"M","change":"size","name":"a"}
 {"event":"file","code":"D","name":"dir/c"}
 {"event":"summary","kind":"changed_not_checked","counts":{"changed":2},"text":"2 file(s) deleted or changed, checksums not checked"}
 {"event":"end","exit":1}
 vrfdir -j refresh --dry-run .
-{"event":"file","code":"S","name":"a"}
-{"event":"file","code":"T","name":"b"}
+{"event":"file","code":"M","change":"size","name":"a"}
+{"event":"file","code":"M","change":"time","name":"b"}
 {"event":"file","code":"D","name":"dir/c"}
 {"event":"summary","kind":"refresh_dry_run","counts":{"removed":1,"updated":2},"text":"1 file(s) would be removed, 2 file(s) would be updated"}
 {"event":"end","exit":1}
 vrfdir -j refresh --times-only --dry-run .
-{"event":"file","code":"T","name":"b"}
+{"event":"file","code":"M","change":"time","name":"b"}
 {"event":"summary","kind":"times_dry_run","counts":{"touched":1},"text":"1 file(s) would get a new modification time"}
 {"event":"summary","kind":"times_others","counts":{"others":2},"text":"2 other file(s) are deleted or changed, refresh them without --times-only"}
 {"event":"end","exit":1}
 vrfdir -j refresh --times-only .
-{"event":"file","code":"T","name":"b"}
+{"event":"file","code":"M","change":"time","name":"b"}
 {"event":"summary","kind":"times","counts":{"touched":1},"text":"1 file(s) got a new modification time"}
 {"event":"summary","kind":"times_others","counts":{"others":2},"text":"2 other file(s) are deleted or changed, refresh them without --times-only"}
 {"event":"end","exit":0}
 vrfdir -j refresh .
-{"event":"file","code":"S","name":"a"}
+{"event":"file","code":"M","change":"size","name":"a"}
 {"event":"file","code":"D","name":"dir/c"}
 {"event":"summary","kind":"refresh","counts":{"removed":1,"updated":1,"failed":0},"text":"1 file(s) removed, 1 file(s) updated"}
 {"event":"end","exit":0}
@@ -91,8 +91,8 @@ vrfdir -j add d
 {"event":"end","exit":0}
 --times-only kept the checksum of the edited b
 vrfdir -j check --quiet
-{"event":"file","code":"M","name":"b"}
-{"event":"summary","kind":"modified","counts":{"modified":1},"text":"1 file(s) modified"}
+{"event":"file","code":"C","name":"b"}
+{"event":"summary","kind":"corrupt","counts":{"corrupt":1},"text":"1 file(s) corrupt"}
 {"event":"end","exit":2}
 vrfdir -j check --time-limit 0
 {"event":"summary","kind":"time_limit","counts":{"left":2},"text":"time limit reached: 2 file(s) not checked"}

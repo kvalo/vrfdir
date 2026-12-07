@@ -145,13 +145,17 @@ def test_cancel_interrupts_the_main_thread(vrfdir):
 
 
 def test_file_and_summary(vrfdir, json_mode, capsys):
-    vrfdir.output.file('M', 'dir/a\nb')
-    vrfdir.output.summary('modified', '1 file(s) modified', modified=1)
+    vrfdir.output.file('corrupt', 'dir/a\nb')
+    vrfdir.output.file('size', 'c')
+    vrfdir.output.file('time', 'd')
+    vrfdir.output.summary('corrupt', '1 file(s) corrupt', corrupt=1)
 
     assert events(capsys.readouterr().out) == [
-        {'event': 'file', 'code': 'M', 'name': 'dir/a\nb'},
-        {'event': 'summary', 'kind': 'modified', 'counts': {'modified': 1},
-         'text': '1 file(s) modified'},
+        {'event': 'file', 'code': 'C', 'name': 'dir/a\nb'},
+        {'event': 'file', 'code': 'M', 'change': 'size', 'name': 'c'},
+        {'event': 'file', 'code': 'M', 'change': 'time', 'name': 'd'},
+        {'event': 'summary', 'kind': 'corrupt', 'counts': {'corrupt': 1},
+         'text': '1 file(s) corrupt'},
     ]
 
 
@@ -160,7 +164,7 @@ def test_file_and_summary(vrfdir, json_mode, capsys):
 @pytest.mark.skipif(sys.platform == 'win32', reason='not on Windows')
 def test_output_is_ascii(vrfdir, json_mode, capsys):
     name = vrfdir.name_from_json('\xe4 \udcff')
-    vrfdir.output.file('?', name)
+    vrfdir.output.file('unknown', name)
 
     out = capsys.readouterr().out
     assert out.isascii()

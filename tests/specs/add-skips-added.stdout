@@ -4,18 +4,18 @@ vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
 vrfdir check
-M a
-1 file(s) modified
+C a
+1 file(s) corrupt
 exit value: 2
 different size
-S b
+M b
 1 file(s) deleted or changed, nothing added. Run 'vrfdir refresh' to update the repository
 exit value: 1
 vrfdir list
 sha256:11a77c3d96c06974b53d7f40a577e6813739eb5c811b2a86f59038ea90add772  5            2026-01-01T00:00:00Z a
 sha256:4551db5fd4d56e27be71a8a943070cfaa4342b8e960a326e2d6427b3aa0a5a48  5            2026-01-01T00:00:00Z b
 vrfdir status
-S b
+M b
 exit value: 1
 the same file with other spellings
 exit value: 0
