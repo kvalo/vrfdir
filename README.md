@@ -21,7 +21,7 @@ a backup to restore a corrupted file from.
 
 vrfdir is developed on Linux, and its tests are run on Ubuntu,
 Debian, FreeBSD, OpenBSD, NetBSD, macOS and Windows. See
-[Windows](#windows) below for the differences there.
+[Windows](#windows) below for how to run it there.
 
 That is all. vrfdir is one file which uses only the Python standard
 library, there is nothing to build or install with pip.
@@ -42,60 +42,17 @@ the Python launcher:
 
     C:\data\photos> py C:\path\to\src\vrfdir status
 
-The rest of this document applies as it is, with these differences:
-
-- The names are always printed and stored with `/` as the separator,
-  `dir/file.jpg`. On the command line both `/` and `\` work.
-- The output is UTF-8, also when it is redirected to a file. Its
-  lines and the messages end with a plain newline.
-- A path longer than 260 characters works only if long paths are
-  enabled in Windows. Otherwise `add` and `check` report the file as
-  an error.
-
-### Moving a repository between systems
-
-`.vrfdir/manifest.json` is the same on every system, so the data can be
-added on one and checked on another, for example on a disk which is
-moved between Linux and Windows.
-
-Windows cannot have all the file names Linux can: a name with `\`,
-`:` or bytes which are not valid UTF-8, a name which ends with a dot
-or a space, or a device name like `NUL`. On Windows `status` shows
-those files as deleted (`D`), but `refresh` does not remove them.
-Their checksums are kept and work again on the system where the files
-were added.
+The other differences on Windows are in the
+[manual](docs/MANUAL.md#windows).
 
 ## Usage
 
-vrfdir works in the current directory, which has to be the top
-directory of the data. The checksums are stored there in
-`.vrfdir/manifest.json`. It has a checksum of its own content, so
-a damaged `manifest.json` is reported as such and not as corrupted
-files. Do not edit it by hand, vrfdir refuses the changed file.
-Every save keeps the previous version as
-`.vrfdir/manifest.json.bak`, rename it to `manifest.json` to go
-back one save. [FORMAT.md](docs/FORMAT.md) describes the format of
-`manifest.json`, which also has the times of the repository and the
-files.
-
-vrfdir 0.2.0 and older report a `manifest.json` written by a newer
-vrfdir (format version 4) as damaged. It is not: use the newer
-vrfdir, and do not restore the backup, which has the content before
-the last save.
-
-Create the repository and add all the files:
+vrfdir works in the top directory of the data, where `vrfdir init`
+creates the repository, `.vrfdir`. Create it and add all the files:
 
     $ cd /data/photos
     $ vrfdir init
     $ vrfdir add .
-    Adding files: 100% (3/3 files, 12 B of 12 B, 12 B/s, 1s)
-
-`add` and `refresh` also read the paths from a file with
-`--files-from`, each ending with a NUL byte, for more paths than fit
-on a command line:
-
-    $ find . -name '*.jpg' -print0 > ../list
-    $ vrfdir add --files-from ../list
 
 Later, check that the files have not changed. `status` is the quick
 check which compares only the names, the sizes and the modification
@@ -104,115 +61,17 @@ times, `check` reads every file and compares the checksum:
     $ vrfdir status
     $ vrfdir check
     M photos/a.jpg
-    Checking: 100% (3/3 files, 12 B of 12 B, 12 B/s, 1s)
     1 file(s) modified
 
-A repository which takes too long to read in one go can be checked in
-parts, for example from cron every night. `--time-limit` stops after
-the given time and the next run goes on with the files checked longest
-ago, so all of them get their turn:
+When you delete or edit files on purpose, `refresh` updates the
+repository, and `add .` again adds the new files:
 
-    $ vrfdir check --time-limit 10m
-    time limit reached: 4071 file(s) not checked
-
-`vrfdir --help` lists all the commands and `vrfdir COMMAND --help`
-describes a command, its output and its exit codes.
-
-`export` prints the checksums in the format of `sha256sum`, so that
-the files can be verified without vrfdir:
-
-    $ vrfdir export | sha256sum -c
-
-### Deleted and changed files
-
-When you delete a file or change it on purpose, `status` shows it as
-deleted (`D`), with a new size (`S`) or with the same size and a new
-modification time (`T`). `refresh` writes those changes to the
-repository, `--dry-run` shows first what it would do:
-
-    $ vrfdir refresh --dry-run .
-    D photos/old.jpg
-    S photos/edited.jpg
-    T photos/retouched.jpg
-    1 file(s) would be removed, 2 file(s) would be updated
     $ vrfdir refresh .
-    D photos/old.jpg
-    S photos/edited.jpg
-    T photos/retouched.jpg
-    1 file(s) removed, 2 file(s) updated
+    $ vrfdir add .
 
-A path limits it to the files below it, for example
-`vrfdir refresh photos`. `refresh` does not add new files, use `add`
-for them. `add` refuses to add anything while `status` shows a
-`D`, `C`, `S` or `T`, so refresh first. `refresh` never reads a file
-whose size and modification time are the same as before. Corruption
-does not change the time, so a file which `check` reports as
-modified (`M`) with the same time keeps its checksum. Two times at
-most 2 seconds apart are the same, as FAT stores them in steps of 2
-seconds.
-
-The time is only a hint: a copy without the times (`cp`, or `rsync`
-without `-t`) gives every file a new one, and `refresh` would then
-also accept a file which the copy damaged. After such a copy use
-`--times-only` (`-t`). It stores only the new times, without reading
-the files, and never accepts new content, so `check` still reports
-a file which the copy damaged as modified (`M`):
-
-    $ vrfdir refresh --times-only .
-    T photos/a.jpg
-    T photos/b.jpg
-    2 file(s) got a new modification time
-
-### Repositories of an older vrfdir
-
-Older versions stored the MD5 checksum. Such a repository still
-works, `check` compares the MD5 checksums as before, and the files
-you add now get SHA-256 checksums. `list` shows the algorithm in front
-of every checksum (`md5:` or `sha256:`) and `-` for a modification
-time which was not stored. To replace the MD5 checksums
-run:
-
-    $ vrfdir upgrade
-
-The checksums cannot be converted, so `upgrade` reads every file
-which has an MD5 checksum. A file which does not match its MD5
-checksum is printed as `M` and keeps it, so that an already corrupted
-file does not get a SHA-256 checksum of its damaged content. `export`
-refuses to print anything while a file still has an MD5 checksum.
-
-### Good to know
-
-- Only regular files are added. Symbolic links, also the ones to
-  files, and the other special files (named pipes, sockets, devices)
-  are ignored inside an added directory and never followed, and
-  `vrfdir add` refuses one given on the command line. A junction of
-  Windows is a link too.
-- File names can be any bytes, also ones which are not valid in the
-  encoding of your locale.
-- Changing a file on purpose without changing its size looks the same
-  as corruption, and there is no command yet to accept such a change
-  or to remove an added file which still exists.
-- SHA-256 is used to catch accidental corruption. The checksums are
-  stored next to the files, so they do not protect against somebody
-  modifying both on purpose.
-
-### Read-only filesystems
-
-`status`, `check`, `list`, `export`, `scan` and `info` work on a
-read-only filesystem, for example a backup disk mounted read-only, a
-snapshot or an image of an archive: they write nothing, except that
-`check` tries to save the time of the check of each file and of the
-whole check in `.vrfdir/state.json` and only warns when it cannot.
-`init`, `add`, `refresh` and `upgrade` need a filesystem which can be
-written, and fail with an error on a read-only one.
-
-### Output for other programs
-
-With `--json` before the command, `vrfdir --json status`, the output
-is JSON Lines for a program which runs vrfdir: the files, the
-summary lines with their numbers, the errors, the warnings, the
-progress and, as the last line, the exit code.
-[FORMAT.md](docs/FORMAT.md) describes it.
+The [user manual](docs/MANUAL.md) describes how to use vrfdir and
+vrfdir-gui in detail, and `vrfdir --help` and `vrfdir COMMAND --help`
+describe every command, its output and its exit codes.
 
 ### Reporting a bug
 

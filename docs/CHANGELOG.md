@@ -50,6 +50,8 @@ project adheres to [Semantic Versioning][semver].
   with their differences in one table. File > Open Recent lists the
   last four repositories, kept in `vrfdir-gui.ini` in the settings
   directory of the user.
+- `docs/MANUAL.md`, a user manual of vrfdir and vrfdir-gui. README.md
+  has only a short example now.
 
 ### Fixed
 

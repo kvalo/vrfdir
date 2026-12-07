@@ -353,6 +353,14 @@ up to date. A change to the behaviour of a command needs its help
 text changed in the same commit, and when the code and the help text
 disagree, one of them has a bug.
 
+`docs/MANUAL.md` is the user manual of `vrfdir` and `vrfdir-gui`, how
+the commands are used together. A change which the user sees, in a
+command or in the window, updates it in the same commit too.
+`README.md` has only the requirements, the installation and a short
+example, the details go to the manual. Keep the manual plain
+CommonMark (no raw HTML beyond the SPDX comment), so that pandoc can
+convert it to HTML.
+
 ## Error messages
 
 - Every message goes through `logger` to stderr and is printed as
