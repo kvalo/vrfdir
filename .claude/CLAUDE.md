@@ -410,23 +410,9 @@ kind there, unless one of its globs already covers it.
 ## Finding the commit of a version
 
 A `+git` version has a suffix, like `0.1.0+git.1667ecd1`
-(`version_string()`). It is not a git commit id but the first 8 hex
-digits of the SHA-256 of the `vrfdir` script, so `git show` cannot
-resolve it. Hash the script at every commit instead:
-
-    for c in $(git rev-list --all); do
-        h=$({ git show $c:src/vrfdir || git show $c:vrfdir; } 2>/dev/null |
-            sha256sum | cut -c1-8)
-        [ "$h" = 1667ecd1 ] && git log --oneline -1 $c
-    done
-
-Several commits can match, as a commit which does not touch `vrfdir`
-has the same hash as its parent. The oldest match is the commit which
-made that script. Before the move to `src/` the script was `vrfdir`
-at the top level, hence the second `git show`. A commit which has no
-`vrfdir` at all hashes nothing, ignore it. If nothing matches, the
-build had local changes or is from a commit which is not in this
-repository (fetch first).
+(`version_string()`). It is not a git commit id but a hash of the
+`vrfdir` script, so `git show` cannot resolve it. The `find-version`
+skill (`.claude/skills/find-version/SKILL.md`) finds its commit.
 
 ## Release process
 

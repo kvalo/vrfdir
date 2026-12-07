@@ -36,7 +36,8 @@ else
     echo "lint: reuse not found, skipping REUSE check"
 fi
 
-mdl README.md .claude/CLAUDE.md .claude/skills/release/SKILL.md \
+mdl README.md .claude/CLAUDE.md .claude/skills/find-version/SKILL.md \
+    .claude/skills/release/SKILL.md \
     docs/CHANGELOG.md docs/FORMAT.md docs/TODO.md
 
 echo "lint: ok"
