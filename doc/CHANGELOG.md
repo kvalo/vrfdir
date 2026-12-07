@@ -58,7 +58,8 @@ project adheres to [Semantic Versioning][semver].
   finds the checksum right again or `refresh` reads the file again or
   removes it. A corrupt file whose size or time has changed since then
   is shown as changed instead. `vrfdir-gui` takes them from `status`,
-  so the marks of the corrupt files are kept when it is closed.
+  so the marks of the corrupt files are kept when it is closed, and
+  lists them in the new tab Corrupt (View > Corrupt, Ctrl+4).
 
 ### Changed
 

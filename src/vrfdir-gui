@@ -123,10 +123,15 @@ GROUPS = [
     ('all', 'All files', None),
     ('changed', 'Changed', 'MDT'),
     ('new', 'New', '?'),
+    ('corrupt', 'Corrupt', 'C'),
 ]
 
-# The top of the tabs of the changed and the new files: what the files
-# are and what to do with them, and the text when the tab has none.
+# The action of the button of the tabs which have one, it works on the
+# selected files
+TAB_ACTIONS = {'changed': 'refresh', 'new': 'add'}
+
+# The top of the tabs other than all the files: what the files are and
+# what to do with them, and the text when the tab has none.
 TAB_TEXTS = {
     'changed': ('These files have changed or are deleted since they were '
                 'added. If you changed them yourself, select them, or '
@@ -136,6 +141,12 @@ TAB_TEXTS = {
     'new': ('These files are not in the repository yet. Select the files to '
             'add, or Select All, and press Add. Check can then find out '
             'later whether they are damaged.', 'No new files.'),
+    'corrupt': ('A check found that the content of these files has changed '
+                'although they were not supposed to: they are most likely '
+                'damaged. Restore them from a backup: a file with its old '
+                'modification time stays here until Check finds it right, '
+                'one with a new time moves to Changed, refresh it there.',
+                'No corrupt files.'),
 }
 
 # the columns of the table
@@ -1116,17 +1127,26 @@ def theme_icon(key, style):
 
 
 class TabPanel(QFrame):
-    '''The top of the tab of the changed or the new files: what the files
-    are and what to do with them, how many of them are selected, Select
-    All and the button of action, which works on the selected files.'''
+    '''The top of the tab of the changed, the new or the corrupt files:
+    what the files are and what to do with them, and with an action how
+    many of them are selected, Select All and the button of the action,
+    which works on the selected files.'''
 
-    def __init__(self, key, table, action):
+    def __init__(self, key, table, action=None):
         super().__init__()
         self.setFrameShape(QFrame.StyledPanel)
         (self.help, self.empty) = TAB_TEXTS[key]
 
         self.text = QLabel()
         self.text.setWordWrap(True)
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.text)
+
+        self.count = None
+        if action is None:
+            return
+
         self.count = QLabel()
         self.select_all = QPushButton('Select All')
         self.select_all.clicked.connect(table.selectAll)
@@ -1140,8 +1160,6 @@ class TabPanel(QFrame):
         buttons.addWidget(self.select_all)
         buttons.addWidget(self.button)
 
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.text)
         layout.addLayout(buttons)
 
     # files is the number of all the files of the tab, shown is the one
@@ -1149,6 +1167,9 @@ class TabPanel(QFrame):
     # which cannot be used is disabled, the action by its QAction.
     def update_counts(self, selected, shown, files):
         self.text.setText(self.help if files > 0 else self.empty)
+        if self.count is None:
+            return
+
         self.count.setText('%d of %d selected' % (selected, shown))
         self.select_all.setEnabled(shown > 0)
 
@@ -1323,8 +1344,9 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(page)
         layout.setContentsMargins(0, 0, 0, 0)
         if key in TAB_TEXTS:
-            action = self.actions['refresh' if key == 'changed' else 'add']
-            self.panels[key] = TabPanel(key, table, action)
+            action = TAB_ACTIONS.get(key)
+            self.panels[key] = TabPanel(
+                key, table, None if action is None else self.actions[action])
             layout.addWidget(self.panels[key])
         layout.addWidget(table)
         table.selectionModel().selectionChanged.connect(self.update_actions)
@@ -1413,7 +1435,8 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         for (i, (key, text)) in enumerate((('all', '&All Files'),
                                            ('changed', '&Changed'),
-                                           ('new', '&New'))):
+                                           ('new', '&New'),
+                                           ('corrupt', 'C&orrupt'))):
             action(menu, 'show_' + key, text,
                    lambda checked=False, key=key: self.show_tab(key),
                    'Ctrl+%d' % (i + 1))
@@ -1498,6 +1521,10 @@ class MainWindow(QMainWindow):
             model = self.models[key]
             self.panels[key].update_counts(selected, len(model.visible),
                                            len(model.rows))
+
+        model = self.models['corrupt']
+        self.panels['corrupt'].update_counts(0, len(model.visible),
+                                             len(model.rows))
 
     # The dialogs, apart so that the tests can answer them.
 

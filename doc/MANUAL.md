@@ -572,9 +572,10 @@ does the same).
   duplicates, when the repository was created and modified, and the
   times of the last checks.
 - The **tabs** list the files: **All files**, **Changed** (`M`, `D`
-  and `T` of `status`) and **New** (unknown, `?`), with the number of
-  files in their titles. View > All Files, Changed and New
-  (Ctrl+1, Ctrl+2, Ctrl+3) switch between them.
+  and `T` of `status`), **New** (unknown, `?`) and **Corrupt** (`C`,
+  the files which a check found corrupted), with the number of files
+  in their titles. View > All Files, Changed, New and Corrupt
+  (Ctrl+1 to Ctrl+4) switch between them.
 - The columns are the status letter, the name, the size, the
   modification time, when the file was last checked and the checksum.
   A click on a title sorts by the column, View > Sort By does the
@@ -619,6 +620,12 @@ stay and only the new times are stored.
 stops after the given hours and minutes and checks the files checked
 longest ago first, like `check --time-limit`. The dialog tells how
 long the last full check took.
+
+The files which a check finds corrupted are in the **Corrupt** tab,
+also after vrfdir-gui was closed. Restore them from a backup. A file
+which gets its old modification time back stays in the tab until
+Check finds its checksum right, one with a new time moves to Changed,
+where Refresh takes it as it is now.
 
 Repository > Upgrade upgrades a repository of an older vrfdir.
 

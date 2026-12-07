@@ -877,7 +877,8 @@ def test_tabs(window, repo):
     w.open_directory(str(repo))
     w.wait()
 
-    assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)']
+    assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)',
+                             'Corrupt (0)']
     assert tab_files(w, 'all') == [('D', 'a'), ('M', 'dir/b'),
                                    ('?', 'dir/other'), ('?', 'new')]
     assert tab_files(w, 'changed') == [('D', 'a'), ('M', 'dir/b')]
@@ -887,10 +888,12 @@ def test_tabs(window, repo):
     w.filter.setText('dir')
     assert tab_files(w, 'changed') == [('M', 'dir/b')]
     assert tab_files(w, 'new') == [('?', 'dir/other')]
-    assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)']
+    assert tab_titles(w) == ['All files (4)', 'Changed (2)', 'New (2)',
+                             'Corrupt (0)']
 
 
-# refresh does not change a file which is only corrupt
+# refresh does not change a file which is corrupt, it is only in the
+# tab of the corrupt files
 def test_tabs_of_a_corrupt_file(window, gui):
     w = window()
 
@@ -900,12 +903,34 @@ def test_tabs_of_a_corrupt_file(window, gui):
     assert tab_files(w, 'all') == [('C', 'a'), ('M', 'b')]
     assert tab_files(w, 'changed') == [('M', 'b')]
     assert tab_files(w, 'new') == []
+    assert tab_files(w, 'corrupt') == [('C', 'a')]
+    assert tab_titles(w) == ['All files (2)', 'Changed (1)', 'New (0)',
+                             'Corrupt (1)']
+
+
+# the tab of the corrupt files has only its text, Check is for all the
+# files and not for the selected ones
+def test_panel_of_the_corrupt_files(window, repo):
+    w = window()
+    w.open_directory(str(repo))
+    w.wait()
+    panel = w.panels['corrupt']
+    assert panel.count is None
+    assert panel.text.text() == w.gui.TAB_TEXTS['corrupt'][1]
+
+    write(repo / 'a', 'xxxx\n')
+    w.do('check')
+    assert tab_files(w, 'corrupt') == [('C', 'a')]
+    assert panel.text.text() == w.gui.TAB_TEXTS['corrupt'][0]
+    w.select('corrupt')
+    assert w.make_context_menu().isEmpty()
 
 
 def test_show_tab(window, gui):
     w = window()
 
-    for (key, index) in (('new', 2), ('changed', 1), ('all', 0)):
+    for (key, index) in (('corrupt', 3), ('new', 2), ('changed', 1),
+                         ('all', 0)):
         w.menu_actions['show_' + key].trigger()
         assert w.tabs.currentIndex() == index
         assert w.current_key() == key
@@ -1149,7 +1174,8 @@ def test_menus(window):
         '&File': ['Open…', 'Open &Recent', 'Init', 'Quit'],
         '&Edit': ['Copy &Name', 'Copy &Checksum', 'Select &All', '&Find'],
         '&Repository': ['Check…', 'Upgrade'],
-        '&View': ['Reload', '&All Files', '&Changed', '&New', '&Sort By'],
+        '&View': ['Reload', '&All Files', '&Changed', '&New', 'C&orrupt',
+                  '&Sort By'],
         '&Help': ['&About vrfdir-gui', 'About &Qt'],
     }
     shortcuts = {key: a.shortcut().toString()
@@ -1535,7 +1561,7 @@ def test_add_names_of_any_kind(window, repo):
     assert w.result() == 'Files added'
     assert w.info('files') == str(2 + len(names))
     assert tab_titles(w) == ['All files (%d)' % (2 + len(names)),
-                             'Changed (0)', 'New (0)']
+                             'Changed (0)', 'New (0)', 'Corrupt (0)']
 
 
 def test_add_many_files(window, repo):
