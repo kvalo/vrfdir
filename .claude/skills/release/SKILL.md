@@ -36,7 +36,7 @@ user of the other steps.
      (the first release has
      `https://github.com/kvalo/vrfdir/releases/tag/vX.Y.Z`).
    - Run `tools/specs`, `tools/unit-tests` and `tools/lint`.
-2. Claude pushes that exact commit to `staging` (no asking, see
+2. Claude asks, then pushes that exact commit to `staging` (see
    Branch workflow) and starts the CI runs. CI is the test on every
    system (see Constraints), so every run has to pass on all of them.
    If the commit changes afterwards, e.g. by amending, all the runs
@@ -44,9 +44,9 @@ user of the other steps.
    - A push to `staging` runs `smoketest`. Wait for the run
      whose `headSha` is the release commit (not the newest run: it
      may still be the one of the commit before) with `gh run watch`.
-   - Claude then starts `full`, every system and the coverage,
-     with `gh workflow run full.yml --ref staging`, checks with
-     `gh run list --workflow full.yml --event workflow_dispatch
+   - Claude then asks and starts `full`, every system and the
+     coverage, with `gh workflow run full.yml --ref staging`, checks
+     with `gh run list --workflow full.yml --event workflow_dispatch
      --json headSha,databaseId` that its `headSha` is the release
      commit, and `gh run watch`es it. Both runs have to pass:
      `smoketest` tests without the measurement, `full` checks that
