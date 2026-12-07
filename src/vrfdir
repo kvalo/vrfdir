@@ -4204,8 +4204,9 @@ of the file names, each on its own line after the letter E. It is
 the encoding of the locale, but UTF-8 on Windows. A directory ends
 with '/'. A file in such a directory is printed only when its
 own name is not valid either, renaming the directory fixes the rest.
-The last line is the number of the files which were found. A name
-with a newline is escaped, see 'vrfdir --help'.
+The last line is the number of all the files which were scanned, also
+the ones with a valid name. A name with a newline is escaped, see
+'vrfdir --help'.
 
 vrfdir works with such names, but many other programs do not. scan
 does not need a repository and does not change anything.
