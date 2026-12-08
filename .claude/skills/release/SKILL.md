@@ -37,9 +37,9 @@ user of the other steps.
      `https://github.com/kvalo/vrfdir/releases/tag/vX.Y.Z`).
    - `pyproject.toml` needs no change: the package takes its version
      from `VERSION` of `vrfdir` (`test_version_of_the_package`).
-   - Run `tools/specs`, `tools/unit-tests`, `tools/lint` and
-     `tests/package --no-isolation`, which must show the version
-     `X.Y.Z` without `+git`.
+   - Run `tools/specs`, `tools/unit-tests`, `tools/lint`,
+     `tests/archive` and `tests/package --no-isolation`, the last two
+     must show the version `X.Y.Z` without `+git`.
 2. Claude asks, then pushes that exact commit to `staging` (see
    Branch workflow) and starts the CI runs. CI is the test on every
    system (see Constraints), so every run has to pass on all of them.
@@ -71,32 +71,35 @@ user of the other steps.
 4. Once the tag is on origin, ask, then create the GitHub release,
    with `$S` a new empty directory in the scratchpad: save the
    `[X.Y.Z]` section of doc/CHANGELOG.md, without its heading, to
-   `$S/notes.md`, and save the `vrfdir` and `vrfdir-gui` scripts of
-   the tag (`git show vX.Y.Z:src/vrfdir` and
-   `git show vX.Y.Z:src/vrfdir-gui`, executable) to `$S/vrfdir` and
-   `$S/vrfdir-gui`, so that the assets are the same as the tagged
-   commit. Build the Python package from the tag too, never from the
-   working tree:
+   `$S/notes.md`. Build the assets from the tag, never from the
+   working tree. The archives, which the README tells users to
+   download:
+
+       tools/dist vX.Y.Z "$S/dist"
+
+   and the wheel of the Python package, the second way to install:
 
        git archive --prefix=tree/ -o "$S/tree.tar" vX.Y.Z
        tar -x -C "$S" -f "$S/tree.tar"
-       python3 -m build --no-isolation --outdir "$S/dist" "$S/tree"
+       python3 -m build --no-isolation --wheel --outdir "$S/dist" \
+           "$S/tree"
 
-   It needs python3-build and python3-hatchling. Check that
-   `$S/dist` has exactly `vrfdir-X.Y.Z.tar.gz` and
+   The wheel needs python3-build and python3-hatchling. Only the
+   wheel: the sdist would also be `vrfdir-X.Y.Z.tar.gz`, the name of
+   the archive. Check that `$S/dist` has exactly
+   `vrfdir-X.Y.Z.tar.gz`, `vrfdir-X.Y.Z-windows.zip` and
    `vrfdir-X.Y.Z-py3-none-any.whl`. Then create the release:
 
        gh release create vX.Y.Z --verify-tag --title "vrfdir vX.Y.Z" \
-           --notes-file "$S/notes.md" "$S/vrfdir" "$S/vrfdir-gui" \
+           --notes-file "$S/notes.md" \
            "$S/dist/vrfdir-X.Y.Z.tar.gz" \
+           "$S/dist/vrfdir-X.Y.Z-windows.zip" \
            "$S/dist/vrfdir-X.Y.Z-py3-none-any.whl"
 
    `--verify-tag` makes it fail when the tag has not been pushed. The
-   scripts are attached as release assets so that users can download
-   them directly. `vrfdir-gui` runs the `vrfdir` next to it, so the
-   user downloads both to the same directory. The wheel is for
-   `pipx install vrfdir-X.Y.Z-py3-none-any.whl`, which installs the
-   commands. Nothing is uploaded to PyPI.
+   tar.gz is for Linux, the BSDs and macOS, the zip for Windows, see
+   the installation in README.md. The wheel is for
+   `pipx install URL`. Nothing is uploaded to PyPI.
 5. Once `origin/main` and the tag are on the release commit, make the
    post-release commit, subject `vrfdir: mark version as X.Y.Z+git`:
    set both `VERSION`s to `X.Y.Z+git`, add `## [Unreleased]` back above
