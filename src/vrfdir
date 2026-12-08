@@ -63,7 +63,7 @@ CHECK_KINDS = ('full', 'partial')
 # The release of vrfdir, following Semantic Versioning. It has nothing to
 # do with MANIFEST_VERSION. '+git' marks a version which is not
 # released, see CHANGELOG.md.
-VERSION = '0.4.0'
+VERSION = '0.4.0+git'
 
 
 def version_string():
