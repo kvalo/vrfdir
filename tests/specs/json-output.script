@@ -51,7 +51,7 @@ run 0 -j info --machine-readable
 run 0 -j scan
 echo the keys of the environment, the values depend on the system
 "$SRCDIR/src/vrfdir" -j info --full | grep -o '"env":{[^}]*}' |
-    grep -o '"[a-z_]*":' | tr -d '":' | tr '\n' ' '
+    grep -o '"[a-z0-9_]*":' | tr -d '":' | tr '\n' ' '
 echo
 
 echo corruption and an edit, both keep the size

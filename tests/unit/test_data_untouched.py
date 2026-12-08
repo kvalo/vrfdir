@@ -14,11 +14,13 @@ import os
 from conftest import SRCDIR
 
 # Nothing which can copy, move or delete files by itself or run
-# another program. Every module vrfdir imports is listed.
-ALLOWED_IMPORTS = {'argparse', 'bisect', 'errno', 'fcntl', 'hashlib',
-                   'itertools', 'locale', 'logging', 'json', 'msvcrt', 'os',
-                   'platform', 're', 'shutil', 'signal', 'stat', 'sys', 'time',
-                   'unicodedata', '_thread'}
+# another program. Every module vrfdir imports is listed. ctypes could
+# call any function of Windows, test_ctypes_only_for_sha256 limits it
+# to bcrypt.dll.
+ALLOWED_IMPORTS = {'argparse', 'bisect', 'ctypes', 'errno', 'fcntl',
+                   'hashlib', 'itertools', 'locale', 'logging', 'json',
+                   'msvcrt', 'os', 'platform', 're', 'shutil', 'signal',
+                   'stat', 'sys', 'time', 'unicodedata', '_thread'}
 
 # functions of os which change a file, a directory or what is run
 OS_WRITERS = {
@@ -151,6 +153,28 @@ def test_only_known_modules_are_imported():
             imported.add(node.module.split('.')[0])
 
     assert imported <= ALLOWED_IMPORTS, sorted(imported - ALLOWED_IMPORTS)
+
+
+# ctypes loads only bcrypt.dll, for SHA-256 (WindowsSha256), and calls
+# only its functions of hashing, which write nothing
+def test_ctypes_only_for_sha256():
+    loaders = []
+    functions = set()
+    for node in ast.walk(parse()):
+        name = dotted(node) if isinstance(node, ast.Attribute) else None
+        if name and name.startswith('ctypes.') and name.split('.')[1] in (
+                'WinDLL', 'CDLL', 'OleDLL', 'PyDLL', 'windll', 'cdll',
+                'oledll', 'pydll', 'LibraryLoader'):
+            loaders.append(name)
+        if isinstance(node, ast.Call) and dotted(node.func) == \
+                'ctypes.WinDLL':
+            assert [a.value for a in node.args] == ['bcrypt']
+        if name and '.BCrypt' in name:
+            functions.add(name.split('.BCrypt')[1].split('.')[0])
+
+    assert loaders == ['ctypes.WinDLL']
+    assert functions == {'OpenAlgorithmProvider', 'CreateHash', 'HashData',
+                         'FinishHash', 'DestroyHash'}
 
 
 def test_only_known_places_write():

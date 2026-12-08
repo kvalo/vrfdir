@@ -10,6 +10,7 @@ Environment
   Name encoding
   Locale
   Case
+  SHA-256
   Filesystem
 same as info
 --- -f -m
@@ -21,6 +22,7 @@ env.os
 env.fs_encoding
 env.locale_encoding
 env.case_insensitive
+env.sha256
 env.filesystem
 --- -m only
 0

@@ -71,6 +71,13 @@ project adheres to [Semantic Versioning][semver].
 
 ### Changed
 
+- On Windows vrfdir calculates SHA-256 with the cryptography of
+  Windows (CNG), which uses the SHA instructions of the processor.
+  On an ARM computer `add` and `check` read about six times faster
+  than with the OpenSSL of Python, which does not use them there. The
+  environment of `vrfdir --version` and `vrfdir info --full` has the
+  new line `SHA-256`, what calculates it, `env.sha256` with
+  `--machine-readable`.
 - The letters of the files are the ones of git: `M` modified (a new
   size or a new modification time, before `S` and `T`), `D` deleted,
   `T` type change (not a regular file anymore, before `C`), `?`

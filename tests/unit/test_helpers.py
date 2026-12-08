@@ -247,7 +247,7 @@ def test_environment_info(vrfdir):
     info = vrfdir.environment_info()
     assert [key for (key, _, _) in info] == [
         'vrfdir', 'python', 'python_build', 'system', 'os', 'fs_encoding',
-        'locale_encoding', 'case_insensitive']
+        'locale_encoding', 'case_insensitive', 'sha256']
     values = {key: value for (key, _, value) in info}
     assert values['vrfdir'] == vrfdir.version_string()
     assert values['python'].startswith('%d.%d.%d ' % sys.version_info[:3])

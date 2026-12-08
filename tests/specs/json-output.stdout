@@ -32,7 +32,7 @@ vrfdir -j scan
 {"event":"summary","kind":"scanned","counts":{"files":3},"text":"3 files"}
 {"event":"end","exit":0}
 the keys of the environment, the values depend on the system
-env vrfdir python python_build system os fs_encoding locale_encoding case_insensitive filesystem 
+env vrfdir python python_build system os fs_encoding locale_encoding case_insensitive sha256 filesystem 
 corruption and an edit, both keep the size
 vrfdir -j status
 {"event":"file","code":"M","change":"time","name":"b"}

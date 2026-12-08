@@ -13,7 +13,13 @@ with code in this repository.
 vrfdir is a directory checksum verifier: a single-file Python 3 CLI
 (`src/vrfdir`, no `.py` extension). It uses only the standard
 library and hashes the files with `hashlib.file_digest()`, which
-needs Python 3.11 or later. Do not add third-party dependencies. The
+needs Python 3.11 or later. On Windows SHA-256 is calculated with
+CNG (`bcrypt.dll` through `ctypes`, `WindowsSha256`), as the OpenSSL
+of Python on Windows ARM does not use the SHA instructions of the CPU
+and is about 8 times slower; hashlib stays for MD5 and the other
+systems, and when bcrypt.dll cannot be loaded. `ctypes` may load only
+`bcrypt.dll` (`test_ctypes_only_for_sha256`). Do not add third-party
+dependencies. The
 checksums are the same as the `sha256sum` binary prints (`md5sum`
 for the old MD5 checksums), the tests use them to check that.
 

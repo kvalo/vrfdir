@@ -674,6 +674,10 @@ it is, with these differences:
 - A path longer than 260 characters works only if long paths are
   enabled in Windows. Otherwise `add` and `check` report the file as
   an error.
+- vrfdir calculates SHA-256 with the cryptography of Windows, which
+  uses the SHA instructions of the processor. The checksums are the
+  same as on the other systems. Python's own SHA-256 is several times
+  slower on an ARM computer.
 
 ### Moving a repository between systems
 

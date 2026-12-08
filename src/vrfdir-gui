@@ -1012,6 +1012,7 @@ ENVIRONMENT = {
     'fs_encoding': 'Name encoding',
     'locale_encoding': 'Locale',
     'case_insensitive': 'Case',
+    'sha256': 'SHA-256',
 }
 
 

@@ -21,8 +21,10 @@ import time
 import unicodedata
 import _thread
 
-# the lock of the repository, see RepoLock
+# the lock of the repository, see RepoLock, and SHA-256 of Windows, see
+# WindowsSha256
 if sys.platform == 'win32':
+    import ctypes
     import msvcrt
 else:
     import fcntl
@@ -210,6 +212,7 @@ def environment_info(directory=None):
          locale.getpreferredencoding(False)),
         ('case_insensitive', 'Case', 'insensitive' if CASE_INSENSITIVE
          else 'sensitive'),
+        ('sha256', 'SHA-256', sha256_implementation()),
     ]
 
     if directory is not None:
@@ -417,12 +420,118 @@ class FileChangedError(OSError):
     pass
 
 
+# SHA-256 of the cryptography of Windows (CNG, bcrypt.dll). The
+# OpenSSL which Python has on Windows ARM does not use the SHA
+# instructions of the CPU and is many times slower, CNG uses them on
+# every CPU. It gives the same checksums as hashlib. The functions of
+# bcrypt.dll are loaded at the first use, and when they cannot be,
+# vrfdir uses hashlib.
+class WindowsSha256:
+
+    # (bcrypt.dll, the handle of its SHA-256) or False when it is not
+    # available, None before the first use
+    cng = None
+
+    @classmethod
+    def load(cls):
+        if cls.cng is None:
+            try:
+                cls.cng = cls.open_provider()
+                logger.debug('SHA-256 by the cryptography of Windows')
+            except OSError as e:
+                logger.debug('no SHA-256 of Windows, using hashlib: %s' %
+                             error_reason(e))
+                cls.cng = False
+
+        return cls.cng
+
+    @staticmethod
+    def open_provider():
+        bcrypt = ctypes.WinDLL('bcrypt')
+        handle = ctypes.c_void_p
+        ulong = ctypes.c_ulong
+        bcrypt.BCryptOpenAlgorithmProvider.argtypes = [
+            ctypes.POINTER(handle), ctypes.c_wchar_p, ctypes.c_wchar_p, ulong]
+        bcrypt.BCryptCreateHash.argtypes = [
+            handle, ctypes.POINTER(handle), ctypes.c_void_p, ulong,
+            ctypes.c_void_p, ulong, ulong]
+        bcrypt.BCryptHashData.argtypes = [handle, ctypes.c_void_p, ulong,
+                                          ulong]
+        bcrypt.BCryptFinishHash.argtypes = [handle, ctypes.c_void_p, ulong,
+                                            ulong]
+        bcrypt.BCryptDestroyHash.argtypes = [handle]
+        for function in ('BCryptOpenAlgorithmProvider', 'BCryptCreateHash',
+                         'BCryptHashData', 'BCryptFinishHash',
+                         'BCryptDestroyHash'):
+            getattr(bcrypt, function).restype = ctypes.c_long  # NTSTATUS
+
+        provider = handle()
+        WindowsSha256.check(bcrypt.BCryptOpenAlgorithmProvider(
+            ctypes.byref(provider), 'SHA256', None, 0))
+
+        return (bcrypt, provider)
+
+    # an NTSTATUS which is not 0 (success) as an OSError, which the
+    # callers handle like an error of the read
+    @staticmethod
+    def check(status):
+        if status != 0:
+            raise OSError(errno.EIO, 'Windows cannot calculate SHA-256 '
+                          '(NTSTATUS 0x%08X)' % (status & 0xffffffff))
+
+    def __init__(self, cng):
+        (self.bcrypt, provider) = cng
+        self.handle = None
+        handle = ctypes.c_void_p()
+        self.check(self.bcrypt.BCryptCreateHash(
+            provider, ctypes.byref(handle), None, 0, None, 0, 0))
+        self.handle = handle
+
+    def __del__(self):
+        if self.handle is not None:
+            self.bcrypt.BCryptDestroyHash(self.handle)
+
+    # data is writable, as file_digest() gives it: the memoryview of its
+    # buffer, which ctypes passes without a copy
+    def update(self, data):
+        size = len(data)
+        buf = (ctypes.c_char * size).from_buffer(data)
+        self.check(self.bcrypt.BCryptHashData(self.handle, buf, size, 0))
+
+    def hexdigest(self):
+        digest = (ctypes.c_char * 32)()
+        self.check(self.bcrypt.BCryptFinishHash(self.handle, digest, 32, 0))
+        return digest.raw.hex()
+
+
+# What calculates SHA-256, for a bug report: Windows CNG, or hashlib
+# with OpenSSL or with the code of Python itself (HACL*) when Python
+# has no OpenSSL
+def sha256_implementation():
+    h = new_hash('sha256')
+    if isinstance(h, WindowsSha256):
+        return 'Windows CNG'
+
+    return 'hashlib (%s)' % ('OpenSSL' if type(h).__module__ == '_hashlib'
+                             else 'HACL*')
+
+
+# A new hash of hashlib, or of Windows for SHA-256 on Windows
+def new_hash(algorithm):
+    if algorithm == 'sha256' and sys.platform == 'win32':
+        cng = WindowsSha256.load()
+        if cng:
+            return WindowsSha256(cng)
+
+    return hashlib.new(algorithm)
+
+
 # The checksums of several algorithms from one read of a file, for
 # hashlib.file_digest(), which feeds the data to update().
 class Digests:
 
     def __init__(self, *algorithms):
-        self.hashes = [hashlib.new(algorithm) for algorithm in algorithms]
+        self.hashes = [new_hash(algorithm) for algorithm in algorithms]
 
     def update(self, data):
         for h in self.hashes:
@@ -4318,15 +4427,17 @@ With --full the output ends with an Environment section, for bug
 reports: the version of vrfdir, Python (and the compiler which built
 it), the system and the name of the distribution or the version of
 the operating system, the encoding of the file names and of the
-locale, whether the names are case sensitive and the type of the
-filesystem of the repository (only Linux knows it, 'unknown' on the
-other systems). It has nothing about the user, the host, the
-directory or the files. 'vrfdir --version' prints the same section
-without the filesystem and without a repository, for when the
-repository is the problem. With --machine-readable these are the
-last lines, as env.vrfdir, env.python, env.python_build, env.system,
-env.os, env.fs_encoding, env.locale_encoding, env.case_insensitive
-and env.filesystem.
+locale, whether the names are case sensitive, what calculates SHA-256
+(Windows CNG on Windows, otherwise hashlib of Python with OpenSSL, or
+HACL* when Python has no OpenSSL) and the type of the filesystem of
+the repository (only Linux knows it, 'unknown' on the other systems).
+It has nothing about the user, the host, the directory or the files.
+'vrfdir --version' prints the same section without the filesystem and
+without a repository, for when the repository is the problem. With
+--machine-readable these are the last lines, as env.vrfdir,
+env.python, env.python_build, env.system, env.os, env.fs_encoding,
+env.locale_encoding, env.case_insensitive, env.sha256 and
+env.filesystem.
 
 It works on a read-only filesystem (a disk mounted read-only, a
 snapshot, an optical disc) and changes nothing.
