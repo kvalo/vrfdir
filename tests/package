@@ -54,39 +54,9 @@ for command in vrfdir vrfdir-gui; do
     [ -f "$bin/$command$exe" ] || fail "no $command$exe in $bin"
 done
 
-# the installed vrfdir.py is the same file as src/vrfdir, so the hash
-# in a +git version is the same too
-installed=$("$bin/vrfdir$exe" --version | head -n 1)
-source=$("$PYTHON" "$SRCDIR/src/vrfdir" --version | head -n 1)
-echo "$installed"
-[ "$installed" = "$source" ] || fail "installed '$installed', not '$source'"
-
-mkdir "$workdir/data"
-cd "$workdir/data"
-printf 'hello\n' > file
-"$bin/vrfdir$exe" init
-"$bin/vrfdir$exe" add .
-"$bin/vrfdir$exe" check
-
-# corruption keeps the time, check finds it and exits with 2
-touch -r file "$workdir/time"
-printf 'xxxxx\n' > file
-touch -r "$workdir/time" file
-status=0
-"$bin/vrfdir$exe" check || status=$?
-[ "$status" = 2 ] || fail "check of a corrupt file exited with $status"
-
-if "$bin/python" -c 'import PySide6.QtWidgets' 2>/dev/null; then
-    # vrfdir-gui runs the vrfdir.py next to it
-    QT_QPA_PLATFORM=offscreen "$bin/python" -c '
-import os
-import vrfdir_gui
-print("vrfdir-gui runs", vrfdir_gui.VRFDIR)
-assert os.path.basename(vrfdir_gui.VRFDIR) == "vrfdir.py"
-assert os.path.isfile(vrfdir_gui.VRFDIR)
-'
-else
-    echo "package: no PySide6, vrfdir-gui not tested"
-fi
+# the installed vrfdir_gui.py, found without importing PySide6
+gui=$("$bin/python" -c 'import importlib.util
+print(importlib.util.find_spec("vrfdir_gui").origin)')
+"$SRCDIR/tests/smoke-install" "$bin/python" "$gui" "$bin/vrfdir$exe"
 
 echo "package: ok"

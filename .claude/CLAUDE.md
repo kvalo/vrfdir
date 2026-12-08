@@ -75,6 +75,13 @@ pip; CI may use pip.
   Linux, `windows-latest` and `windows-11-arm` (which has a launcher
   of its own for the `.exe`) in both workflows. Not run by
   `tools/specs`
+- Test the release archives: `tests/archive` builds them with
+  `tools/dist HEAD`, extracts the one of the system (the zip on
+  Windows) and runs it, on Windows also with `pythonw` as a
+  double-click on `vrfdir-gui.pyw` does. The `archive` job of CI runs
+  it on the same systems as `package`. Both call
+  `tests/smoke-install`, the test of an installed vrfdir and
+  vrfdir-gui. Not run by `tools/specs`
 - Lint: `tools/lint` runs flake8 (config in `.flake8`), shellcheck, mdl
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
@@ -88,8 +95,8 @@ pip; CI may use pip.
   `tools/unit-tests`, `lint` with `tools/lint`, `readonly-mount`),
   FreeBSD and Windows `windows-latest` (in the Git Bash of Git for Windows,
   which runs `tools/specs -t long-paths` again with the long paths
-  disabled), and `package` on Linux, `windows-latest` and
-  `windows-11-arm`. It cancels the run of the push before it.
+  disabled), and `archive` and `package` on Linux, `windows-latest`
+  and `windows-11-arm`. It cancels the run of the push before it.
 - CI `full` (`full.yml`): every job. Also macOS, OpenBSD, NetBSD,
   `windows-11-arm` (slow), `tools/specs` and `tools/unit-tests` on
   Python 3.11 to 3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read

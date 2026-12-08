@@ -1,0 +1,66 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Test the archives of a release: build them from HEAD with tools/dist,
+# extract the one of this system as a user does, the zip on Windows and
+# the tar.gz elsewhere, and run the extracted vrfdir and vrfdir-gui
+# with tests/smoke-install. On Windows also run vrfdir with pythonw,
+# as vrfdir-gui.pyw does when it is opened with a double-click. Run by
+# CI, not by tools/specs.
+#
+# Usage: tests/archive
+
+set -eu
+
+SRCDIR=$(cd "$(dirname "$0")/.." && pwd)
+PYTHON=${PYTHON:-python3}
+
+workdir=$(mktemp -d)
+
+# shellcheck disable=SC2317 # called by the trap
+cleanup() {
+    cd /
+    rm -rf "$workdir"
+}
+trap cleanup EXIT
+
+fail() {
+    echo "archive: $*" >&2
+    exit 1
+}
+
+"$PYTHON" "$SRCDIR/tools/dist" HEAD "$workdir/dist"
+mkdir "$workdir/extracted"
+
+case $(uname -s) in
+    MINGW*|MSYS*)
+        "$PYTHON" -m zipfile -e "$workdir"/dist/vrfdir-*-windows.zip \
+            "$workdir/extracted"
+        top=$(echo "$workdir"/extracted/vrfdir-*)
+        "$SRCDIR/tests/smoke-install" "$PYTHON" "$top/vrfdir-gui.pyw" \
+            "$PYTHON" "$top/vrfdir.py"
+
+        # A double-click on vrfdir-gui.pyw runs it with pythonw, and
+        # the window runs vrfdir with the same Python, which then has
+        # no console but the pipes of the window.
+        pythonw=$("$PYTHON" -c 'import os, sys
+print(os.path.join(os.path.dirname(sys.executable), "pythonw.exe"))')
+        installed=$("$pythonw" "$top/vrfdir.py" --version | head -n 1)
+        source=$("$PYTHON" "$SRCDIR/src/vrfdir" --version | head -n 1)
+        echo "pythonw: $installed"
+        [ "$installed" = "$source" ] ||
+            fail "pythonw printed '$installed', not '$source'"
+        ;;
+    *)
+        tar -x -z -f "$workdir"/dist/vrfdir-*.tar.gz -C "$workdir/extracted"
+        top=$(echo "$workdir"/extracted/vrfdir-*)
+        for script in vrfdir vrfdir-gui; do
+            [ -x "$top/$script" ] || fail "$script is not executable"
+        done
+        "$SRCDIR/tests/smoke-install" "$PYTHON" "$top/vrfdir-gui" \
+            "$top/vrfdir"
+        ;;
+esac
+
+echo "archive: ok"

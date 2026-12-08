@@ -1,0 +1,76 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The test of an installed vrfdir, which tests/package and
+# tests/archive run after they have installed or extracted it:
+#
+# - its --version is the one of src/vrfdir, also the hash of a +git
+#   version, so the file is the same
+# - init, add and check work, and check finds a corrupt file (exit 2)
+# - with PySide6, vrfdir-gui runs the vrfdir next to it
+#
+# Usage: tests/smoke-install PYTHON GUI COMMAND...
+#
+# COMMAND... runs the installed vrfdir, GUI is the file of the
+# installed vrfdir-gui and PYTHON the Python which runs it.
+
+set -eu
+
+SRCDIR=$(cd "$(dirname "$0")/.." && pwd)
+python=$1
+gui=$2
+shift 2
+
+workdir=$(mktemp -d)
+
+# shellcheck disable=SC2317 # called by the trap
+cleanup() {
+    cd /
+    rm -rf "$workdir"
+}
+trap cleanup EXIT
+
+fail() {
+    echo "smoke-install: $*" >&2
+    exit 1
+}
+
+installed=$("$@" --version | head -n 1)
+source=$("$python" "$SRCDIR/src/vrfdir" --version | head -n 1)
+echo "$installed"
+[ "$installed" = "$source" ] || fail "installed '$installed', not '$source'"
+
+mkdir "$workdir/data"
+cd "$workdir/data"
+printf 'hello\n' > file
+"$@" init
+"$@" add .
+"$@" check
+
+# corruption keeps the time, check finds it and exits with 2
+touch -r file "$workdir/time"
+printf 'xxxxx\n' > file
+touch -r "$workdir/time" file
+status=0
+"$@" check || status=$?
+[ "$status" = 2 ] || fail "check of a corrupt file exited with $status"
+
+if "$python" -c 'import PySide6.QtWidgets' 2>/dev/null; then
+    # vrfdir-gui runs the vrfdir (or vrfdir.py) next to it
+    QT_QPA_PLATFORM=offscreen PYTHONDONTWRITEBYTECODE=1 "$python" -c '
+import os
+import runpy
+import sys
+
+gui = os.path.abspath(sys.argv[1])
+vrfdir = runpy.run_path(gui, run_name="vrfdir_gui")["VRFDIR"]
+print("vrfdir-gui runs", vrfdir)
+assert os.path.dirname(vrfdir) == os.path.dirname(gui), vrfdir
+assert os.path.isfile(vrfdir), vrfdir
+' "$gui"
+else
+    echo "smoke-install: no PySide6, vrfdir-gui not tested"
+fi
+
+echo "smoke-install: ok"
