@@ -5,15 +5,19 @@
 # Build the archives of a release from a git ref: vrfdir-X.Y.Z.tar.gz
 # for Linux, the BSDs and macOS and vrfdir-X.Y.Z-windows.zip for
 # Windows. The files are read from the ref, not from the working tree,
-# so the archives have exactly what the tag has, and they are the same
-# bytes every time they are built from the same ref.
+# so the archives have exactly what the tag has. README.md, the manual
+# and the changelog are also in them as HTML, made with pandoc. The
+# archives are the same bytes every time they are built from the same
+# ref with the same version of pandoc.
 #
 # Usage: tools/dist REF OUTDIR
 
 import argparse
 import gzip
 import io
+import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -38,6 +42,14 @@ FILES = [
      'LICENSES/GPL-3.0-or-later.txt', False),
 ]
 
+# the documents which are in the archives also as HTML, next to the
+# Markdown, with the same name and .html
+DOCUMENTS = ['README.md', 'doc/MANUAL.md', 'doc/CHANGELOG.md']
+
+# a link to a file of the repository which is not in the archives goes
+# to it on GitHub, in the commit of the archives
+GITHUB = 'https://github.com/kvalo/vrfdir/blob/%s/%s'
+
 
 def git(*args):
     return subprocess.run(['git', '-C', SRCDIR] + list(args), check=True,
@@ -57,18 +69,92 @@ def version_of(script):
     return versions[0].decode('ascii')
 
 
-def build_tar(path, top, contents, mtime):
+def html_name(document):
+    return document[:-len('.md')] + '.html'
+
+
+# The target of a link in the HTML of document: the other documents are
+# their HTML, a file of the archives stays, and any other file of the
+# repository is on GitHub.
+def link_target(target, document, commit):
+    if re.match(r'[a-z]+:', target) or target.startswith('#'):
+        return target
+
+    path, hash_, fragment = target.partition('#')
+    resolved = posixpath.normpath(
+        posixpath.join(posixpath.dirname(document), path))
+    up = '../' * document.count('/')
+
+    if resolved in DOCUMENTS:
+        return up + html_name(resolved) + hash_ + fragment
+    if resolved in [name for _, name, _, _ in FILES]:
+        return target
+
+    return GITHUB % (commit, resolved) + hash_ + fragment
+
+
+def rewrite_links(node, document, commit):
+    if isinstance(node, list):
+        for child in node:
+            rewrite_links(child, document, commit)
+    elif isinstance(node, dict):
+        if node.get('t') == 'Link':
+            node['c'][2][0] = link_target(node['c'][2][0], document, commit)
+        for child in node.values():
+            rewrite_links(child, document, commit)
+
+
+def pandoc(args, data):
+    try:
+        return subprocess.run(['pandoc'] + args, input=data, check=True,
+                              stdout=subprocess.PIPE).stdout
+    except FileNotFoundError:
+        sys.exit('dist: pandoc not found, install pandoc')
+
+
+# The HTML of a document. The documents are written for GitHub, so they
+# are read as GitHub Flavored Markdown, which has the tables and the
+# ids of the headings of GitHub, so the links to them work in both. The
+# first heading is the title of the page. Without the stylesheet of
+# pandoc, the browser shows the page in its own style.
+def to_html(markdown, document, commit):
+    tree = json.loads(pandoc(['-f', 'gfm', '-t', 'json'], markdown))
+    rewrite_links(tree['blocks'], document, commit)
+
+    return pandoc(['-f', 'json', '-t', 'html5', '--standalone',
+                   '--shift-heading-level-by=-1', '-M', 'lang=en',
+                   '-M', 'document-css=false'],
+                  json.dumps(tree).encode('utf-8'))
+
+
+# the files of the archives: the name in the archive of POSIX systems
+# and in the one of Windows, the content and whether it is a program
+def members(ref):
+    contents = read_files(ref)
+    commit = git('rev-parse', '%s^{commit}' % ref).decode('ascii').strip()
+
+    result = [(posix, windows, contents[source], program)
+              for source, posix, windows, program in FILES]
+    for document in DOCUMENTS:
+        html = to_html(contents[document], document, commit)
+        result.append((html_name(document), html_name(document), html,
+                       False))
+
+    return contents, result
+
+
+def build_tar(path, top, files, mtime):
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode='w',
                       format=tarfile.PAX_FORMAT) as tar:
-        for source, name, _, program in sorted(FILES, key=lambda f: f[1]):
+        for name, _, content, program in sorted(files, key=lambda f: f[0]):
             info = tarfile.TarInfo('%s/%s' % (top, name))
-            info.size = len(contents[source])
+            info.size = len(content)
             info.mtime = mtime
             info.mode = 0o755 if program else 0o644
             info.uid = info.gid = 0
             info.uname = info.gname = ''
-            tar.addfile(info, io.BytesIO(contents[source]))
+            tar.addfile(info, io.BytesIO(content))
 
     # no name and a fixed time in the gzip header
     with open(path, 'wb') as f:
@@ -77,21 +163,21 @@ def build_tar(path, top, contents, mtime):
             gz.write(data.getvalue())
 
 
-def build_zip(path, top, contents, mtime):
+def build_zip(path, top, files, mtime):
     # a zip has the local time of DOS, which cannot be before 1980
     date_time = max(tuple(time.gmtime(mtime))[:6], (1980, 1, 1, 0, 0, 0))
 
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
-        for source, _, name, program in sorted(FILES, key=lambda f: f[2]):
+        for _, name, content, program in sorted(files, key=lambda f: f[1]):
             info = zipfile.ZipInfo('%s/%s' % (top, name), date_time)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.create_system = 3  # Unix, so that the mode is kept
             info.external_attr = (0o100755 if program else 0o100644) << 16
-            z.writestr(info, contents[source])
+            z.writestr(info, content)
 
 
 def build(ref, outdir):
-    contents = read_files(ref)
+    contents, files = members(ref)
     version = version_of(contents['src/vrfdir'])
     mtime = int(git('log', '-1', '--format=%ct', ref))
     top = 'vrfdir-%s' % version
@@ -99,8 +185,8 @@ def build(ref, outdir):
     os.makedirs(outdir, exist_ok=True)
     tar = os.path.join(outdir, '%s.tar.gz' % top)
     zip_ = os.path.join(outdir, '%s-windows.zip' % top)
-    build_tar(tar, top, contents, mtime)
-    build_zip(zip_, top, contents, mtime)
+    build_tar(tar, top, files, mtime)
+    build_zip(zip_, top, files, mtime)
 
     return tar, zip_
 
@@ -115,9 +201,9 @@ def main():
 
     try:
         paths = build(args.ref, args.outdir)
-    except subprocess.CalledProcessError:
-        sys.exit('dist: git failed, is %s a ref of this repository?'
-                 % args.ref)
+    except subprocess.CalledProcessError as e:
+        sys.exit('dist: %s failed, is %s a ref of this repository?'
+                 % (e.cmd[0], args.ref))
 
     for path in paths:
         print(path)

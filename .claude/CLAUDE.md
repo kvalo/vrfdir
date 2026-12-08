@@ -59,8 +59,13 @@ pip; CI may use pip.
   `vrfdir-X.Y.Z.tar.gz` (`vrfdir`, `vrfdir-gui`) and
   `vrfdir-X.Y.Z-windows.zip` (`vrfdir.py`, `vrfdir-gui.pyw`), with
   README.md, the manual, the changelog and the license, from the files
-  of a git ref, the same bytes every time. They are the main way to
-  install vrfdir, `tests/unit/test_dist.py` tests them
+  of a git ref, the same bytes every time with the same pandoc. The
+  README, the manual and the changelog are also converted to HTML with
+  pandoc (`README.html`, `doc/MANUAL.html`, `doc/CHANGELOG.html`),
+  with the heading ids of GitHub, the links between them to the HTML
+  and the links to other files of the repository to GitHub. They are
+  the main way to install vrfdir, `tests/unit/test_dist.py` tests them
+  and is skipped without pandoc
 - Package: `pyproject.toml` (hatchling) builds a wheel which has
   `src/vrfdir` as `vrfdir.py` and `src/vrfdir-gui` as `vrfdir_gui.py`,
   with the entry points `vrfdir` and `vrfdir-gui`, and the version from
@@ -389,9 +394,9 @@ disagree, one of them has a bug.
 the commands are used together. A change which the user sees, in a
 command or in the window, updates it in the same commit too.
 `README.md` has only the requirements, the installation and a short
-example, the details go to the manual. Keep the manual plain
-CommonMark (no raw HTML beyond the SPDX comment), so that pandoc can
-convert it to HTML.
+example, the details go to the manual. Keep the manual GitHub
+Flavored Markdown (no raw HTML beyond the SPDX comment), which
+`tools/dist` converts to HTML with `pandoc -f gfm`.
 
 ## Error messages
 

@@ -63,7 +63,8 @@ project adheres to [Semantic Versioning][semver].
 - Archives of the release to download and extract:
   `vrfdir-X.Y.Z.tar.gz` for Linux, the BSDs and macOS, and
   `vrfdir-X.Y.Z-windows.zip` for Windows, where `vrfdir.py` runs with
-  `py` and a double-click on `vrfdir-gui.pyw` opens the window.
+  `py` and a double-click on `vrfdir-gui.pyw` opens the window. They
+  have the README, the manual and the changelog also as HTML.
 - A Python package: `pipx install .` or `pip install .` installs the
   `vrfdir` and `vrfdir-gui` commands, `vrfdir.exe` and
   `vrfdir-gui.exe` on Windows. `.[gui]` also installs PySide6.

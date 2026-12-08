@@ -35,9 +35,10 @@ Download the archive of the latest release from the
 - `vrfdir-X.Y.Z-windows.zip` for Windows
 
 Both have `vrfdir`, `vrfdir-gui`, this README, the
-[manual](doc/MANUAL.md) and the license. Keep `vrfdir` and
-`vrfdir-gui` in the same directory: the window runs the `vrfdir`
-next to it.
+[manual](doc/MANUAL.md), the changelog and the license. The README,
+the manual and the changelog are there also as HTML, `README.html`
+opens in a web browser. Keep `vrfdir` and `vrfdir-gui` in the same
+directory: the window runs the `vrfdir` next to it.
 
 ### Linux, the BSDs and macOS
 
@@ -170,6 +171,7 @@ Everything in [Requirements](#requirements) above, and in addition:
 | `python3-pytest`      | `tools/unit-tests`, the unit tests                   |
 | `python3-coverage`    | `tools/coverage`                               |
 | `python3-build`, `python3-hatchling` | `tests/package --no-isolation`, the test of the Python package |
+| `pandoc`              | `tools/dist`, the HTML of the release archives, and its unit tests, which are skipped without it |
 | `python3-pyside6.qtwidgets` | `vrfdir-gui` and its tests in `tools/unit-tests`, which are skipped without it |
 
 `cmdspecs` is not part of this repository. `./tests/benchmark`
