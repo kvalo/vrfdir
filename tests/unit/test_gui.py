@@ -2469,6 +2469,24 @@ def test_script(gui, monkeypatch, capsys):
     assert capsys.readouterr().out.startswith('usage: vrfdir-gui ')
 
 
+# the window runs the vrfdir next to it, in the source tree and when
+# installed from the package, where both are modules and there is no
+# file 'vrfdir'. The script itself is run without it, so that the
+# coverage sees the line; tests/package tests a real installation.
+def test_vrfdir_next_to_the_gui(gui, monkeypatch):
+    assert gui.VRFDIR == VRFDIR
+
+    isfile = os.path.isfile
+    monkeypatch.setattr('os.path.isfile',
+                        lambda path: path != VRFDIR and isfile(path))
+    monkeypatch.setattr('sys.dont_write_bytecode', True)
+
+    module = runpy.run_path(os.path.join(SRCDIR, 'src', 'vrfdir-gui'),
+                            run_name='vrfdir_gui')
+
+    assert module['VRFDIR'] == os.path.join(SRCDIR, 'src', 'vrfdir.py')
+
+
 @pytest.mark.parametrize('path', [
     '/a/b', '/a b/c%d', '/a&b', '/\u00e4\u00f6/\u20ac', '/a\nb',
     pytest.param('/x\udcff\udcfe',

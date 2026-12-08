@@ -32,7 +32,12 @@ from PySide6.QtWidgets import (
     QSpinBox, QSplitter, QStyle, QTableView, QTabWidget, QToolBar,
     QToolButton, QVBoxLayout, QWidget)
 
+# The vrfdir which the window runs is next to this file: 'vrfdir' in the
+# source tree, 'vrfdir.py' when installed from the package, which has
+# both scripts as modules (pyproject.toml).
 VRFDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vrfdir')
+if not os.path.isfile(VRFDIR):
+    VRFDIR += '.py'
 
 # The release of vrfdir-gui, the same as VERSION of vrfdir, they are
 # released together.
