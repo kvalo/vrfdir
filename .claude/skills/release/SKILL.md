@@ -84,11 +84,14 @@ user of the other steps.
        python3 -m build --no-isolation --wheel --outdir "$S/dist" \
            "$S/tree"
 
-   The wheel needs python3-build and python3-hatchling. Only the
-   wheel: the sdist would also be `vrfdir-X.Y.Z.tar.gz`, the name of
-   the archive. Check that `$S/dist` has exactly
-   `vrfdir-X.Y.Z.tar.gz`, `vrfdir-X.Y.Z-windows.zip` and
-   `vrfdir-X.Y.Z-py3-none-any.whl`. Then create the release:
+   The archives need pandoc for their HTML, the wheel needs
+   python3-build and python3-hatchling. Only the wheel: the sdist
+   would also be `vrfdir-X.Y.Z.tar.gz`, the name of the archive.
+   Check that `$S/dist` has exactly `vrfdir-X.Y.Z.tar.gz`,
+   `vrfdir-X.Y.Z-windows.zip` and `vrfdir-X.Y.Z-py3-none-any.whl`,
+   and that both archives have `README.html`, `doc/MANUAL.html` and
+   `doc/CHANGELOG.html` (`tar tzf`, `unzip -l`). Then create the
+   release:
 
        gh release create vX.Y.Z --verify-tag --title "vrfdir vX.Y.Z" \
            --notes-file "$S/notes.md" \
