@@ -92,9 +92,9 @@ pip; CI may use pip.
   `# pragma: no cover` with a comment of why is only the last
   resort.
   `COVERAGE_PIP` pins one version of coverage for every job
-- PySide6 on CI: `PYSIDE_PIP` (pip) on the `test` job, macOS and
-  `windows-latest`, `python3-pyside6.qtwidgets` (apt) on Debian
-  trixie. The other jobs skip the tests of `vrfdir-gui`. A change
+- PySide6 on CI: `PYSIDE_PIP` (pip) on the `test` job, `test-arm`,
+  macOS and both Windows runners, `python3-pyside6.qtwidgets` (apt) on
+  Debian trixie. The other jobs skip the tests of `vrfdir-gui`. A change
   of `vrfdir-gui` needs `full` for macOS and Windows
 
 There is no build step. The scripts have no file extensions to glob on,
