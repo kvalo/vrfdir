@@ -9,7 +9,10 @@
 # as vrfdir-gui.pyw does when it is opened with a double-click. Run by
 # CI, not by tools/specs.
 #
-# Usage: tests/archive
+# Usage: tests/archive [DIR]
+#
+# With DIR it tests the archives in DIR, which tools/dist built
+# before, CI builds them once on Linux, which has pandoc.
 
 set -eu
 
@@ -30,12 +33,17 @@ fail() {
     exit 1
 }
 
-"$PYTHON" "$SRCDIR/tools/dist" HEAD "$workdir/dist"
+if [ $# -gt 0 ]; then
+    dist=$1
+else
+    dist="$workdir/dist"
+    "$PYTHON" "$SRCDIR/tools/dist" HEAD "$dist"
+fi
 mkdir "$workdir/extracted"
 
 case $(uname -s) in
     MINGW*|MSYS*)
-        "$PYTHON" -m zipfile -e "$workdir"/dist/vrfdir-*-windows.zip \
+        "$PYTHON" -m zipfile -e "$dist"/vrfdir-*-windows.zip \
             "$workdir/extracted"
         top=$(echo "$workdir"/extracted/vrfdir-*)
         "$SRCDIR/tests/smoke-install" "$PYTHON" "$top/vrfdir-gui.pyw" \
@@ -53,7 +61,7 @@ print(os.path.join(os.path.dirname(sys.executable), "pythonw.exe"))')
             fail "pythonw printed '$installed', not '$source'"
         ;;
     *)
-        tar -x -z -f "$workdir"/dist/vrfdir-*.tar.gz -C "$workdir/extracted"
+        tar -x -z -f "$dist"/vrfdir-*.tar.gz -C "$workdir/extracted"
         top=$(echo "$workdir"/extracted/vrfdir-*)
         for script in vrfdir vrfdir-gui; do
             [ -x "$top/$script" ] || fail "$script is not executable"

@@ -53,11 +53,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install pytest
-        # and the libraries which Qt needs for vrfdir-gui
+        # and the libraries which Qt needs for vrfdir-gui, and pandoc
+        # for the tests of tools/dist
         run: |
           sudo apt-get update
           sudo apt-get install -y python3-pytest libegl1 libgl1 \
-            libxkbcommon0 libfontconfig1 libdbus-1-3
+            libxkbcommon0 libfontconfig1 libdbus-1-3 pandoc
       - name: Install cmdspecs, coverage and PySide6
         # The system Python is externally managed, so use a venv. It
         # sees the apt package of pytest for tools/unit-tests.
@@ -571,10 +572,31 @@ jobs:
       - name: Build, install and test the package
         run: tests/package
 
+  archive-build:
+    # The archives of a release are built on Linux, which has pandoc
+    # for their HTML, as the release does. The archive job tests them
+    # on every system.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install pandoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pandoc
+      - name: Build the archives
+        run: tools/dist HEAD dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: archives
+          path: dist/
+          if-no-files-found: error
+
   archive:
     # The archives of a release, extracted and run as a user does: the
     # tar.gz on Linux, the zip with vrfdir.py and vrfdir-gui.pyw on
     # Windows, also with pythonw as a double-click runs the GUI.
+    needs: archive-build
     strategy:
       fail-fast: false
       matrix:
@@ -600,8 +622,12 @@ jobs:
       - name: Install PySide6
         # for the test of vrfdir-gui
         run: pip install "$PYSIDE_PIP"
-      - name: Build, extract and test the archive
-        run: tests/archive
+      - uses: actions/download-artifact@v8
+        with:
+          name: archives
+          path: ${{ runner.temp }}/archives
+      - name: Extract and test the archive
+        run: tests/archive "$RUNNER_TEMP/archives"
 
   coverage:
     # The report of one system misses the lines of the others, the

@@ -75,11 +75,14 @@ pip; CI may use pip.
   Linux, `windows-latest` and `windows-11-arm` (which has a launcher
   of its own for the `.exe`) in both workflows. Not run by
   `tools/specs`
-- Test the release archives: `tests/archive` builds them with
-  `tools/dist HEAD`, extracts the one of the system (the zip on
-  Windows) and runs it, on Windows also with `pythonw` as a
-  double-click on `vrfdir-gui.pyw` does. The `archive` job of CI runs
-  it on the same systems as `package`. Both call
+- Test the release archives: `tests/archive [DIR]` builds them with
+  `tools/dist HEAD` (or takes them from DIR), extracts the one of the
+  system (the zip on Windows) and runs it, on Windows also with
+  `pythonw` as a double-click on `vrfdir-gui.pyw` does. CI builds
+  them once in the `archive-build` job on Linux, which has pandoc,
+  and the `archive` job tests that build on the same systems as
+  `package`. The `test` job has pandoc for the unit tests of
+  `tools/dist`, the other jobs skip them. Both call
   `tests/smoke-install`, the test of an installed vrfdir and
   vrfdir-gui. Not run by `tools/specs`
 - Lint: `tools/lint` runs flake8 (config in `.flake8`), shellcheck, mdl
