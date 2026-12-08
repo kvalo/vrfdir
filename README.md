@@ -123,6 +123,7 @@ Everything in [Requirements](#requirements) above, and in addition:
 | `reuse`               | `tools/lint`, optional, checks the license headers |
 | `python3-pytest`      | `tools/unit-tests`, the unit tests                   |
 | `python3-coverage`    | `tools/coverage`                               |
+| `python3-build`, `python3-hatchling` | `tests/package --no-isolation`, the test of the Python package |
 | `python3-pyside6.qtwidgets` | `vrfdir-gui` and its tests in `tools/unit-tests`, which are skipped without it |
 
 `cmdspecs` is not part of this repository. `./tests/benchmark`

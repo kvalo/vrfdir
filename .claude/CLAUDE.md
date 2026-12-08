@@ -61,7 +61,14 @@ pip; CI may use pip.
   `VERSION` of `src/vrfdir`. Build it locally with
   `pip wheel --no-build-isolation --no-deps -w DIR .` (needs
   python3-hatchling), never with build isolation, which downloads
-  hatchling. The `package` job of CI builds and installs it
+  hatchling.
+- Test the package: `tests/package [OPTIONS OF python -m build]`
+  builds the sdist and the wheel from it, installs the wheel in a new
+  venv and runs the installed commands (with python3-build:
+  `tests/package --no-isolation`). The `package` job of CI runs it on
+  Linux, `windows-latest` and `windows-11-arm` (which has a launcher
+  of its own for the `.exe`) in both workflows. Not run by
+  `tools/specs`
 - Lint: `tools/lint` runs flake8 (config in `.flake8`), shellcheck, mdl
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
@@ -75,7 +82,8 @@ pip; CI may use pip.
   `tools/unit-tests`, `lint` with `tools/lint`, `readonly-mount`),
   FreeBSD and Windows `windows-latest` (in the Git Bash of Git for Windows,
   which runs `tools/specs -t long-paths` again with the long paths
-  disabled). It cancels the run of the push before it.
+  disabled), and `package` on Linux, `windows-latest` and
+  `windows-11-arm`. It cancels the run of the push before it.
 - CI `full` (`full.yml`): every job. Also macOS, OpenBSD, NetBSD,
   `windows-11-arm` (slow), `tools/specs` and `tools/unit-tests` on
   Python 3.11 to 3.15, on Ubuntu 26.04 (its uutils `sha256sum` cannot read

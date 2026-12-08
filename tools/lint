@@ -15,7 +15,7 @@ flake8 src/vrfdir src/vrfdir-gui tests/genbackupdata tests/benchmark tests/sigin
     tests/unit/*.py
 
 shellcheck check tools/specs tools/coverage tools/lint tools/unit-tests \
-    tests/unreadable \
+    tests/unreadable tests/package \
     tests/skip-if-sha256sum-broken tests/readonly-mount tests/specs/*.script \
     tests/specs-unix/*.script tests/specs-bytenames/*.script \
     tests/specs-linux/*.script \

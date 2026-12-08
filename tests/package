@@ -1,0 +1,92 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Test the Python package (pyproject.toml): build the sdist and the
+# wheel from it with python -m build, install the wheel in a new
+# virtual environment and run the commands which the installer
+# created, vrfdir.exe and vrfdir-gui.exe on Windows. Run by CI, not by
+# tools/specs, as it needs the build module and by default downloads
+# hatchling to build in isolation.
+#
+# The virtual environment sees the site packages of the Python, so the
+# test of vrfdir-gui runs when PySide6 is installed there, and is
+# skipped without it.
+#
+# Usage: tests/package [OPTIONS OF python -m build]
+#
+# for example tests/package --no-isolation with python3-build and
+# python3-hatchling of Debian, which downloads nothing
+
+set -eu
+
+SRCDIR=$(cd "$(dirname "$0")/.." && pwd)
+PYTHON=${PYTHON:-python3}
+
+workdir=$(mktemp -d)
+
+# shellcheck disable=SC2317 # called by the trap
+cleanup() {
+    cd /
+    rm -rf "$workdir"
+}
+trap cleanup EXIT
+
+fail() {
+    echo "package: $*" >&2
+    exit 1
+}
+
+"$PYTHON" -m build --outdir "$workdir/dist" "$@" "$SRCDIR"
+ls "$workdir/dist"
+
+"$PYTHON" -m venv --system-site-packages "$workdir/venv"
+if [ -d "$workdir/venv/Scripts" ]; then
+    bin="$workdir/venv/Scripts"
+    exe=.exe
+else
+    bin="$workdir/venv/bin"
+    exe=
+fi
+"$bin/python" -m pip install --no-index --no-deps "$workdir"/dist/*.whl
+
+for command in vrfdir vrfdir-gui; do
+    [ -f "$bin/$command$exe" ] || fail "no $command$exe in $bin"
+done
+
+# the installed vrfdir.py is the same file as src/vrfdir, so the hash
+# in a +git version is the same too
+installed=$("$bin/vrfdir$exe" --version | head -n 1)
+source=$("$PYTHON" "$SRCDIR/src/vrfdir" --version | head -n 1)
+echo "$installed"
+[ "$installed" = "$source" ] || fail "installed '$installed', not '$source'"
+
+mkdir "$workdir/data"
+cd "$workdir/data"
+printf 'hello\n' > file
+"$bin/vrfdir$exe" init
+"$bin/vrfdir$exe" add .
+"$bin/vrfdir$exe" check
+
+# corruption keeps the time, check finds it and exits with 2
+touch -r file "$workdir/time"
+printf 'xxxxx\n' > file
+touch -r "$workdir/time" file
+status=0
+"$bin/vrfdir$exe" check || status=$?
+[ "$status" = 2 ] || fail "check of a corrupt file exited with $status"
+
+if "$bin/python" -c 'import PySide6.QtWidgets' 2>/dev/null; then
+    # vrfdir-gui runs the vrfdir.py next to it
+    QT_QPA_PLATFORM=offscreen "$bin/python" -c '
+import os
+import vrfdir_gui
+print("vrfdir-gui runs", vrfdir_gui.VRFDIR)
+assert os.path.basename(vrfdir_gui.VRFDIR) == "vrfdir.py"
+assert os.path.isfile(vrfdir_gui.VRFDIR)
+'
+else
+    echo "package: no PySide6, vrfdir-gui not tested"
+fi
+
+echo "package: ok"
