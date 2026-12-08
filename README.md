@@ -20,48 +20,94 @@ a backup to restore a corrupted file from.
 - Linux, one of the BSDs, macOS or Windows
 
 vrfdir is developed on Linux, and its tests are run on Ubuntu,
-Debian, FreeBSD, OpenBSD, NetBSD, macOS and Windows. See
-[Windows](#windows) below for how to run it there.
+Debian, FreeBSD, OpenBSD, NetBSD, macOS and Windows (x86 and ARM).
 
-That is all. vrfdir is one file which uses only the Python standard
-library.
-
-The graphical user interface, `vrfdir-gui`, also needs PySide6 (Qt
-6): `python3-pyside6.qtwidgets` on Debian and Ubuntu, `pip install
-PySide6` elsewhere. vrfdir itself never needs it.
+That is all for the command line tool `vrfdir`, which is one file
+using only the Python standard library. The graphical user interface
+`vrfdir-gui` also needs PySide6 (Qt 6), see the installation below.
 
 ## Installation
 
-Install it as a Python package from a clone of this repository with
-[pipx](https://pipx.pypa.io/), which puts the `vrfdir` and
-`vrfdir-gui` commands in your `PATH`:
+Download the archive of the latest release from the
+[Releases page](https://github.com/kvalo/vrfdir/releases):
 
-    $ pipx install .
+- `vrfdir-X.Y.Z.tar.gz` for Linux, the BSDs and macOS
+- `vrfdir-X.Y.Z-windows.zip` for Windows
 
-`pip install .` in a virtual environment works too. `.[gui]` instead
-of `.` also installs PySide6 from pip. On Debian and Ubuntu install
-`python3-pyside6.qtwidgets` instead, and give pipx
-`--system-site-packages` so that vrfdir-gui finds it.
+Both have `vrfdir`, `vrfdir-gui`, this README, the
+[manual](doc/MANUAL.md) and the license. Keep `vrfdir` and
+`vrfdir-gui` in the same directory: the window runs the `vrfdir`
+next to it.
 
-Or do without the package: copy the `vrfdir` file from `src/` to a
-directory in your `PATH`, or run it straight from a clone of this
-repository. `vrfdir-gui` has to be in the same directory as
-`vrfdir`.
+### Linux, the BSDs and macOS
+
+Python 3.11 or later comes with most systems, `python3 --version`
+tells its version. Extract the archive and copy the two scripts to a
+directory in your `PATH`, for example `~/.local/bin`:
+
+    $ tar xzf vrfdir-X.Y.Z.tar.gz
+    $ cp vrfdir-X.Y.Z/vrfdir vrfdir-X.Y.Z/vrfdir-gui ~/.local/bin/
+    $ vrfdir --version
+
+For the GUI install PySide6: `python3-pyside6.qtwidgets` on Debian
+and Ubuntu, elsewhere `python3 -m pip install --user PySide6`. Then
+start it:
+
+    $ vrfdir-gui
+
+To update, copy the scripts of a new release over the old ones. To
+remove vrfdir, delete them.
 
 ### Windows
 
-The package installs `vrfdir.exe` and `vrfdir-gui.exe`, which run
-as any command:
+1. Install Python with the Python install manager, from the
+   Microsoft Store or from
+   [python.org](https://www.python.org/downloads/windows/), both are
+   the same. It gives the `py` command which is used below and takes
+   the Python of the computer, x64 or ARM64. If `py --version` tells
+   that no Python is installed yet, `py install default` installs the
+   latest. The older Python apps of the Microsoft Store, one for each
+   version like "Python 3.13", have no `py` command, use the install
+   manager instead.
+2. Extract the zip ("Extract All" in Explorer), for example to
+   `C:\vrfdir`. It has `vrfdir.py` and `vrfdir-gui.pyw`.
+3. Run vrfdir in the Command Prompt with `py`:
 
-    C:\data\photos> vrfdir status
+       C:\data\photos> py C:\vrfdir\vrfdir.py status
 
-Without the package, Windows does not run a file without an
-extension, start vrfdir with the Python launcher:
+   The examples and the manual write this command as `vrfdir`.
+4. For the GUI, install PySide6 once in the Command Prompt:
 
-    C:\data\photos> py C:\path\to\src\vrfdir status
+       C:\> py -m pip install --user PySide6
+
+   Then open the window with a double-click on `vrfdir-gui.pyw`, or
+   make a shortcut to it on the desktop or in the Start menu.
+
+To update, extract the zip of a new release over the old files. To
+remove vrfdir, delete the directory.
 
 The other differences on Windows are in the
 [manual](doc/MANUAL.md#windows).
+
+### The development version
+
+Clone this repository and run the scripts in `src/`, for example
+`src/vrfdir status`, or `py src\vrfdir status` on Windows.
+
+### As a Python package
+
+If you prefer the tools of Python, the wheel of a release
+(`vrfdir-X.Y.Z-py3-none-any.whl` on the Releases page) installs
+with [pipx](https://pipx.pypa.io/), which puts the commands `vrfdir`
+and `vrfdir-gui` in your `PATH`, `vrfdir.exe` and `vrfdir-gui.exe`
+on Windows. Give it the URL of the wheel, or `.` in a clone:
+
+    $ pipx install URL
+    $ pipx install "vrfdir[gui] @ URL"
+
+The second one also installs PySide6. With the
+`python3-pyside6.qtwidgets` of Debian and Ubuntu, use
+`pipx install --system-site-packages URL` instead.
 
 ## Usage
 
@@ -114,7 +160,7 @@ Everything in [Requirements](#requirements) above, and in addition:
 | `bash`                | some of the tests, dash cannot create the file names they use |
 | `md5sum`, `sha256sum` and the other coreutils | the tests, they compare vrfdir's checksums with those commands |
 | Git for Windows       | the tests on Windows, run `tools/specs` and `tools/unit-tests` in its Git Bash, which has `sh` and the coreutils |
-| `py` and PowerShell   | the tests on Windows, `py` comes with the installer of python.org but not with the Python of the Microsoft Store |
+| `py` and PowerShell   | the tests on Windows, `py` comes with the Python install manager and the older installer of python.org, not with the older Python apps of the Microsoft Store |
 | a UTF-8 locale        | running the tests                          |
 | `flake8`              | `tools/lint`                                   |
 | `shellcheck`          | `tools/lint`                                   |

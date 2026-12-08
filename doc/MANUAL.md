@@ -6,10 +6,16 @@ SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 This manual describes how to use vrfdir and its graphical user
-interface vrfdir-gui. The requirements and the installation are in
-[README.md](../README.md). `vrfdir --help` and `vrfdir COMMAND
---help` are the reference of every command, this manual tells how the
-commands are used together.
+interface vrfdir-gui. `vrfdir --help` and `vrfdir COMMAND --help` are
+the reference of every command, this manual tells how the commands
+are used together.
+
+The manual assumes that both vrfdir and vrfdir-gui are installed as
+the installation in [README.md](../README.md#installation) describes,
+also PySide6 for vrfdir-gui, and writes them as the commands `vrfdir`
+and `vrfdir-gui`. Where you start them in another way, use that in
+their place, for example `py C:\vrfdir\vrfdir.py` for `vrfdir` and a
+double-click on `vrfdir-gui.pyw` for `vrfdir-gui` on Windows.
 
 ## Contents
 
@@ -550,9 +556,9 @@ For example, in a script:
 
 ## Graphical user interface
 
-`vrfdir-gui` is a window for the same commands. It needs PySide6, see
-[README.md](../README.md), and runs the `vrfdir` which is in the same
-directory, so keep the two files together. It never reads the data or
+`vrfdir-gui` is a window for the same commands. It runs the `vrfdir`
+which is in the same directory (`vrfdir.py` on Windows), so keep the
+two files together. It never reads the data or
 the repository itself, every result comes from vrfdir.
 
 ### Starting
@@ -657,10 +663,9 @@ written, and fail with an error on a read-only one.
 
 ### Windows
 
-The Python package installs `vrfdir.exe`, which runs as any command.
-Without it, Windows does not run a file without an extension, start
-vrfdir with the Python launcher, `py C:\path\to\src\vrfdir status`.
-The rest of this manual applies as it is, with these differences:
+How vrfdir and vrfdir-gui are installed and started on Windows is in
+[README.md](../README.md#windows). The rest of this manual applies as
+it is, with these differences:
 
 - The names are always printed and stored with `/` as the separator,
   `dir/file.jpg`. On the command line both `/` and `\` work.
