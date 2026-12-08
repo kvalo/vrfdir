@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Build the archives of a release from a git ref: vrfdir-X.Y.Z.tar.gz
+# for Linux, the BSDs and macOS and vrfdir-X.Y.Z-windows.zip for
+# Windows. The files are read from the ref, not from the working tree,
+# so the archives have exactly what the tag has, and they are the same
+# bytes every time they are built from the same ref.
+#
+# Usage: tools/dist REF OUTDIR
+
+import argparse
+import gzip
+import io
+import os
+import re
+import subprocess
+import sys
+import tarfile
+import time
+import zipfile
+
+SRCDIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# the files of the archives: the path in the repository, the name in
+# the archive of POSIX systems and in the one of Windows, and whether
+# it is a program. Windows needs an extension: .py runs vrfdir with
+# py, and .pyw opens the window without a console. vrfdir-gui runs the
+# vrfdir.py next to it when there is no vrfdir.
+FILES = [
+    ('src/vrfdir', 'vrfdir', 'vrfdir.py', True),
+    ('src/vrfdir-gui', 'vrfdir-gui', 'vrfdir-gui.pyw', True),
+    ('README.md', 'README.md', 'README.md', False),
+    ('doc/MANUAL.md', 'doc/MANUAL.md', 'doc/MANUAL.md', False),
+    ('doc/CHANGELOG.md', 'doc/CHANGELOG.md', 'doc/CHANGELOG.md', False),
+    ('LICENSES/GPL-3.0-or-later.txt', 'LICENSES/GPL-3.0-or-later.txt',
+     'LICENSES/GPL-3.0-or-later.txt', False),
+]
+
+
+def git(*args):
+    return subprocess.run(['git', '-C', SRCDIR] + list(args), check=True,
+                          stdout=subprocess.PIPE).stdout
+
+
+def read_files(ref):
+    return {path: git('show', '%s:%s' % (ref, path))
+            for path, _, _, _ in FILES}
+
+
+def version_of(script):
+    versions = re.findall(rb"^VERSION = '([^']+)'$", script, re.MULTILINE)
+    if len(versions) != 1:
+        sys.exit('dist: no VERSION in src/vrfdir')
+
+    return versions[0].decode('ascii')
+
+
+def build_tar(path, top, contents, mtime):
+    data = io.BytesIO()
+    with tarfile.open(fileobj=data, mode='w',
+                      format=tarfile.PAX_FORMAT) as tar:
+        for source, name, _, program in sorted(FILES, key=lambda f: f[1]):
+            info = tarfile.TarInfo('%s/%s' % (top, name))
+            info.size = len(contents[source])
+            info.mtime = mtime
+            info.mode = 0o755 if program else 0o644
+            info.uid = info.gid = 0
+            info.uname = info.gname = ''
+            tar.addfile(info, io.BytesIO(contents[source]))
+
+    # no name and a fixed time in the gzip header
+    with open(path, 'wb') as f:
+        with gzip.GzipFile(filename='', mode='wb', fileobj=f,
+                           mtime=0) as gz:
+            gz.write(data.getvalue())
+
+
+def build_zip(path, top, contents, mtime):
+    # a zip has the local time of DOS, which cannot be before 1980
+    date_time = max(tuple(time.gmtime(mtime))[:6], (1980, 1, 1, 0, 0, 0))
+
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        for source, _, name, program in sorted(FILES, key=lambda f: f[2]):
+            info = zipfile.ZipInfo('%s/%s' % (top, name), date_time)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.create_system = 3  # Unix, so that the mode is kept
+            info.external_attr = (0o100755 if program else 0o100644) << 16
+            z.writestr(info, contents[source])
+
+
+def build(ref, outdir):
+    contents = read_files(ref)
+    version = version_of(contents['src/vrfdir'])
+    mtime = int(git('log', '-1', '--format=%ct', ref))
+    top = 'vrfdir-%s' % version
+
+    os.makedirs(outdir, exist_ok=True)
+    tar = os.path.join(outdir, '%s.tar.gz' % top)
+    zip_ = os.path.join(outdir, '%s-windows.zip' % top)
+    build_tar(tar, top, contents, mtime)
+    build_zip(zip_, top, contents, mtime)
+
+    return tar, zip_
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        prog='dist', description='Build the archives of a release from '
+        'a git ref.')
+    parser.add_argument('ref', help='the tag or other git ref')
+    parser.add_argument('outdir', help='the directory of the archives')
+    args = parser.parse_args()
+
+    try:
+        paths = build(args.ref, args.outdir)
+    except subprocess.CalledProcessError:
+        sys.exit('dist: git failed, is %s a ref of this repository?'
+                 % args.ref)
+
+    for path in paths:
+        print(path)
+
+
+if __name__ == '__main__':
+    main()

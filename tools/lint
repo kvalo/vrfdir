@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 
 flake8 src/vrfdir src/vrfdir-gui tests/genbackupdata tests/benchmark tests/sigint-at tests/inject-at \
     tests/locked tests/held-open tests/console tests/unprivileged tests/on-tty \
-    tests/corrupt tests/cancel-at \
+    tests/corrupt tests/cancel-at tools/dist \
     tests/unit/*.py
 
 shellcheck check tools/specs tools/coverage tools/lint tools/unit-tests \

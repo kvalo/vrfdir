@@ -55,6 +55,12 @@ pip; CI may use pip.
   `./tests/benchmark [-p] [-k] [-s SIZE] [-d DIR] [TEST]` (long forms
   `--profile`, `--keep-datadir`, `--data-total-size`, `--directory`)
   where TEST is `simple_benchmark` (the default) or `benchmark_status`
+- Release archives: `tools/dist REF OUTDIR` builds
+  `vrfdir-X.Y.Z.tar.gz` (`vrfdir`, `vrfdir-gui`) and
+  `vrfdir-X.Y.Z-windows.zip` (`vrfdir.py`, `vrfdir-gui.pyw`), with
+  README.md, the manual, the changelog and the license, from the files
+  of a git ref, the same bytes every time. They are the main way to
+  install vrfdir, `tests/unit/test_dist.py` tests them
 - Package: `pyproject.toml` (hatchling) builds a wheel which has
   `src/vrfdir` as `vrfdir.py` and `src/vrfdir-gui` as `vrfdir_gui.py`,
   with the entry points `vrfdir` and `vrfdir-gui`, and the version from
