@@ -35,7 +35,11 @@ user of the other steps.
      `[X.Y.Z]: https://github.com/kvalo/vrfdir/compare/vPREV...vX.Y.Z`
      (the first release has
      `https://github.com/kvalo/vrfdir/releases/tag/vX.Y.Z`).
-   - Run `tools/specs`, `tools/unit-tests` and `tools/lint`.
+   - `pyproject.toml` needs no change: the package takes its version
+     from `VERSION` of `vrfdir` (`test_version_of_the_package`).
+   - Run `tools/specs`, `tools/unit-tests`, `tools/lint` and
+     `tests/package --no-isolation`, which must show the version
+     `X.Y.Z` without `+git`.
 2. Claude asks, then pushes that exact commit to `staging` (see
    Branch workflow) and starts the CI runs. CI is the test on every
    system (see Constraints), so every run has to pass on all of them.
@@ -64,22 +68,39 @@ user of the other steps.
    `git tag -s vX.Y.Z <hash> -m "vrfdir vX.Y.Z"`, and pushes the
    commit and the tag to `main`. Never push to `main` or create the
    tag; remind the user instead.
-4. Once the tag is on origin, ask, then create the GitHub release:
-   save the `[X.Y.Z]` section of doc/CHANGELOG.md, without its
-   heading, to a scratchpad file, and save the `vrfdir` and
-   `vrfdir-gui` scripts of the tag (`git show vX.Y.Z:src/vrfdir` and
-   `git show vX.Y.Z:src/vrfdir-gui`, executable) to scratchpad files of
-   the same names, so that the assets are the same as the tagged
-   commit. Run
-   `gh release create vX.Y.Z --verify-tag --title "vrfdir vX.Y.Z"
-   --notes-file <file> <scratchpad>/vrfdir <scratchpad>/vrfdir-gui`.
+4. Once the tag is on origin, ask, then create the GitHub release,
+   with `$S` a new empty directory in the scratchpad: save the
+   `[X.Y.Z]` section of doc/CHANGELOG.md, without its heading, to
+   `$S/notes.md`, and save the `vrfdir` and `vrfdir-gui` scripts of
+   the tag (`git show vX.Y.Z:src/vrfdir` and
+   `git show vX.Y.Z:src/vrfdir-gui`, executable) to `$S/vrfdir` and
+   `$S/vrfdir-gui`, so that the assets are the same as the tagged
+   commit. Build the Python package from the tag too, never from the
+   working tree:
+
+       git archive --prefix=tree/ -o "$S/tree.tar" vX.Y.Z
+       tar -x -C "$S" -f "$S/tree.tar"
+       python3 -m build --no-isolation --outdir "$S/dist" "$S/tree"
+
+   It needs python3-build and python3-hatchling. Check that
+   `$S/dist` has exactly `vrfdir-X.Y.Z.tar.gz` and
+   `vrfdir-X.Y.Z-py3-none-any.whl`. Then create the release:
+
+       gh release create vX.Y.Z --verify-tag --title "vrfdir vX.Y.Z" \
+           --notes-file "$S/notes.md" "$S/vrfdir" "$S/vrfdir-gui" \
+           "$S/dist/vrfdir-X.Y.Z.tar.gz" \
+           "$S/dist/vrfdir-X.Y.Z-py3-none-any.whl"
+
    `--verify-tag` makes it fail when the tag has not been pushed. The
    scripts are attached as release assets so that users can download
    them directly. `vrfdir-gui` runs the `vrfdir` next to it, so the
-   user downloads both to the same directory.
+   user downloads both to the same directory. The wheel is for
+   `pipx install vrfdir-X.Y.Z-py3-none-any.whl`, which installs the
+   commands. Nothing is uploaded to PyPI.
 5. Once `origin/main` and the tag are on the release commit, make the
    post-release commit, subject `vrfdir: mark version as X.Y.Z+git`:
    set both `VERSION`s to `X.Y.Z+git`, add `## [Unreleased]` back above
    `[X.Y.Z]` in doc/CHANGELOG.md and its
    `[Unreleased]: .../compare/vX.Y.Z...HEAD` link reference. Run
-   `tools/specs`, `tools/unit-tests` and `tools/lint`.
+   `tools/specs`, `tools/unit-tests` and `tools/lint`. `pyproject.toml`
+   follows `VERSION` here too.
