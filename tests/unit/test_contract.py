@@ -7,6 +7,7 @@ import hashlib
 import logging
 import re
 import sys
+import tomllib
 
 import pytest
 
@@ -126,6 +127,18 @@ def test_version_of_the_gui(vrfdir):
                               re.MULTILINE)
 
     assert versions == [vrfdir.VERSION]
+
+
+# the package takes its version from src/vrfdir with the pattern of
+# pyproject.toml, as hatchling uses it
+def test_version_of_the_package(vrfdir):
+    with open('%s/pyproject.toml' % SRCDIR, 'rb') as f:
+        version = tomllib.load(f)['tool']['hatch']['version']
+
+    with open('%s/%s' % (SRCDIR, version['path'])) as f:
+        match = re.search(version['pattern'], f.read(), re.MULTILINE)
+
+    assert match.group('version') == vrfdir.VERSION
 
 
 def exit_calls():

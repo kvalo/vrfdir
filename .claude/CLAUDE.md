@@ -55,6 +55,13 @@ pip; CI may use pip.
   `./tests/benchmark [-p] [-k] [-s SIZE] [-d DIR] [TEST]` (long forms
   `--profile`, `--keep-datadir`, `--data-total-size`, `--directory`)
   where TEST is `simple_benchmark` (the default) or `benchmark_status`
+- Package: `pyproject.toml` (hatchling) builds a wheel which has
+  `src/vrfdir` as `vrfdir.py` and `src/vrfdir-gui` as `vrfdir_gui.py`,
+  with the entry points `vrfdir` and `vrfdir-gui`, and the version from
+  `VERSION` of `src/vrfdir`. Build it locally with
+  `pip wheel --no-build-isolation --no-deps -w DIR .` (needs
+  python3-hatchling), never with build isolation, which downloads
+  hatchling. The `package` job of CI builds and installs it
 - Lint: `tools/lint` runs flake8 (config in `.flake8`), shellcheck, mdl
   (markdownlint, config in `.mdlrc` and `.mdl_style.rb`) and, if it
   is installed, yamllint (config in `.yamllint`) on the GitHub
@@ -97,10 +104,11 @@ pip; CI may use pip.
   Debian trixie. The other jobs skip the tests of `vrfdir-gui`. A change
   of `vrfdir-gui` needs `full` for macOS and Windows
 
-There is no build step. The scripts have no file extensions to glob on,
-so when you add a new Python or shell script, or a markdown file, add
-it to the file list in `tools/lint`. The code passes `tools/lint`; keep it
-that way.
+There is no build step, the scripts run and are tested from `src/`,
+the package is only for installing them. The scripts have no file
+extensions to glob on, so when you add a new Python or shell script,
+or a markdown file, add it to the file list in `tools/lint`. The code
+passes `tools/lint`; keep it that way.
 
 `tools/specs` needs `cmdspecs` (a fork of cmdtest) on PATH. It is not part
 of this repository. It is available from

@@ -657,9 +657,10 @@ written, and fail with an error on a read-only one.
 
 ### Windows
 
-Windows does not run a file without an extension, start vrfdir with
-the Python launcher, `py C:\path\to\src\vrfdir status`. The rest of
-this manual applies as it is, with these differences:
+The Python package installs `vrfdir.exe`, which runs as any command.
+Without it, Windows does not run a file without an extension, start
+vrfdir with the Python launcher, `py C:\path\to\src\vrfdir status`.
+The rest of this manual applies as it is, with these differences:
 
 - The names are always printed and stored with `/` as the separator,
   `dir/file.jpg`. On the command line both `/` and `\` work.

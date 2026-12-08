@@ -1,0 +1,73 @@
+# SPDX-FileCopyrightText: 2026 Kalle Valo
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# The Python package of vrfdir and vrfdir-gui. The scripts in src/ have
+# no .py extension, so the wheel has them as the modules vrfdir.py and
+# vrfdir_gui.py, and the installer creates the commands which call
+# their main().
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "vrfdir"
+dynamic = ["version"]
+description = "Directory checksum verifier"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSES/*"]
+authors = [{name = "Kalle Valo"}]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: System Administrators",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: System :: Archiving :: Backup",
+    "Topic :: Utilities",
+]
+dependencies = []
+
+[project.optional-dependencies]
+gui = ["PySide6"]
+
+[project.scripts]
+vrfdir = "vrfdir:main"
+
+[project.gui-scripts]
+vrfdir-gui = "vrfdir_gui:main"
+
+[project.urls]
+Homepage = "https://github.com/kvalo/vrfdir"
+Issues = "https://github.com/kvalo/vrfdir/issues"
+Changelog = "https://github.com/kvalo/vrfdir/blob/main/doc/CHANGELOG.md"
+
+# the version is VERSION in src/vrfdir, test_version_of_the_package
+# checks that this finds it
+[tool.hatch.version]
+path = "src/vrfdir"
+pattern = "^VERSION = '(?P<version>[^']+)'$"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/vrfdir" = "vrfdir.py"
+"src/vrfdir-gui" = "vrfdir_gui.py"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/",
+    "/doc/",
+    "/tests/",
+    "/tools/",
+    "/LICENSES/",
+    "/README.md",
+    "/REUSE.toml",
+    "/check",
+]

@@ -24,7 +24,7 @@ Debian, FreeBSD, OpenBSD, NetBSD, macOS and Windows. See
 [Windows](#windows) below for how to run it there.
 
 That is all. vrfdir is one file which uses only the Python standard
-library, there is nothing to build or install with pip.
+library.
 
 The graphical user interface, `vrfdir-gui`, also needs PySide6 (Qt
 6): `python3-pyside6.qtwidgets` on Debian and Ubuntu, `pip install
@@ -32,13 +32,31 @@ PySide6` elsewhere. vrfdir itself never needs it.
 
 ## Installation
 
-Copy the `vrfdir` file from `src/` to a directory in your `PATH`, or
-run it straight from a clone of this repository.
+Install it as a Python package from a clone of this repository with
+[pipx](https://pipx.pypa.io/), which puts the `vrfdir` and
+`vrfdir-gui` commands in your `PATH`:
+
+    $ pipx install .
+
+`pip install .` in a virtual environment works too. `.[gui]` instead
+of `.` also installs PySide6 from pip. On Debian and Ubuntu install
+`python3-pyside6.qtwidgets` instead, and give pipx
+`--system-site-packages` so that vrfdir-gui finds it.
+
+Or do without the package: copy the `vrfdir` file from `src/` to a
+directory in your `PATH`, or run it straight from a clone of this
+repository. `vrfdir-gui` has to be in the same directory as
+`vrfdir`.
 
 ### Windows
 
-Windows does not run a file without an extension, start vrfdir with
-the Python launcher:
+The package installs `vrfdir.exe` and `vrfdir-gui.exe`, which run
+as any command:
+
+    C:\data\photos> vrfdir status
+
+Without the package, Windows does not run a file without an
+extension, start vrfdir with the Python launcher:
 
     C:\data\photos> py C:\path\to\src\vrfdir status
 

@@ -60,6 +60,9 @@ project adheres to [Semantic Versioning][semver].
   is shown as changed instead. `vrfdir-gui` takes them from `status`,
   so the marks of the corrupt files are kept when it is closed, and
   lists them in the new tab Corrupt (View > Corrupt, Ctrl+4).
+- A Python package: `pipx install .` or `pip install .` installs the
+  `vrfdir` and `vrfdir-gui` commands, `vrfdir.exe` and
+  `vrfdir-gui.exe` on Windows. `.[gui]` also installs PySide6.
 
 ### Changed
 
