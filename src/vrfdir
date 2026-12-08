@@ -4475,8 +4475,12 @@ def discard_stdout():
 def build_parser():
     raw = argparse.RawDescriptionHelpFormatter
 
+    # The name of the program is always vrfdir. argparse takes it from
+    # how Python was started, and since Python 3.14 that is
+    # 'python.exe C:\...\Scripts\vrfdir' when the .exe of the installed
+    # package starts it on Windows.
     parser = VrfdirArgumentParser(
-        formatter_class=raw, description=HELP_MAIN,
+        prog='vrfdir', formatter_class=raw, description=HELP_MAIN,
         epilog='Run \'%(prog)s COMMAND --help\' for the details of a '
         'command.')
     parser.add_argument('-d', '--debug', action='store_true',

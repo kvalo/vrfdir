@@ -56,6 +56,18 @@ def test_options_have_short_and_long_forms(vrfdir):
             assert short and long, (parser.prog, action.option_strings)
 
 
+# the messages and the help name the program vrfdir, also when it was
+# started with another name, as the installed package on Windows is
+def test_program_name(vrfdir, monkeypatch):
+    monkeypatch.setattr('sys.argv', ['C:\\venv\\Scripts\\other.exe'])
+
+    parsers = list(all_parsers(vrfdir.build_parser()))
+
+    assert parsers[0].prog == 'vrfdir'
+    for parser in parsers[1:]:
+        assert parser.prog.startswith('vrfdir '), parser.prog
+
+
 def test_exit_codes(vrfdir):
     assert exit_defines(vrfdir) == {
         'EXIT_OK': 0,
